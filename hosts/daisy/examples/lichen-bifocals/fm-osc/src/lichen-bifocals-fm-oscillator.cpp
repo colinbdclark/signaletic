@@ -180,11 +180,11 @@ struct sig_Buffer denominatorList = {
     .samples = denominators
 };
 
-// The waveforms are in sine phase; they start a zero and have a
-// +sin fundamental. This is so that phase modulation between the
-// phase-locked carrier and modulator won't produce a DC offset.
-// Crossfading between neighbouring waveforms also won't cancel
-// their fundamentals.
+// The waveforms are in sine phase, meaning they start a zero and have
+// a +sin fundamental. Because of this, phase modulation between the
+// phase-locked carrier and modulator won't produce a DC offset,
+// and crossfading between waveforms won't cause phase cancellation
+// of their fundamentals.
 const struct sig_WaveformShape shapes[sig_StandardWaveform_COUNT] = {
     sig_SINE_PHASE_WAVEFORMS[sig_StandardWaveform_SINE],
     sig_SINE_PHASE_WAVEFORMS[sig_StandardWaveform_TRIANGLE],
@@ -311,6 +311,8 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
 
     // The knob spans the whole ratio list.
     // CV at +/-5V spans half of the ratio list in either direction.
+    // The summed knob and CV value is clamped to the start and end of
+    // the ratio list.
     ratioCV = sig_host_FilteredCVIn_new(&allocator, context);
     ratioCV->hardware = &host.device.hardware;
     sig_List_append(&signals, ratioCV, status);
@@ -322,9 +324,15 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     combinedRatio->inputs.left = ratioKnob->outputs.main;
     combinedRatio->inputs.right = ratioCV->outputs.main;
 
-    // TODO: Do we want to remove th clamping from the free modulator?
-    // Clamping keeps the ratio at the ends of the list instead of wrapping
-    // around from 4:1 to 1:8, as well as limiting the free modulator's range.
+
+    // Clamping limits the ratio at the ends of the list instead of
+    // wrapping around from 4:1 to 1:8, as well as limiting the free
+    // modulator's range.
+    //
+    // TODO: Do we want to remove the clamping from the free modulator,
+    // or clamp closer to Nyquist instead?
+    // For the ratio mode, should the ratio lists have extra ratios
+    // above and below the knob's range?
     clampedRatio = buildClamp(context, status, combinedRatio->outputs.main,
         0.0f, 1.0f);
 
@@ -349,8 +357,9 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     freeModulatorFrequency->inputs.source = freeModulatorPitch->outputs.main;
     freeModulatorFrequency->parameters.middleFreq = FUNDAMENTAL_CENTRE_FREQUENCY;
 
-    // In free mode, the ratio is rarely a whole number over 1,
-    // so the modulator's phase follows the carrier but is not locked to it.
+    // The modulator's phase follows the carrier but is not locked to it,
+    // because the phasor only locks to whole ratios, but in free mode,
+    // the ratio is rarely a whole number over 1.
     freeNumerator = sig_dsp_Div_new(&allocator, context);
     sig_List_append(&signals, freeNumerator, status);
     freeNumerator->inputs.left = freeModulatorFrequency->outputs.main;
@@ -391,16 +400,17 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     ratio->inputs.left = numerator->outputs.main;
     ratio->inputs.right = denominator->outputs.main;
 
-    // The modulator's band-limited wavetables are selected by its frequency.
+    // The modulator frequency determines which band-limited wavetables
+    // are used.
     modulatorFrequency = sig_dsp_Mul_new(&allocator, context);
     sig_List_append(&signals, modulatorFrequency, status);
     modulatorFrequency->inputs.left = fundamental->outputs.main;
     modulatorFrequency->inputs.right = ratio->outputs.main;
 }
 
-// The modulator's phase is locked to the carrier's phase,
-// ensuring that phase modulation at whole-number ratios does not
-// produce DC offset.
+// The phase of the modulator is locked to the carrier's phase.
+// This ensures that phase modulation at whole-number ratios will
+// not produce DC offset.
 void buildPhaseGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
     carrierPhase = sig_dsp_Phasor_new(&allocator, context);
@@ -415,8 +425,6 @@ void buildPhaseGraph(struct sig_SignalContext* context,
     modulatorPhase->parameters.glide = RATIO_GLIDE;
 }
 
-// Low pass filters an audio input and scales it by the external phase
-// modulation amount.
 struct sig_dsp_BinaryOp* buildExternalPhaseModulation(
     struct sig_SignalContext* context, struct sig_Status* status,
     int channel) {
@@ -426,6 +434,7 @@ struct sig_dsp_BinaryOp* buildExternalPhaseModulation(
     sig_List_append(&signals, audioIn, status);
     audioIn->parameters.channel = channel;
 
+    // Low pass filter the external audio input.
     struct sig_dsp_SVFLowPass* lowPass = sig_dsp_SVFLowPass_new(&allocator,
         context);
     sig_List_append(&signals, lowPass, status);
@@ -433,6 +442,7 @@ struct sig_dsp_BinaryOp* buildExternalPhaseModulation(
     lowPass->inputs.frequency = audioInLowPassFrequency->outputs.main;
     lowPass->inputs.resonance = audioInLowPassResonance->outputs.main;
 
+    // Scale it by the external phase modulation amount.
     struct sig_dsp_BinaryOp* phaseModulation = sig_dsp_Mul_new(&allocator,
         context);
     sig_List_append(&signals, phaseModulation, status);
@@ -450,8 +460,8 @@ void buildModulationGraph(struct sig_SignalContext* context,
     indexIn->leftCVIn->parameters.control = INDEX_KNOB;
     indexIn->rightCVIn->parameters.control = INDEX_CV;
 
-    // A negative index will invert the modulator. This sounds the same
-    // as when the index is positive. Clamping at zero makes negative CV reduce the
+    // A negative index will invert the modulator, which sounds the same
+    // as a positive index. Clamping at zero makes negative CV reduce the
     // index rather than increasing it again.
     clampedIndex = buildClamp(context, status, indexIn->outputs.main,
         0.0f, MAX_MODULATION_AMOUNT);
@@ -491,8 +501,9 @@ void buildModulationGraph(struct sig_SignalContext* context,
         status, sig_host_AUDIO_IN_2);
 
     // The wavetable index can wrap around.
-    // The knob spans the full bank. CV can push it past either end,
-    // crossfading between the last waveform and the first.
+    // The knob spans the full waveform bank. CV can push it past
+    // either end, which crossfades between the last waveform and
+    // the first.
     float lastWaveform = sig_osc_WavetableBank_tableIndex(
         sig_StandardWaveform_COUNT - 1, sig_StandardWaveform_COUNT);
 
