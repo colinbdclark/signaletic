@@ -12,26 +12,27 @@ using namespace sig::libdaisy;
 #define MAX_NUM_SIGNALS 64
 #define NUM_RATIOS 17
 
-// The frequency knob spans 1-200 Hz and is centred on its geometric mean.
+// The frequency knob spans 1-200 Hz and is centred on its
+// geometric mean.
 #define FUNDAMENTAL_CENTRE_FREQUENCY 14.142136f // sqrt(200)
 #define FUNDAMENTAL_HALF_RANGE 3.821928f // log2(200) / 2 octaves
 
-// The V/Oct CV input can push the fundamental one octave past either
-// end of the knob's range, for a total range of 0.5-400 Hz.
+// The V/Oct CV input can push the fundamental an octave past either
+// end of the knob, for a total range of 0.5-400 Hz.
 #define FUNDAMENTAL_CV_HALF_RANGE (FUNDAMENTAL_HALF_RANGE + 1.0f)
 
-// In free mode, the modulator spans 12 octaves around the same centre.
+// In free mode, the modulator spans 12 octaves around the fundamental
+// centre frequency.
 #define FREE_MODULATOR_RANGE 12.0f
 
 // Both the modulation index and the external phase modulation amount
 // are the sum of the knob (0.0 to 1.0) and CV input (-1.0 to 1.0),
-// in normalized cycles of phase deviation
-// (i.e. 0.0 is 0 radians, 1.0 is 2pi radians).
-// They are clamped to this maximum and to zero.
+// in normalized cycles of phase deviation (i.e. 0.0 is 0 radians,
+// 1.0 is 2pi radians). They are clamped to this maximum and to zero.
 #define MAX_MODULATION_AMOUNT 2.0f
 
-// When the ratio changes, the modulator's phase glides into alignment
-// with the carrier's phase over this interval in seconds.
+// When the ratio changes, the modulator phase will glides into
+// alignment with the carrier's phase over this interval in seconds.
 #define RATIO_GLIDE 0.05f
 
 #define WAVETABLE_LENGTH 4096
@@ -329,10 +330,11 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     // wrapping around from 4:1 to 1:8, as well as limiting the free
     // modulator's range.
     //
-    // TODO: Do we want to remove the clamping from the free modulator,
-    // or clamp closer to Nyquist instead?
+    // TODO: Do we want to move the clamp closer to Nyquist instead
+    // of sharing it with the ratio mode?
     // For the ratio mode, should the ratio lists have extra ratios
-    // above and below the knob's range?
+    // above and below the knob's range? The clamp could be removed
+    // in favour of setting wrap = 0 on the lists.
     clampedRatio = buildClamp(context, status, combinedRatio->outputs.main,
         0.0f, 1.0f);
 
@@ -357,9 +359,8 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     freeModulatorFrequency->inputs.source = freeModulatorPitch->outputs.main;
     freeModulatorFrequency->parameters.middleFreq = FUNDAMENTAL_CENTRE_FREQUENCY;
 
-    // The modulator's phase follows the carrier but is not locked to it,
-    // because the phasor only locks to whole ratios, but in free mode,
-    // the ratio is rarely a whole number over 1.
+    // The phasor only locks to whole ratios, so the modulator phase
+    // follows the carrier in free mode but is not locked to it.
     freeNumerator = sig_dsp_Div_new(&allocator, context);
     sig_List_append(&signals, freeNumerator, status);
     freeNumerator->inputs.left = freeModulatorFrequency->outputs.main;
@@ -400,8 +401,8 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     ratio->inputs.left = numerator->outputs.main;
     ratio->inputs.right = denominator->outputs.main;
 
-    // The modulator frequency determines which band-limited wavetables
-    // are used.
+    // The modulator frequency determines which band-limited
+    // wavetables are used.
     modulatorFrequency = sig_dsp_Mul_new(&allocator, context);
     sig_List_append(&signals, modulatorFrequency, status);
     modulatorFrequency->inputs.left = fundamental->outputs.main;
@@ -409,8 +410,8 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
 }
 
 // The phase of the modulator is locked to the carrier's phase.
-// This ensures that phase modulation at whole-number ratios will
-// not produce DC offset.
+// This ensures that phase modulation at whole number ratios will
+// not produce a DC offset.
 void buildPhaseGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
     carrierPhase = sig_dsp_Phasor_new(&allocator, context);
