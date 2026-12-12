@@ -14,30 +14,31 @@ using namespace sig::libdaisy;
 #define NUM_DIVISION_STEPS 37
 #define NUM_MULTIPLICATION_STEPS 35
 
-// The index of the 1:1 ratio in the division list, which LFOs 2 and 3 use.
-// Their slider covers this many ratios above 1:1, and CV can push it this
-// many ratios in either direction.
-// The list needs this many ratios below 1:1 and twice as many above it.
+// The index of the 1:1 ratio in the division list, used by LFOs 2 and 3.
+// This value controls:
+//  * how many ratios above 1:! covered by LFO 2 and 3's sliders
+//  * how many ratios can be accessed by CV in either direction
+//  * how many ratios the list needs below 1:1, and twice as many above.
 #define UNITY_DIVISION_STEP 12
 
-// LFOs 1 and 4 can be transposed by V/Oct CV. Within this distance of a
-// whole number of octaves, the transposition snaps to it, which keeps the
-// LFO locked to the clock. In octaves, which at 1 V/octave are volts.
+// LFOs 1 and 4 are transposed by V/Oct CV. Within this distance of a
+// whole number of octaves, the transposition snaps to it,
+// keeping the LFO locked to the clock.
 // TODO: Tune this tolerance to the noise of the CV inputs.
 #define OCTAVE_SNAP_TOLERANCE 0.01f
 
 // Within this distance of a whole table, the waveform index snaps to it,
-// which makes each pure waveform easy to select despite noise and offsets
-// in the knob and CV. In tables.
+// which makes each pure waveform easier to select despite noise and offsets
+// in the knob and CV's voltage. The unit is a portion of table.
 #define WAVEFORM_SNAP_TOLERANCE 0.01f
 
-// Smooths out the steps and snapping in the waveform index, which cause
-// zipper noise when the waveform changes, in seconds.
+// Smooths out the steps and snapping in the waveform index.
+// Otherwise they cause zipper noise when the waveform changes. In seconds.
 #define WAVEFORM_SMOOTHING_TIME 0.02f
 
 // A fast clock multiplied by a high ratio and transposed up by CV can exceed
-// the Nyquist frequency, so LFOs 1 and 4 are limited to this frequency,
-// in Hz.
+// the Nyquist frequency.
+// To avoid this, LFOs 1 and 4 are limited to this frequency.
 #define MAX_LFO_FREQUENCY 20000.0f
 
 #define WAVETABLE_HEAP_SIZE 1024 * 1024 // 1 MB
@@ -81,10 +82,9 @@ struct sig_List signals;
 struct sig_dsp_SignalListEvaluator* evaluator;
 DaisyHost<FourDevice> host;
 
-// Each LFO runs at a ratio of the clock's frequency,
-// numerators[i]:denominators[i].
+// LFOs run at a ratio of the clock's frequency, numerators[i]:denominators[i].
 // Below 1:1, the slow LFOs speed up through more closely spaced ratios,
-// stopping at 5:1 so that their CV outputs stay well below audio rate.
+// stopping at 5:1 so that their CV outputs remain well below audio rate.
 float divisionNumerators[NUM_DIVISION_STEPS] = {
     5.0f, 9.0f, 4.0f, 7.0f, 3.0f, 5.0f, 2.0f, 5.0f,
     3.0f, 4.0f, 5.0f, 6.0f, 1.0f, 1.0f, 1.0f, 1.0f,
@@ -111,7 +111,7 @@ struct sig_Buffer divisionDenominatorList = {
     .samples = divisionDenominators
 };
 
-// LFOs 1 and 4 can be transposed by octaves with CV, so their list stops
+// LFOs 1 and 4 are transposed in octaves by CV. Their list stops
 // at 31:1. The ratios below 1:1 mirror the ratios above it, so that 1:1 is
 // at the centre of the slider.
 float multiplicationNumerators[NUM_MULTIPLICATION_STEPS] = {
@@ -157,8 +157,8 @@ struct sig_host_AudioOut* out4;
 struct sig_host_GateOut* clockOut;
 struct sig_host_GateOut* led;
 
-// The LFOs use sine-phase waveforms, so that every waveform starts its cycle
-// at the clock pulse, and crossfading between waveforms does not reduce
+// The LFOs use sine-phase waveforms. Every waveform thus starts its cycle
+// at the clock pulse and crossfading between waveforms does not reduce
 // the LFO's level.
 // TODO: Refactor this into a library function.
 void buildWavetables() {
@@ -198,7 +198,7 @@ struct sig_host_SummedCVIn* buildSummedCVIn(
 // The wavetable index is cyclic, so the waveform knob and CV span
 // up to the last table rather than crossfading back to the first.
 // The index is snapped to whole tables, then converted to cycles of the
-// bank, which the wavetable readers use.
+// bank for use by the waveform readers.
 struct sig_dsp_Smooth* buildWaveformCV(
     struct sig_SignalContext* context, struct sig_Status* status,
     int knob, int cv, size_t numTables) {
@@ -228,9 +228,9 @@ struct sig_dsp_Smooth* buildWaveformCV(
     return smoothedTableIndex;
 }
 
-// An LFO's phase runs at a ratio of the clock's phase, selected by the
-// index from the numerators and denominators lists. When the ratio is a
-// whole number over a whole number, the LFO's phase is locked to the clock.
+// The phase of an LFO runs at a ratio of the clock's phase. The ratio
+// is selected by the index from the numerators and denominators lists.
+// When the ratio is whole, the LFO's phase is locked to the clock.
 struct sig_dsp_RatioPhasor* buildRatioPhasor(
     struct sig_SignalContext* context, struct sig_Status* status,
     struct sig_Buffer* numerators, struct sig_Buffer* denominators,

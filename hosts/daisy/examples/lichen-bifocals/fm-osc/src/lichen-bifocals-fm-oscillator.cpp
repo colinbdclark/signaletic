@@ -12,45 +12,58 @@ using namespace sig::libdaisy;
 #define MAX_NUM_SIGNALS 64
 #define NUM_RATIOS 17
 
-// The frequency knob spans 1-200 Hz, centred on its geometric mean.
+// The frequency knob spans 1-200 Hz and is centred on its geometric mean.
 #define FUNDAMENTAL_CENTRE_FREQUENCY 14.142136f // sqrt(200)
 #define FUNDAMENTAL_HALF_RANGE 3.821928f // log2(200) / 2 octaves
 
-// V/Oct CV can push the fundamental an octave beyond either end of the
-// knob's range, to 0.5-400 Hz.
+// The V/Oct CV input can push the fundamental one octave past either
+// end of the knob's range, for a total range of 0.5-400 Hz.
 #define FUNDAMENTAL_CV_HALF_RANGE (FUNDAMENTAL_HALF_RANGE + 1.0f)
 
 // In free mode, the modulator spans 12 octaves around the same centre.
 #define FREE_MODULATOR_RANGE 12.0f
 
-// The modulation index and the external phase modulation amount are each
-// the sum of a knob (0.0 to 1.0) and CV (-1.0 to 1.0), in cycles of phase
-// deviation, clamped to this maximum and to zero.
+// Both the modulation index and the external phase modulation amount
+// are the sum of the knob (0.0 to 1.0) and CV input (-1.0 to 1.0),
+// in normalized cycles of phase deviation
+// (i.e. 0.0 is 0 radians, 1.0 is 2pi radians).
+// They are clamped to this maximum and to zero.
 #define MAX_MODULATION_AMOUNT 2.0f
 
 // When the ratio changes, the modulator's phase glides into alignment
-// with the carrier's phase over this time, in seconds.
+// with the carrier's phase over this interval in seconds.
 #define RATIO_GLIDE 0.05f
 
-// Each wavetable level covers one octave from 1 Hz to 32 kHz, and contains
-// the harmonics below 20 kHz. Phase modulation makes the bank readers read
-// much faster than the fundamental, so the levels extend far above it.
 #define WAVETABLE_LENGTH 4096
+// The number of levels (which correspond to octaves) in the
+// wavetable bank. 15 levels range from 1 Hz to 32 kHz.
+// The levels extend so high because phase modulation causes the
+// wavetable bank readers to read faster than the fundamental frequency.
+// Without these additional levels, such fast reads would alias.
 #define NUM_WAVETABLE_LEVELS 15
 #define LOWEST_WAVETABLE_FREQUENCY 1.0f
+// Limit the highest harmonics in the wavetable bank's levels to
+// below this frequency.
 #define MAX_HARMONIC_FREQUENCY 20000.0f
 
 // The external phase modulation input is low pass filtered at this
-// frequency, in Hz. Phase modulation by a signal with sharp edges, such as
-// a saw, spreads sidebands so widely that they alias.
+// cutoff frequency.
+// Phase modulation by a signal with sharp edges (such as a saw or square)
+// spreads sidebands so widely that they would otherwise alias.
 #define EXT_PHASE_MODULATION_LOW_PASS_FREQUENCY 2000.0f
 
-// The bank readers select each wavetable level from the peak rate at which
-// they read, so that phase modulation doesn't make their harmonics alias.
-// The peak falls back over this time, in seconds. The release has to be
-// much longer than a modulation cycle, or the level changes within each
-// cycle and adds sidebands.
-#define PEAK_RELEASE 0.5f
+// The wavetable bank reader selects the bank level using
+// a peak follower to avoid aliasing.
+// The follower's release has to be significantly longer than a
+// modulation cycle, otherwise the level will change within a cycle
+// and add sidebands, resulting in an AM-like effect.
+//
+// The additive wavetable bank reader selects the bank level using
+// a peak follower to avoid aliasing.
+// The follower's release must be significantly longer than
+// a modulation cycle. Otherwise the level will change within a cycle,
+// adding sidebands and producing an AM-like effect.
+#define PEAK_RELEASE 0.5f // Seconds
 
 #define LOW_PASS_FREQUENCY 300.0f
 // The state variable filter's resonance ranges from 0.0 to 1.0.
@@ -58,8 +71,6 @@ using namespace sig::libdaisy;
 #define LOW_PASS_RESONANCE 0.293f
 #define DC_BLOCK_FREQUENCY 0.15f
 #define SOFT_CLIP_THRESHOLD 0.8f
-
-// Each comment maps the control to the Bifocals panel label.
 
 // Freq
 #define FREQUENCY_KNOB sig_host_KNOB_1
@@ -103,13 +114,46 @@ struct sig_Allocator wavetableAllocator = {
     .heap = &wavetableHeap
 };
 
-// Each modulator:carrier ratio is numerators[i]:denominators[i].
-// The list has eight ratios on either side of 1:1, which is at the centre
-// of the ratio knob. Above 1:1, the ratios are from Truax's normal form
-// ratios ordered to the Farey Sequence, limited to 4:1 to keep the
-// modulator in low frequency territory.
+// TODO: Which ratio set should the list contain and how should it
+// be ordered?
+//
+// sig_osc_RatioPhasor only locks when both the numerator and the
+// denominator are whole numbers, and the oscillator's ratio mode
+// does not interpolate between the ratios.
+//
+// The denominator effectively controls the pitch (> 1 transposes down),
+// while the ratio sets the sideband spacing (brightness). Higher ratios
+// produce denser, brighter spectra.
+//
+// The harmonic series provides more pitch stability, or at low
+// frequencies repetition stability, but fewer distinct timbres.
+// Small fraction just intervals provide a more consonant timbre.
+//
+// Consider:
+// * how much denominators variety (sub-rate depth) is needed. Free
+// mode already provides the option for rougher timbres
+// * filling the empty region between 1/1 and 2/1 with
+// more intervals, starting at least with 3/2.
+// * ordering by ascending ratio to make the ratio knob a
+// monotonic modulation-rate multiplier from /8 to x4. In this case,
+// turning the ratio knob clockwise would consistently
+// speed up modulation.
+//
+// Idea for three ratio "zones":
+// 1. Deep subharmonics - 1/8, 1/6, 1/4, 1/3
+// 2. Beating - 1/2, 3/5, 2/3, 3/4, 1/1, 4/3, 3/2
+// 3. Brighter, buzzy, faster modulation - 2/1, 9/4, 5/2, 3/1, 7/2, 4/1
+//
+// End TODO
+//
+// The modulator:carrier ratio is numerators[i]:denominators[i].
+// 1:1 is at centre on the ratio knob. This list has eight ratios on
+// either side of 1:1. Above 1:1, the ratios are from Truax's normal form
+// ratios ordered by the Farey Sequence. They are limited to 4:1 to keep
+// the modulator in low frequency territory. Below 1:1, the ratios are
+// mostly subharmonics, down to 1:8.
+//
 // https://www.sfu.ca/sonic-studio-webdav/handbook/fmtut.html
-// Below 1:1, the ratios are mostly subharmonics, down to 1:8.
 float numerators[NUM_RATIOS] = {
     1.0f, 1.0f, 1.0f, 1.0f,
     1.0f, 1.0f, 2.0f, 1.0f,
@@ -136,9 +180,11 @@ struct sig_Buffer denominatorList = {
     .samples = denominators
 };
 
-// The waveforms are sine-phase, so phase modulation between the
-// phase-locked carrier and modulator produces no DC offset, and crossfading
-// between neighbouring waveforms does not cancel their fundamentals.
+// The waveforms are in sine phase; they start a zero and have a
+// +sin fundamental. This is so that phase modulation between the
+// phase-locked carrier and modulator won't produce a DC offset.
+// Crossfading between neighbouring waveforms also won't cancel
+// their fundamentals.
 const struct sig_WaveformShape shapes[sig_StandardWaveform_COUNT] = {
     sig_SINE_PHASE_WAVEFORMS[sig_StandardWaveform_SINE],
     sig_SINE_PHASE_WAVEFORMS[sig_StandardWaveform_TRIANGLE],
@@ -263,8 +309,8 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, ratioKnob, status);
     ratioKnob->parameters.control = RATIO_KNOB;
 
-    // The knob spans the whole ratio list, and +/-5V of CV spans half of it
-    // in either direction.
+    // The knob spans the whole ratio list.
+    // CV at +/-5V spans half of the ratio list in either direction.
     ratioCV = sig_host_FilteredCVIn_new(&allocator, context);
     ratioCV->hardware = &host.device.hardware;
     sig_List_append(&signals, ratioCV, status);
@@ -276,8 +322,9 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     combinedRatio->inputs.left = ratioKnob->outputs.main;
     combinedRatio->inputs.right = ratioCV->outputs.main;
 
+    // TODO: Do we want to remove th clamping from the free modulator?
     // Clamping keeps the ratio at the ends of the list instead of wrapping
-    // from 4:1 to 1:8, and limits the free modulator's range.
+    // around from 4:1 to 1:8, as well as limiting the free modulator's range.
     clampedRatio = buildClamp(context, status, combinedRatio->outputs.main,
         0.0f, 1.0f);
 
@@ -303,7 +350,7 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     freeModulatorFrequency->parameters.middleFreq = FUNDAMENTAL_CENTRE_FREQUENCY;
 
     // In free mode, the ratio is rarely a whole number over 1,
-    // so the modulator's phase follows the carrier without locking to it.
+    // so the modulator's phase follows the carrier but is not locked to it.
     freeNumerator = sig_dsp_Div_new(&allocator, context);
     sig_List_append(&signals, freeNumerator, status);
     freeNumerator->inputs.left = freeModulatorFrequency->outputs.main;
@@ -351,8 +398,9 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     modulatorFrequency->inputs.right = ratio->outputs.main;
 }
 
-// The modulator's phase is locked to the carrier's phase, so that
-// phase modulation at whole-number ratios produces no DC offset.
+// The modulator's phase is locked to the carrier's phase,
+// ensuring that phase modulation at whole-number ratios does not
+// produce DC offset.
 void buildPhaseGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
     carrierPhase = sig_dsp_Phasor_new(&allocator, context);
@@ -402,9 +450,9 @@ void buildModulationGraph(struct sig_SignalContext* context,
     indexIn->leftCVIn->parameters.control = INDEX_KNOB;
     indexIn->rightCVIn->parameters.control = INDEX_CV;
 
-    // A negative index inverts the modulator, which sounds almost the same
-    // as a positive one. Clamping at zero makes negative CV reduce the
-    // index instead of increasing it again.
+    // A negative index will invert the modulator. This sounds the same
+    // as when the index is positive. Clamping at zero makes negative CV reduce the
+    // index rather than increasing it again.
     clampedIndex = buildClamp(context, status, indexIn->outputs.main,
         0.0f, MAX_MODULATION_AMOUNT);
 
@@ -437,14 +485,13 @@ void buildModulationGraph(struct sig_SignalContext* context,
         clampedPhaseModulationAmount->outputs.main;
     phaseModulationAmount->parameters.time = 0.02f;
 
-    // Each audio input modulates its own output's modulator.
     leftExternalPhaseModulation = buildExternalPhaseModulation(context,
         status, sig_host_AUDIO_IN_1);
     rightExternalPhaseModulation = buildExternalPhaseModulation(context,
         status, sig_host_AUDIO_IN_2);
 
     // The wavetable index can wrap around.
-    // The knob spans the full bank, while CV can push it past either end,
+    // The knob spans the full bank. CV can push it past either end,
     // crossfading between the last waveform and the first.
     float lastWaveform = sig_osc_WavetableBank_tableIndex(
         sig_StandardWaveform_COUNT - 1, sig_StandardWaveform_COUNT);

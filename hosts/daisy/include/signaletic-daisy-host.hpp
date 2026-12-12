@@ -3,7 +3,7 @@
 #include <libsignaletic.h>
 #include "daisy.h"
 #include "stm32h7xx_hal.h"
-// hal_map.h declares C functions without C linkage guards.
+
 extern "C" {
 #include "util/hal_map.h"
 }
@@ -310,8 +310,7 @@ class GateInput {
 class EdgeTimedGateInput;
 
 /**
- * @brief The edge-timed gate inputs that handle each pin interrupt line,
- * indexed by pin number.
+ * @brief The edge-timed gate inputs, indexed by pin number.
  *
  */
 extern EdgeTimedGateInput* edgeTimedGateInputs[16];
@@ -335,15 +334,10 @@ extern EdgeTimedGateInput* edgeTimedGateInputs[16];
  */
 class EdgeTimedGateInput {
     public:
-        /**
-         * @brief The largest block size, in samples.
-         *
-         */
         static const size_t MAX_BLOCK_SIZE = 256;
 
         /**
          * @brief The number of edges that can be recorded between reads.
-         *
          */
         static const size_t MAX_EDGES = 64;
 
@@ -356,15 +350,13 @@ class EdgeTimedGateInput {
 
         /**
          * @brief The gate's value at the end of the most recently read block.
-         *
          */
         float state = 0.0f;
 
         /**
          * @brief Initialises the gate's pin and its interrupt.
          *
-         * @param inPin the gate's pin, which is inverted, as on the
-         * Patch SM's gate inputs
+         * @param inPin the gate's pin
          * @param holdoff the time after each transition during which the
          * gate ignores further transitions, in seconds
          */

@@ -149,7 +149,7 @@ Explain the reason for an implementation only when the reason is a constraint. D
 
 ### Sentence structure
 
-Start a sentence with the actor and its verb. The actor is the component, program, or person that acts, never a condition, measurement, or data structure. Put a condition in an "if" or "when" clause, which may come first. Use the passive voice only when the actor is unknown or unimportant. Keep sentences short. Define each term in its own sentence, and avoid long chains of qualifications.
+Ascribe an action only to the component, program, or person that performs it, never to a condition, measurement, or data structure. Put a condition in an "if" or "when" clause, which may come first. Keep sentences short. Define each term in its own sentence, and avoid long chains of qualifications.
 
 - Not "A frequency change recalculates the coefficients," but "When the frequency input changes, the OnePole node recalculates its filter coefficients."
 - Not "Unconnected inputs are fed silence," but "The node's init function connects each unconnected input to the signal context's silence signal."
