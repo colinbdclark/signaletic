@@ -192,43 +192,6 @@ interface sig_DelayLine {
     attribute unsigned long writeIdx;
 };
 
-// The tempo stages' buffers are not exposed as attributes because the
-// WebIDL binder cannot marshal pointer members or fixed C array members.
-interface sig_tempo_OnsetDetector {
-};
-
-interface sig_tempo_TempoEstimator {
-};
-
-enum sig_tempo_BeatTracker_State {
-    "sig_tempo_BeatTracker_State_WAITING",
-    "sig_tempo_BeatTracker_State_SEARCHING",
-    "sig_tempo_BeatTracker_State_TRACKING",
-    "sig_tempo_BeatTracker_State_SILENT"
-};
-
-interface sig_tempo_BeatTracker {
-};
-
-interface sig_tempo_ClockGenerator_Outputs {
-    attribute float clock;
-    attribute float phase;
-    attribute float bpm;
-    attribute float confidence;
-};
-
-interface sig_tempo_ClockGenerator {
-    attribute float sampleRate;
-    attribute float lead;
-    attribute float triggerDuration;
-    attribute float silenceBehaviour;
-    attribute unsigned long triggerSamples;
-    attribute unsigned long triggerSamplesRemaining;
-    attribute float previousPhase;
-    attribute boolean wasActive;
-    attribute boolean isArmed;
-};
-
 interface sig_dsp_Signal {
     attribute sig_AudioSettings audioSettings;
     void generate(any signal);
@@ -731,45 +694,6 @@ interface sig_dsp_ClockPhasor {
     [Value] attribute sig_dsp_Clock_Parameters parameters;
     [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_osc_ClockPhasor state;
-};
-
-interface sig_dsp_TempoDetector_Inputs {
-    attribute any source;
-    attribute any sync;
-};
-
-interface sig_dsp_TempoDetector_Parameters {
-    attribute float threshold;
-    attribute float minTempo;
-    attribute float maxTempo;
-    attribute float responsiveness;
-    attribute float lead;
-    attribute float triggerDuration;
-    attribute float silenceBehaviour;
-    attribute float silenceTimeout;
-};
-
-interface sig_dsp_TempoDetector_Outputs {
-    attribute any clock;
-    attribute any phase;
-    attribute any bpm;
-    attribute any confidence;
-};
-
-interface sig_dsp_TempoDetector {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_TempoDetector_Inputs inputs;
-    [Value] attribute sig_dsp_TempoDetector_Parameters parameters;
-    [Value] attribute sig_dsp_TempoDetector_Outputs outputs;
-    attribute unsigned long windowLength;
-    attribute unsigned long hopLength;
-    attribute float latency;
-    attribute sig_tempo_OnsetDetector onsetDetector;
-    attribute sig_tempo_TempoEstimator tempoEstimator;
-    attribute sig_tempo_BeatTracker beatTracker;
-    [Value] attribute sig_tempo_ClockGenerator clockGenerator;
-    attribute float tempoEstimate;
-    attribute float previousSync;
 };
 
 interface sig_dsp_ClockDetector_Inputs {
@@ -1447,21 +1371,6 @@ interface Signals {
     void ClockPhasor_destroy(sig_Allocator allocator,
         sig_dsp_ClockPhasor signal);
 
-    unsigned long TempoDetector_calcWindowLength(float sampleRate);
-    unsigned long TempoDetector_calcHopLength(float sampleRate);
-    void TempoDetector_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings,
-        sig_dsp_TempoDetector_Outputs outputs);
-    void TempoDetector_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_TempoDetector_Outputs outputs);
-    void TempoDetector_init(sig_dsp_TempoDetector signal,
-        sig_SignalContext context);
-    sig_dsp_TempoDetector TempoDetector_new(sig_Allocator allocator,
-        sig_SignalContext context);
-    void TempoDetector_generate(any signal);
-    void TempoDetector_destroy(sig_Allocator allocator,
-        sig_dsp_TempoDetector signal);
-
     sig_dsp_LinearToFreq LinearToFreq_new(sig_Allocator allocator,
         sig_SignalContext context);
     void LinearToFreq_init(sig_dsp_LinearToFreq signal,
@@ -1960,82 +1869,6 @@ interface Signaletic {
     float DelayLine_cubicAllpass(sig_DelayLine delayLine, float sample,
         float readPos, float g);
     void DelayLine_destroy(sig_Allocator allocator, sig_DelayLine delayLine);
-
-    unsigned long tempo_OnsetDetector_calcNumBands(float sampleRate,
-        unsigned long windowLength);
-    void tempo_OnsetDetector_init(sig_tempo_OnsetDetector onsetDetector,
-        float sampleRate, unsigned long windowLength,
-        unsigned long hopLength, unsigned long diffLagHops,
-        float threshold, sig_FFT fft, any window, any frame, any real,
-        any imaginary, any bandEdges, any bandWeights, any bandPeaks,
-        any bandRows);
-    sig_tempo_OnsetDetector tempo_OnsetDetector_new(sig_Allocator allocator,
-        float sampleRate, unsigned long windowLength,
-        unsigned long hopLength, unsigned long diffLagHops,
-        float threshold);
-    float tempo_OnsetDetector_generate(
-        sig_tempo_OnsetDetector onsetDetector, float sample);
-    boolean tempo_OnsetDetector_hasNewValue(
-        sig_tempo_OnsetDetector onsetDetector);
-    void tempo_OnsetDetector_setThreshold(
-        sig_tempo_OnsetDetector onsetDetector, float threshold);
-    void tempo_OnsetDetector_destroy(sig_Allocator allocator,
-        sig_tempo_OnsetDetector onsetDetector);
-
-    unsigned long tempo_calcWindowLength(float envelopeRate,
-        float lowestTempo);
-    unsigned long tempo_TempoEstimator_calcNumLags(float envelopeRate,
-        float lowestTempo);
-    void tempo_TempoEstimator_init(sig_tempo_TempoEstimator tempoEstimator,
-        float envelopeRate, float lowestTempo, float highestTempo,
-        any envelope, any scores, any autocorrelation);
-    sig_tempo_TempoEstimator tempo_TempoEstimator_new(
-        sig_Allocator allocator, float envelopeRate, float lowestTempo,
-        float highestTempo);
-    void tempo_TempoEstimator_setTempoRange(
-        sig_tempo_TempoEstimator tempoEstimator, float minTempo,
-        float maxTempo);
-    float tempo_TempoEstimator_generate(
-        sig_tempo_TempoEstimator tempoEstimator, float value);
-    void tempo_TempoEstimator_destroy(sig_Allocator allocator,
-        sig_tempo_TempoEstimator tempoEstimator);
-
-    void tempo_BeatTracker_init(sig_tempo_BeatTracker beatTracker,
-        float sampleRate, unsigned long hopLength, float latency,
-        float lowestTempo, float highestTempo, any envelope, any scores,
-        any predecessors, any penalties);
-    sig_tempo_BeatTracker tempo_BeatTracker_new(sig_Allocator allocator,
-        float sampleRate, unsigned long hopLength, float latency,
-        float lowestTempo, float highestTempo);
-    void tempo_BeatTracker_analyse(sig_tempo_BeatTracker beatTracker,
-        float value, float tempo);
-    void tempo_BeatTracker_tap(sig_tempo_BeatTracker beatTracker);
-    float tempo_BeatTracker_follow(sig_tempo_BeatTracker beatTracker);
-    float tempo_BeatTracker_tempo(sig_tempo_BeatTracker beatTracker);
-    float tempo_BeatTracker_confidence(sig_tempo_BeatTracker beatTracker);
-    sig_tempo_BeatTracker_State tempo_BeatTracker_state(
-        sig_tempo_BeatTracker beatTracker);
-    void tempo_BeatTracker_setResponsiveness(
-        sig_tempo_BeatTracker beatTracker, float responsiveness);
-    void tempo_BeatTracker_setTempoRange(sig_tempo_BeatTracker beatTracker,
-        float minTempo, float maxTempo);
-    void tempo_BeatTracker_setSilenceTimeout(
-        sig_tempo_BeatTracker beatTracker, float silenceTimeout);
-    void tempo_BeatTracker_destroy(sig_Allocator allocator,
-        sig_tempo_BeatTracker beatTracker);
-
-    void tempo_ClockGenerator_init(sig_tempo_ClockGenerator clockGenerator,
-        float sampleRate);
-    void tempo_ClockGenerator_setLead(
-        sig_tempo_ClockGenerator clockGenerator, float lead);
-    void tempo_ClockGenerator_setTriggerDuration(
-        sig_tempo_ClockGenerator clockGenerator, float triggerDuration);
-    void tempo_ClockGenerator_setSilenceBehaviour(
-        sig_tempo_ClockGenerator clockGenerator, float silenceBehaviour);
-    void tempo_ClockGenerator_generate(
-        sig_tempo_ClockGenerator clockGenerator, float phase, float tempo,
-        float confidence, sig_tempo_BeatTracker_State state,
-        sig_tempo_ClockGenerator_Outputs outputs);
 
     float linearXFade(float left, float right, float mix);
     float sineWavefolder(float x, float gain, float factor);
