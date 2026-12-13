@@ -606,7 +606,7 @@ void test_sig_osc_Wavetable_negativePhaseStaysWithinTable(void) {
 
 void test_sig_FFT_forward(void) {
     size_t length = 64;
-    struct sig_FFT* fft = sig_FFT_new(&allocator, length);
+    struct sig_FFT* fft = sig_FFT_new(&allocator, length, NULL);
     float_array_ptr real = sig_samples_new(&allocator, length);
     float_array_ptr imaginary = sig_samples_new(&allocator, length);
     for (size_t n = 0; n < length; n++) {
@@ -643,9 +643,37 @@ void test_sig_FFT_forward(void) {
     sig_FFT_destroy(&allocator, fft);
 }
 
+void test_sig_FFT_forward_shortLengths(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+
+    // The transform of one sample is the sample itself.
+    struct sig_FFT* one = sig_FFT_new(&allocator, 1, &status);
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    float oneReal[1] = {3.0f};
+    float oneImaginary[1] = {-2.0f};
+    sig_FFT_forward(one, oneReal, oneImaginary);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, oneReal[0]);
+    TEST_ASSERT_EQUAL_FLOAT(-2.0f, oneImaginary[0]);
+    sig_FFT_destroy(&allocator, one);
+
+    // The transform of two samples is their sum and their difference.
+    sig_Status_reset(&status);
+    struct sig_FFT* two = sig_FFT_new(&allocator, 2, &status);
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    float twoReal[2] = {3.0f, 1.0f};
+    float twoImaginary[2] = {0.5f, -0.25f};
+    sig_FFT_forward(two, twoReal, twoImaginary);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 4.0f, twoReal[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.25f, twoImaginary[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.0f, twoReal[1]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.75f, twoImaginary[1]);
+    sig_FFT_destroy(&allocator, two);
+}
+
 void test_sig_FFT_inverse(void) {
     size_t length = 64;
-    struct sig_FFT* fft = sig_FFT_new(&allocator, length);
+    struct sig_FFT* fft = sig_FFT_new(&allocator, length, NULL);
     float_array_ptr real = sig_samples_new(&allocator, length);
     float_array_ptr imaginary = sig_samples_new(&allocator, length);
     sig_fillWithSilence(real, length);
@@ -677,6 +705,47 @@ void test_sig_FFT_inverse(void) {
     }
 
     sig_FFT_destroy(&allocator, fft);
+}
+
+void test_sig_FFT_rejectsInvalidLengths(void) {
+    size_t invalidLengths[4] = {0, 3, 6, 1000};
+    float cosines[500];
+    float sines[500];
+
+    for (size_t i = 0; i < 4; i++) {
+        size_t length = invalidLengths[i];
+        struct sig_Status status;
+        sig_Status_init(&status);
+
+        TEST_ASSERT_NULL(sig_FFT_new(&allocator, length, &status));
+        TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+
+        struct sig_FFT fft;
+        sig_Status_reset(&status);
+        sig_FFT_init(&fft, length, cosines, sines, &status);
+        TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+
+        // The transforms of a rejected FFT leave their arrays unchanged.
+        float real[8];
+        float imaginary[8];
+        for (size_t n = 0; n < 8; n++) {
+            real[n] = (float) n + 1.0f;
+            imaginary[n] = -(float) n;
+        }
+        sig_FFT_forward(&fft, real, imaginary);
+        sig_FFT_inverse(&fft, real, imaginary);
+        for (size_t n = 0; n < 8; n++) {
+            TEST_ASSERT_EQUAL_FLOAT((float) n + 1.0f, real[n]);
+            TEST_ASSERT_EQUAL_FLOAT(-(float) n, imaginary[n]);
+        }
+    }
+
+    // A power of two is accepted.
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_FFT fft;
+    sig_FFT_init(&fft, 8, cosines, sines, &status);
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
 }
 
 void test_sig_waveform_harmonicGain(void) {
@@ -871,7 +940,7 @@ bool isNearDiscontinuity(float phase) {
 void testAssertHarmonicsMatchWaveforms(const struct sig_WaveformShape* shapes,
     size_t numShapes) {
     size_t length = 4096;
-    struct sig_FFT* fft = sig_FFT_new(&allocator, length);
+    struct sig_FFT* fft = sig_FFT_new(&allocator, length, NULL);
     float_array_ptr imaginary = sig_samples_new(&allocator, length);
     struct sig_Buffer* table = sig_Buffer_new(&allocator, length);
 
@@ -908,6 +977,30 @@ void test_sig_Buffer_fillWithHarmonics_matchesSinePhaseWaveforms(void) {
         sig_StandardWaveform_COUNT);
 }
 
+void test_sig_Buffer_fillWithHarmonics_limitsHarmonics(void) {
+    size_t length = 64;
+    struct sig_FFT* fft = sig_FFT_new(&allocator, length, NULL);
+    float_array_ptr imaginary = sig_samples_new(&allocator, length);
+    struct sig_Buffer* limited = sig_Buffer_new(&allocator, length);
+    struct sig_Buffer* expected = sig_Buffer_new(&allocator, length);
+    const struct sig_WaveformShape* saw =
+        &sig_STANDARD_WAVEFORMS[sig_StandardWaveform_SAW];
+
+    // A 64-sample table can contain 31 harmonics below its Nyquist bin.
+    sig_Buffer_fillWithHarmonics(expected, fft, imaginary, saw, 31,
+        sig_HarmonicTaper_LANCZOS);
+    sig_Buffer_fillWithHarmonics(limited, fft, imaginary, saw, 1000,
+        sig_HarmonicTaper_LANCZOS);
+
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(FLOAT_ARRAY(expected->samples),
+        FLOAT_ARRAY(limited->samples), length);
+
+    sig_Buffer_destroy(&allocator, limited);
+    sig_Buffer_destroy(&allocator, expected);
+    allocator.impl->free(&allocator, imaginary);
+    sig_FFT_destroy(&allocator, fft);
+}
+
 float maxSample(float* samples, size_t length) {
     float max = samples[0];
     for (size_t i = 1; i < length; i++) {
@@ -921,7 +1014,7 @@ float maxSample(float* samples, size_t length) {
 
 void test_sig_Buffer_fillWithHarmonics_lanczosLimitsOvershoot(void) {
     size_t length = 4096;
-    struct sig_FFT* fft = sig_FFT_new(&allocator, length);
+    struct sig_FFT* fft = sig_FFT_new(&allocator, length, NULL);
     float_array_ptr imaginary = sig_samples_new(&allocator, length);
     struct sig_Buffer* table = sig_Buffer_new(&allocator, length);
 
@@ -963,7 +1056,7 @@ double harmonicAmplitude(float* samples, size_t length, size_t harmonic) {
 void test_sig_Buffer_fillWithHarmonics_isBandlimited(void) {
     size_t length = 4096;
     size_t numHarmonics = 20;
-    struct sig_FFT* fft = sig_FFT_new(&allocator, length);
+    struct sig_FFT* fft = sig_FFT_new(&allocator, length, NULL);
     float_array_ptr imaginary = sig_samples_new(&allocator, length);
     struct sig_Buffer* table = sig_Buffer_new(&allocator, length);
     enum sig_HarmonicTaper tapers[2] = {
@@ -1099,7 +1192,7 @@ struct sig_AdditiveWavetableBank* newStandardWavetableBank(size_t numLevels,
     enum sig_HarmonicTaper taper) {
     return sig_AdditiveWavetableBank_new(&allocator, sig_STANDARD_WAVEFORMS,
         sig_StandardWaveform_COUNT, numLevels, tableLength, lowestFrequency,
-        maxHarmonicFrequency, taper);
+        maxHarmonicFrequency, taper, NULL);
 }
 
 void test_sig_AdditiveWavetableBank_harmonicsStayBelowMax(void) {
@@ -1137,6 +1230,29 @@ void test_sig_AdditiveWavetableBank_harmonicsStayBelowMax(void) {
     sig_AdditiveWavetableBank_destroy(&allocator, bank);
 }
 
+void test_sig_AdditiveWavetableBank_rejectsInvalidTableLength(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+
+    struct sig_AdditiveWavetableBank* bank = sig_AdditiveWavetableBank_new(
+        &allocator, sig_STANDARD_WAVEFORMS, sig_StandardWaveform_COUNT, 4,
+        1000, 20.0f, 2000.0f, sig_HarmonicTaper_NONE, &status);
+
+    TEST_ASSERT_NULL(bank);
+    TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+
+    // A power of two is accepted.
+    sig_Status_reset(&status);
+    bank = sig_AdditiveWavetableBank_new(&allocator, sig_STANDARD_WAVEFORMS,
+        sig_StandardWaveform_COUNT, 4, 1024, 20.0f, 2000.0f,
+        sig_HarmonicTaper_NONE, &status);
+
+    TEST_ASSERT_NOT_NULL(bank);
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+
+    sig_AdditiveWavetableBank_destroy(&allocator, bank);
+}
+
 // A custom shape that contains only its second harmonic.
 float secondHarmonicGenerate(float phase) {
     return sinf(2.0f * phase);
@@ -1159,7 +1275,7 @@ void test_sig_AdditiveWavetableBank_customShapes(void) {
     };
     struct sig_AdditiveWavetableBank* bank = sig_AdditiveWavetableBank_new(
         &allocator, shapes, 2, numLevels, tableLength, 20.0f, 2000.0f,
-        sig_HarmonicTaper_NONE);
+        sig_HarmonicTaper_NONE, NULL);
 
     // Each level contains one table for each shape.
     for (size_t level = 0; level < numLevels; level++) {
@@ -3801,6 +3917,26 @@ void test_sig_osc_ClockPhasor_keepsFrequencyWhenPulsesStop(void) {
     }
 }
 
+void test_sig_osc_ClockPhasor_followsSlowClock(void) {
+    struct sig_osc_ClockPhasor phasor;
+    sig_osc_ClockPhasor_init(&phasor);
+
+    // A 0.5 Hz clock at 48 kHz, for 20 seconds.
+    size_t period = 96000;
+    size_t numPulses = 10;
+
+    for (size_t n = 0; n < period * numPulses; n++) {
+        float pulse = n % period < CLOCK_PULSE_WIDTH ? 1.0f : 0.0f;
+        float phase = sig_osc_ClockPhasor_generate(&phasor, pulse, 0.5f);
+
+        // After the fourth pulse, the phasor wraps at each pulse.
+        if (n % period == 0 && n / period >= 4) {
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f,
+                phaseDistance(0.0f, phase));
+        }
+    }
+}
+
 void test_sig_dsp_ClockPhasor(void) {
     struct sig_dsp_ClockPhasor* phasor = sig_dsp_ClockPhasor_new(&allocator,
         context);
@@ -4101,7 +4237,9 @@ int main(void) {
     RUN_TEST(test_sig_interpolate_linear_wrapsAtEnd);
     RUN_TEST(test_sig_osc_Wavetable_negativePhaseStaysWithinTable);
     RUN_TEST(test_sig_FFT_forward);
+    RUN_TEST(test_sig_FFT_forward_shortLengths);
     RUN_TEST(test_sig_FFT_inverse);
+    RUN_TEST(test_sig_FFT_rejectsInvalidLengths);
     RUN_TEST(test_sig_waveform_harmonicGain);
     RUN_TEST(test_sig_waveform_harmonicTaper);
     RUN_TEST(test_sig_STANDARD_WAVEFORMS);
@@ -4111,12 +4249,14 @@ int main(void) {
     RUN_TEST(test_sig_SINE_PHASE_WAVEFORMS);
     RUN_TEST(test_sig_Buffer_fillWithHarmonics_matchesWaveforms);
     RUN_TEST(test_sig_Buffer_fillWithHarmonics_matchesSinePhaseWaveforms);
+    RUN_TEST(test_sig_Buffer_fillWithHarmonics_limitsHarmonics);
     RUN_TEST(test_sig_Buffer_fillWithHarmonics_lanczosLimitsOvershoot);
     RUN_TEST(test_sig_Buffer_fillWithHarmonics_isBandlimited);
     RUN_TEST(test_sig_WavetableBank_readLinearAtPhase_wrapsTableIndex);
     RUN_TEST(test_sig_osc_WavetableBank_tableIndexIsCyclic);
     RUN_TEST(test_sig_osc_WavetableBank_tableIndex);
     RUN_TEST(test_sig_AdditiveWavetableBank_harmonicsStayBelowMax);
+    RUN_TEST(test_sig_AdditiveWavetableBank_rejectsInvalidTableLength);
     RUN_TEST(test_sig_AdditiveWavetableBank_customShapes);
     RUN_TEST(test_sig_AdditiveWavetableBank_tapersEachLevel);
     RUN_TEST(test_sig_AdditiveWavetableBank_levelForFrequency);
@@ -4200,6 +4340,7 @@ int main(void) {
     RUN_TEST(test_sig_osc_ClockPhasor_spreadsCorrection);
     RUN_TEST(test_sig_osc_ClockPhasor_slowsWithoutJumping);
     RUN_TEST(test_sig_osc_ClockPhasor_keepsFrequencyWhenPulsesStop);
+    RUN_TEST(test_sig_osc_ClockPhasor_followsSlowClock);
     RUN_TEST(test_sig_dsp_ClockPhasor);
     RUN_TEST(test_sig_dsp_Sequencer_stepsInOrder);
     RUN_TEST(test_sig_dsp_Sequencer_stepDuration);

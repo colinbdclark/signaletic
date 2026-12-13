@@ -1057,6 +1057,10 @@ enum sig_HarmonicTaper {
  * a waveform's loudness doesn't change between tables with different
  * numbers of harmonics.
  *
+ * A tapered table can peak above 1.0 when it only contains a few harmonics.
+ * A tapered square wave peaks at 1.273 with one harmonic and at 1.132 with
+ * three harmonics.
+ *
  * @param taper the taper to apply
  * @param harmonic the harmonic number, starting at 1 for the fundamental
  * @param numHarmonics the number of harmonics in the series
@@ -1783,7 +1787,8 @@ enum sig_Result {
     SIG_RESULT_NONE,
     SIG_RESULT_SUCCESS,
     SIG_ERROR_INDEX_OUT_OF_BOUNDS,
-    SIG_ERROR_EXCEEDS_CAPACITY
+    SIG_ERROR_EXCEEDS_CAPACITY,
+    SIG_ERROR_INVALID_ARGUMENT
 };
 
 struct sig_Status {
@@ -2018,7 +2023,8 @@ struct sig_FFT {
     /**
      * @brief The number of samples in each transform.
      *
-     * Must be a power of two.
+     * A power of two, or zero if the FFT was initialised with an invalid
+     * length.
      */
     size_t length;
 
@@ -2040,6 +2046,10 @@ struct sig_FFT {
 /**
  * @brief Initialises an FFT, calculating its twiddle factors.
  *
+ * If the length is invalid (zero or is not a power of two),
+ * SIG_ERROR_INVALID_ARGUMENT is returned, the FFT's length is set to zero,
+ * and the cosines and sines arrays are left unchanged.
+ *
  * @param self the FFT to initialise
  * @param length the number of samples in each transform, which must be a
  * power of two
@@ -2047,19 +2057,26 @@ struct sig_FFT {
  * of the twiddle factors' angles
  * @param sines an array of length / 2 samples, to fill with the sines of
  * the twiddle factors' angles
+ * @param status a pointer to the result of the operation
  */
 void sig_FFT_init(struct sig_FFT* self, size_t length,
-    float_array_ptr cosines, float_array_ptr sines);
+    float_array_ptr cosines, float_array_ptr sines,
+    struct sig_Status* status);
 
 /**
  * @brief Allocates and initialises an FFT.
  *
+ * If the length is zero or is not a power of two,
+ * SIG_ERROR_INVALID_ARGUMENT is reported and nothing is allocated.
+ *
  * @param allocator the allocator to use
  * @param length the number of samples in each transform, which must be a
  * power of two
- * @return the new FFT
+ * @param status a pointer to the result of the operation
+ * @return the new FFT or NULL if the length is invalid
  */
-struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length);
+struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length,
+    struct sig_Status* status);
 
 /**
  * @brief Transforms a signal into its spectrum, in place.
@@ -2072,8 +2089,8 @@ struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length);
  * @param imaginary the imaginary parts of the signal, which are replaced by
  * the imaginary parts of the spectrum
  */
-void sig_FFT_forward(struct sig_FFT* self, float_array_ptr real,
-    float_array_ptr imaginary);
+void sig_FFT_forward(struct sig_FFT* self, float_array_ptr SIG_RESTRICT real,
+    float_array_ptr SIG_RESTRICT imaginary);
 
 /**
  * @brief Transforms a spectrum into its signal, in place.
@@ -2088,8 +2105,8 @@ void sig_FFT_forward(struct sig_FFT* self, float_array_ptr real,
  * @param imaginary the imaginary parts of the spectrum, which are replaced
  * by the imaginary parts of the signal
  */
-void sig_FFT_inverse(struct sig_FFT* self, float_array_ptr real,
-    float_array_ptr imaginary);
+void sig_FFT_inverse(struct sig_FFT* self, float_array_ptr SIG_RESTRICT real,
+    float_array_ptr SIG_RESTRICT imaginary);
 
 /**
  * @brief Frees an FFT.
@@ -2126,12 +2143,12 @@ void sig_Buffer_addHarmonic(struct sig_Buffer* self,
  * @param imaginary a scratch array of the same length as self, which is
  * overwritten
  * @param shape the waveform to synthesize
- * @param numHarmonics the number of harmonics, which must be less than half
- * the length of the buffer
+ * @param numHarmonics the number of harmonics. The function limits this to
+ * length / 2 - 1, which is the highest harmonic below the buffer's Nyquist bin.
  * @param taper the taper to apply to the harmonics
  */
 void sig_Buffer_fillWithHarmonics(struct sig_Buffer* self,
-    struct sig_FFT* fft, float_array_ptr imaginary,
+    struct sig_FFT* fft, float_array_ptr SIG_RESTRICT imaginary,
     const struct sig_WaveformShape* shape, size_t numHarmonics,
     enum sig_HarmonicTaper taper);
 
@@ -2277,6 +2294,9 @@ struct sig_AdditiveWavetableBank {
  * The tables require a total of numLevels * numShapes * tableLength
  * samples.
  *
+ * If the table length is zero or is not a power of two,
+ * SIG_ERROR_INVALID_ARGUMENT is reported and nothing is allocated.
+ *
  * @param allocator the allocator to use
  * @param shapes the shapes to synthesize, such as sig_STANDARD_WAVEFORMS;
  * the bank copies them
@@ -2288,13 +2308,15 @@ struct sig_AdditiveWavetableBank {
  * @param maxHarmonicFrequency the highest frequency any harmonic may
  * reach, in Hz
  * @param taper the taper to apply to each level's harmonics
- * @return the new additive wavetable bank
+ * @param status a pointer to the result of the operation
+ * @return the new additive wavetable bank or NULL if the table length is
+ * invalid
  */
 struct sig_AdditiveWavetableBank* sig_AdditiveWavetableBank_new(
     struct sig_Allocator* allocator, const struct sig_WaveformShape* shapes,
     size_t numShapes, size_t numLevels, size_t tableLength,
     float lowestFrequency, float maxHarmonicFrequency,
-    enum sig_HarmonicTaper taper);
+    enum sig_HarmonicTaper taper, struct sig_Status* status);
 
 /**
  * @brief Calculates how many harmonics a level's tables contain.
@@ -2317,7 +2339,7 @@ size_t sig_AdditiveWavetableBank_numHarmonics(
  */
 void sig_AdditiveWavetableBank_fill(
     struct sig_AdditiveWavetableBank* self, struct sig_FFT* fft,
-    float_array_ptr imaginary);
+    float_array_ptr SIG_RESTRICT imaginary);
 
 /**
  * @brief Calculates which octave level to read for a frequency.

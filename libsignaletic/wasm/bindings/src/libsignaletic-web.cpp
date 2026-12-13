@@ -1991,12 +1991,14 @@ public:
     }
 
     void FFT_init(struct sig_FFT* fft, size_t length,
-        float_array_ptr cosines, float_array_ptr sines) {
-        sig_FFT_init(fft, length, cosines, sines);
+        float_array_ptr cosines, float_array_ptr sines,
+        struct sig_Status* status) {
+        sig_FFT_init(fft, length, cosines, sines, status);
     }
 
-    struct sig_FFT* FFT_new(struct sig_Allocator* allocator, size_t length) {
-        return sig_FFT_new(allocator, length);
+    struct sig_FFT* FFT_new(struct sig_Allocator* allocator, size_t length,
+        struct sig_Status* status) {
+        return sig_FFT_new(allocator, length, status);
     }
 
     void FFT_forward(struct sig_FFT* fft, float_array_ptr real,
@@ -2058,10 +2060,11 @@ public:
         struct sig_Allocator* allocator,
         const struct sig_WaveformShape* shapes, size_t numShapes,
         size_t numLevels, size_t tableLength, float lowestFrequency,
-        float maxHarmonicFrequency, enum sig_HarmonicTaper taper) {
+        float maxHarmonicFrequency, enum sig_HarmonicTaper taper,
+        struct sig_Status* status) {
         return sig_AdditiveWavetableBank_new(allocator, shapes, numShapes,
             numLevels, tableLength, lowestFrequency, maxHarmonicFrequency,
-            taper);
+            taper, status);
     }
 
     size_t AdditiveWavetableBank_numHarmonics(

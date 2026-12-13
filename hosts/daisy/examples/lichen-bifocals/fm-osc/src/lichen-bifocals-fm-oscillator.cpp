@@ -251,7 +251,7 @@ struct sig_dsp_DCBlock* rightDCBlocker;
 struct sig_host_AudioOut* leftOut;
 struct sig_host_AudioOut* rightOut;
 
-void buildWavetables() {
+void buildWavetables(struct sig_Status* status) {
     sineTable = sig_Buffer_new(&allocator, WAVETABLE_LENGTH);
     sig_Buffer_fillWithWaveform(sineTable, sig_waveform_sine,
         WAVETABLE_LENGTH, 0.0f, 1.0f);
@@ -259,7 +259,7 @@ void buildWavetables() {
     wavetables = sig_AdditiveWavetableBank_new(&wavetableAllocator,
         shapes, sig_StandardWaveform_COUNT,
         NUM_WAVETABLE_LEVELS, WAVETABLE_LENGTH, LOWEST_WAVETABLE_FREQUENCY,
-        MAX_HARMONIC_FREQUENCY, sig_HarmonicTaper_LANCZOS);
+        MAX_HARMONIC_FREQUENCY, sig_HarmonicTaper_LANCZOS, status);
 }
 
 struct sig_dsp_Clamp* buildClamp(struct sig_SignalContext* context,
@@ -648,7 +648,7 @@ int main(void) {
 
     // The SDRAM is only available after the board has been initialized.
     wavetableAllocator.impl->init(&wavetableAllocator);
-    buildWavetables();
+    buildWavetables(&status);
     buildSignalGraph(context, &status);
 
     host.Start();

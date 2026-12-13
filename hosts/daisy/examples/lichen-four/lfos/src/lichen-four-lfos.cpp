@@ -161,7 +161,7 @@ struct sig_host_GateOut* led;
 // at the clock pulse and crossfading between waveforms does not reduce
 // the LFO's level.
 // TODO: Refactor this into a library function.
-void buildWavetables() {
+void buildWavetables(struct sig_Status* status) {
     lfoWavetables = sig_WavetableBank_new(&allocator,
         sig_StandardWaveform_COUNT, WAVETABLE_SIZE);
 
@@ -177,7 +177,7 @@ void buildWavetables() {
         &wavetableAllocator, sig_SINE_PHASE_WAVEFORMS,
         sig_StandardWaveform_COUNT, NUM_BANDLIMITED_LEVELS, WAVETABLE_SIZE,
         LOWEST_BANDLIMITED_FREQUENCY, MAX_HARMONIC_FREQUENCY,
-        sig_HarmonicTaper_LANCZOS);
+        sig_HarmonicTaper_LANCZOS, status);
 }
 
 struct sig_host_SummedCVIn* buildSummedCVIn(
@@ -403,7 +403,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, clockPhase, status);
     clockPhase->inputs.pulse = clock->outputs.main;
 
-    buildWavetables();
+    buildWavetables(status);
 
     lfo1 = buildBandlimitedLFO(context, status,
         &multiplicationNumeratorList, &multiplicationDenominatorList,

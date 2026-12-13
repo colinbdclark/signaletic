@@ -919,24 +919,44 @@ float sig_Buffer_readCubic(struct sig_Buffer* self, float idx) {
     return sig_interpolate_cubic(idx, self->samples, self->length);
 }
 
+// The radix-2 transform requires a length that is a power of two.
+static bool sig_FFT_isValidLength(size_t length) {
+    return length > 0 && (length & (length - 1)) == 0;
+}
+
 void sig_FFT_init(struct sig_FFT* self, size_t length,
-    float_array_ptr cosines, float_array_ptr sines) {
-    self->length = length;
+    float_array_ptr cosines, float_array_ptr sines,
+    struct sig_Status* status) {
     self->cosines = cosines;
     self->sines = sines;
 
+    if (!sig_FFT_isValidLength(length)) {
+        self->length = 0;
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return;
+    }
+
+    self->length = length;
     for (size_t m = 0; m < length / 2; m++) {
         double angle = 2.0 * 3.14159265358979323846 * (double) m /
             (double) length;
         FLOAT_ARRAY(cosines)[m] = (float) cos(angle);
         FLOAT_ARRAY(sines)[m] = (float) sin(angle);
     }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length) {
+struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length,
+    struct sig_Status* status) {
+    if (!sig_FFT_isValidLength(length)) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return NULL;
+    }
+
     struct sig_FFT* self = sig_MALLOC(allocator, struct sig_FFT);
     sig_FFT_init(self, length, sig_samples_new(allocator, length / 2),
-        sig_samples_new(allocator, length / 2));
+        sig_samples_new(allocator, length / 2), status);
 
     return self;
 }
@@ -967,9 +987,14 @@ static void sig_FFT_bitReverse(size_t length, float* SIG_RESTRICT real,
 
 // Transforms in place. A direction of -1.0 is the forward transform,
 // and 1.0 is the inverse.
-static void sig_FFT_transform(struct sig_FFT* self, float_array_ptr realIn,
-    float_array_ptr imaginaryIn, float direction) {
+static void sig_FFT_transform(struct sig_FFT* self,
+    float_array_ptr SIG_RESTRICT realIn,
+    float_array_ptr SIG_RESTRICT imaginaryIn, float direction) {
     const size_t length = self->length;
+    if (length < 2) {
+        return;
+    }
+
     const float* SIG_RESTRICT cosines = FLOAT_ARRAY(self->cosines);
     const float* SIG_RESTRICT sines = FLOAT_ARRAY(self->sines);
     float* SIG_RESTRICT real = FLOAT_ARRAY(realIn);
@@ -1001,13 +1026,13 @@ static void sig_FFT_transform(struct sig_FFT* self, float_array_ptr realIn,
     }
 }
 
-void sig_FFT_forward(struct sig_FFT* self, float_array_ptr real,
-    float_array_ptr imaginary) {
+void sig_FFT_forward(struct sig_FFT* self, float_array_ptr SIG_RESTRICT real,
+    float_array_ptr SIG_RESTRICT imaginary) {
     sig_FFT_transform(self, real, imaginary, -1.0f);
 }
 
-void sig_FFT_inverse(struct sig_FFT* self, float_array_ptr real,
-    float_array_ptr imaginary) {
+void sig_FFT_inverse(struct sig_FFT* self, float_array_ptr SIG_RESTRICT real,
+    float_array_ptr SIG_RESTRICT imaginary) {
     sig_FFT_transform(self, real, imaginary, 1.0f);
 }
 
@@ -1034,12 +1059,19 @@ void sig_Buffer_addHarmonic(struct sig_Buffer* self,
 }
 
 void sig_Buffer_fillWithHarmonics(struct sig_Buffer* self,
-    struct sig_FFT* fft, float_array_ptr imaginary,
+    struct sig_FFT* fft, float_array_ptr SIG_RESTRICT imaginary,
     const struct sig_WaveformShape* shape, size_t numHarmonics,
     enum sig_HarmonicTaper taper) {
     const size_t length = self->length;
     float* SIG_RESTRICT real = FLOAT_ARRAY(self->samples);
     float* SIG_RESTRICT imag = FLOAT_ARRAY(imaginary);
+
+    // A harmonic at or above the Nyquist bin aliases, and a harmonic at
+    // or above the length is outside the arrays.
+    const size_t maxHarmonics = length < 2 ? 0 : length / 2 - 1;
+    if (numHarmonics > maxHarmonics) {
+        numHarmonics = maxHarmonics;
+    }
 
     // A harmonic with gain g that starts at phase p (in cycles) is the real
     // part of the bin g * (sin(2pi * p) - i * cos(2pi * p)), transformed
@@ -1132,7 +1164,12 @@ struct sig_AdditiveWavetableBank* sig_AdditiveWavetableBank_new(
     struct sig_Allocator* allocator, const struct sig_WaveformShape* shapes,
     size_t numShapes, size_t numLevels, size_t tableLength,
     float lowestFrequency, float maxHarmonicFrequency,
-    enum sig_HarmonicTaper taper) {
+    enum sig_HarmonicTaper taper, struct sig_Status* status) {
+    if (!sig_FFT_isValidLength(tableLength)) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return NULL;
+    }
+
     struct sig_AdditiveWavetableBank* self = sig_MALLOC(allocator,
         struct sig_AdditiveWavetableBank);
     self->shapes = (struct sig_WaveformShape*) allocator->impl->malloc(
@@ -1154,7 +1191,7 @@ struct sig_AdditiveWavetableBank* sig_AdditiveWavetableBank_new(
             tableLength);
     }
 
-    struct sig_FFT* fft = sig_FFT_new(allocator, tableLength);
+    struct sig_FFT* fft = sig_FFT_new(allocator, tableLength, status);
     float_array_ptr imaginary = sig_samples_new(allocator, tableLength);
     sig_AdditiveWavetableBank_fill(self, fft, imaginary);
     allocator->impl->free(allocator, imaginary);
@@ -1179,7 +1216,7 @@ size_t sig_AdditiveWavetableBank_numHarmonics(
 
 void sig_AdditiveWavetableBank_fill(
     struct sig_AdditiveWavetableBank* self, struct sig_FFT* fft,
-    float_array_ptr imaginary) {
+    float_array_ptr SIG_RESTRICT imaginary) {
     for (size_t level = 0; level < self->numLevels; level++) {
         size_t numHarmonics = sig_AdditiveWavetableBank_numHarmonics(self,
             level);

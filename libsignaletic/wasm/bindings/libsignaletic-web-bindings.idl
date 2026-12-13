@@ -2,7 +2,8 @@ enum sig_Result {
     "SIG_RESULT_NONE",
     "SIG_RESULT_SUCCESS",
     "SIG_ERROR_INDEX_OUT_OF_BOUNDS",
-    "SIG_ERROR_EXCEEDS_CAPACITY"
+    "SIG_ERROR_EXCEEDS_CAPACITY",
+    "SIG_ERROR_INVALID_ARGUMENT"
 };
 
 interface sig_Status {
@@ -1780,8 +1781,9 @@ interface Signaletic {
         sig_HarmonicTaper taper);
 
     void FFT_init(sig_FFT fft, unsigned long length, any cosines,
-        any sines);
-    sig_FFT FFT_new(sig_Allocator allocator, unsigned long length);
+        any sines, sig_Status status);
+    sig_FFT FFT_new(sig_Allocator allocator, unsigned long length,
+        sig_Status status);
     void FFT_forward(sig_FFT fft, any real, any imaginary);
     void FFT_inverse(sig_FFT fft, any real, any imaginary);
     void FFT_destroy(sig_Allocator allocator, sig_FFT fft);
@@ -1802,7 +1804,8 @@ interface Signaletic {
         sig_Allocator allocator, sig_WaveformShape shapes,
         unsigned long numShapes, unsigned long numLevels,
         unsigned long tableLength, float lowestFrequency,
-        float maxHarmonicFrequency, sig_HarmonicTaper taper);
+        float maxHarmonicFrequency, sig_HarmonicTaper taper,
+        sig_Status status);
     unsigned long AdditiveWavetableBank_numHarmonics(
         sig_AdditiveWavetableBank wavetables, unsigned long level);
     void AdditiveWavetableBank_fill(sig_AdditiveWavetableBank wavetables,
