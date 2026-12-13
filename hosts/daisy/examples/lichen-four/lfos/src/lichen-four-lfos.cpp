@@ -16,7 +16,7 @@ using namespace sig::libdaisy;
 
 // The index of the 1:1 ratio in the division list, used by LFOs 2 and 3.
 // This value controls:
-//  * how many ratios above 1:! covered by LFO 2 and 3's sliders
+//  * how many ratios above 1:1 are covered by LFO 2 and 3's sliders
 //  * how many ratios can be accessed by CV in either direction
 //  * how many ratios the list needs below 1:1, and twice as many above.
 #define UNITY_DIVISION_STEP 12
