@@ -107,36 +107,43 @@ interface sig_filter_Ladder {
 };
 
 interface sig_osc_Oscillator {
-    attribute float phaseAccumulator;
+    attribute unsigned long phaseAccumulator;
 };
 
 interface sig_osc_Wavetable {
-    attribute float phaseAccumulator;
+    attribute unsigned long phaseAccumulator;
     attribute sig_Buffer wavetable;
 };
 
 interface sig_osc_WavetableBank {
-    attribute float phaseAccumulator;
+    attribute unsigned long phaseAccumulator;
     attribute sig_WavetableBank wavetables;
 };
 
 interface sig_osc_AdditiveWavetableBank {
-    attribute float phaseAccumulator;
+    attribute unsigned long phaseAccumulator;
     attribute sig_AdditiveWavetableBank wavetables;
     attribute float previousFrequency;
     attribute float level;
 };
 
 interface sig_osc_RatioPhasor {
-    attribute float phase;
+    attribute unsigned long phase;
     attribute float previousReference;
     attribute unsigned long cycle;
+    attribute unsigned long period;
+    attribute unsigned long cycleInPeriod;
     attribute float correction;
     attribute float maxIncrement;
+    attribute float previousNumerator;
+    attribute float previousDenominator;
+    attribute float previousOctaves;
+    attribute float ratio;
+    attribute boolean locksToReference;
 };
 
 interface sig_osc_ClockPhasor {
-    attribute float phase;
+    attribute unsigned long phase;
     attribute float increment;
     attribute float correction;
     attribute unsigned long correctionSamples;
@@ -1685,6 +1692,8 @@ interface Signaletic {
     void osc_Oscillator_init(sig_osc_Oscillator oscillator);
     float osc_Oscillator_eoc(float phase);
     float osc_Oscillator_wrapPhase(float phase);
+    float osc_Oscillator_normalizedPhase(unsigned long phaseAccumulator);
+    unsigned long osc_Oscillator_phaseIncrement(float cycles);
     void osc_Oscillator_accumulatePhase(any phaseAccumulator,
         float frequency, float sampleRate);
 
@@ -1716,6 +1725,8 @@ interface Signaletic {
         float glide, float sampleRate);
     void osc_RatioPhasor_setMaxFrequency(sig_osc_RatioPhasor phasor,
         float maxFrequency, float sampleRate);
+    void osc_RatioPhasor_calculateRatio(sig_osc_RatioPhasor phasor,
+        float numerator, float denominator, float octaves);
     float osc_RatioPhasor_generate(sig_osc_RatioPhasor phasor,
         float reference, float numerator, float denominator, float octaves);
 

@@ -122,7 +122,7 @@ inline float sig_snapToInteger(float value, float tolerance);
  * for phase normalization.
  *
  * @param x the input value
- * @return float the wrapped fractional part
+ * @return float the wrapped fractional part (>= 0.0 and < 1.0)
  */
 inline float sig_fastMod1f(float x);
 
@@ -1073,7 +1073,14 @@ float sig_waveform_harmonicTaper(enum sig_HarmonicTaper taper,
  * @brief State for an oscillator.
  */
 struct sig_osc_Oscillator {
-    float phaseAccumulator;
+    /**
+     * @brief The oscillator's current phase.
+     *
+     * In units of 2^-32 of a cycle, so that the phase wraps when the
+     * integer overflows. It can be converted by sig_osc_Oscillator_normalizedPhase
+     * into a phase in cycles.
+     */
+    uint32_t phaseAccumulator;
 };
 
 /**
@@ -1088,36 +1095,66 @@ void sig_osc_Oscillator_init(struct sig_osc_Oscillator* self);
  * oscillator's cycle. Returns 1.0f if it's the end of cycle,
  * and 0.0f if not.
  *
- * @param phase the oscillator's phase accumulator
+ * @param phase the oscillator's normalized phase with phase offset, in cycles
  * @return float
  */
 inline float sig_osc_Oscillator_eoc(float phase);
 
 /**
- * @brief Wraps an oscillator's phase accumulator around in
+ * @brief Wraps an oscillator's phase around in
  * the range between 0.0f and 1.0f. Supports through-zero modulation.
  *
- * @param phase the current phase of the oscillator
- * @return float the wrapped phase
+ * @param phase the current phase of the oscillator, in cycles
+ * @return float the wrapped phase (>= 0.0 and < 1.0)
  */
 inline float sig_osc_Oscillator_wrapPhase(float phase);
 
 /**
- * @brief Updates an oscillator's phase accumulator based on the
- * current frequency and sample rate.
+ * @brief Converts an oscillator's phase accumulator to a normalized phase.
+ *
+ * The result contains the upper 24 bits of the phase accumulator (float precision).
+ *
+ * @param phaseAccumulator the phase, in units of 2^-32 of a cycle
+ * @return the phase in cycles (>= 0.0 and < 1.0)
+ */
+inline float sig_osc_Oscillator_normalizedPhase(uint32_t phaseAccumulator);
+
+/**
+ * @brief Converts a number of cycles into phase accumulator units.
+ *
+ * The result is rounded toward zero. If cycles is infinite or is not a
+ * number, the result is 0.
+ *
+ * @param cycles the amount to move the phase by, in cycles
+ * @return the same amount, in units of 2^-32 of a cycle
+ */
+inline uint32_t sig_osc_Oscillator_phaseIncrement(float cycles);
+
+/**
+ * @brief Advances a phase accumulator by one sample at the current frequency.
+ *
+ * The phase accumulator advances by a whole number of its units, so the
+ * frequency is rounded toward zero to a multiple of sampleRate / 2^32,
+ * which is 0.000011 Hz at 48 kHz. A negative frequency moves the phase
+ * backward. A frequency beyond half the sample rate moves the phase by the
+ * fractional part of its cycles per sample.
  *
  * @param phaseAccumulator a pointer to the phase accumulator
  * @param frequency the oscillator's frequency
  * @param sampleRate the current sample rate
  */
-inline void sig_osc_Oscillator_accumulatePhase(float* phaseAccumulator,
+inline void sig_osc_Oscillator_accumulatePhase(uint32_t* phaseAccumulator,
     float frequency, float sampleRate);
 
 /**
  * @brief The state for a wavetable oscillator.
  */
 struct sig_osc_Wavetable {
-    float phaseAccumulator;
+    /**
+     * @brief The oscillator's current phase.
+     *
+     */
+    uint32_t phaseAccumulator;
     struct sig_Buffer* wavetable;
 };
 
@@ -1148,7 +1185,12 @@ inline float sig_osc_Wavetable_generate(struct sig_osc_Wavetable* self,
  * i.e. what in the sythesizer world is called a "wavetable synth."
  */
 struct sig_osc_WavetableBank {
-    float phaseAccumulator;
+    /**
+     * @brief The oscillator's current phase.
+     *
+     * In units of 2^-32 of a cycle.
+     */
+    uint32_t phaseAccumulator;
     struct sig_WavetableBank* wavetables;
 };
 
@@ -1204,9 +1246,9 @@ struct sig_osc_AdditiveWavetableBank {
     /**
      * @brief The oscillator's current phase.
      *
-     * Normalized to 0.0-1.0.
+     * In units of 2^-32 of a cycle.
      */
-    float phaseAccumulator;
+    uint32_t phaseAccumulator;
 
     /**
      * @brief The additive wavetable bank to read from.
@@ -1289,15 +1331,26 @@ inline float sig_osc_AdditiveWavetableBank_generate(
  * cycles and corrects its phase toward exactly the ratio times the
  * reference's accumulated phase, so the two phases align at the start of
  * every (transposed) denominator cycles of the reference. Otherwise, the
- * phasor follows the reference at the ratio without locking.
+ * phasor follows the reference at the ratio without locking. The phasor
+ * uses 1.0 in place of a denominator of 0.0 or less.
+ *
+ * Phasors that follow the same reference from the same sample count the
+ * same reference cycles. Two of them at the same ratio are therefore
+ * aligned with each other, including after one of them has run at another
+ * ratio.
+ *
+ * A phasor that follows without locking advances its phase by a whole
+ * number of units of 2^-32 of a cycle on each sample, rounded toward zero.
+ * Its frequency is therefore low by up to sampleRate / 2^32, which is
+ * 0.000011 Hz at 48 kHz.
  */
 struct sig_osc_RatioPhasor {
     /**
      * @brief The phasor's current phase.
      *
-     * Normalized to 0.0-1.0.
+     * In units of 2^-32 of a cycle.
      */
-    float phase;
+    uint32_t phase;
 
     /**
      * @brief The reference phase from the previous sample.
@@ -1306,11 +1359,30 @@ struct sig_osc_RatioPhasor {
     float previousReference;
 
     /**
-     * @brief The reference cycle within the current period of denominator
-     * cycles.
+     * @brief The number of cycles that the reference has completed.
      *
+     * A reference that runs backward decreases the count, which is a
+     * signed number in two's complement. Phasors that follow the same
+     * reference from the same sample have the same count, whatever their
+     * ratios are.
      */
     uint32_t cycle;
+
+    /**
+     * @brief The number of reference cycles after which the phasor and the
+     * reference align.
+     *
+     * This is the transposed denominator when it is a whole number, and
+     * 1 otherwise.
+     */
+    uint32_t period;
+
+    /**
+     * @brief The reference cycle within the current period.
+     *
+     * This is the cycle count modulo the period.
+     */
+    uint32_t cycleInPeriod;
 
     /**
      * @brief The fraction of the phase error that the phasor corrects on
@@ -1329,6 +1401,40 @@ struct sig_osc_RatioPhasor {
      * the reference.
      */
     float maxIncrement;
+
+    /**
+     * @brief The numerator for which the ratio was calculated.
+     *
+     */
+    float previousNumerator;
+
+    /**
+     * @brief The denominator for which the ratio was calculated.
+     *
+     */
+    float previousDenominator;
+
+    /**
+     * @brief The number of octaves for which the ratio was calculated.
+     *
+     */
+    float previousOctaves;
+
+    /**
+     * @brief The transposed ratio of the phasor's frequency to the
+     * reference's frequency.
+     *
+     */
+    float ratio;
+
+    /**
+     * @brief Whether the phasor locks to the reference at the current
+     * ratio.
+     *
+     * The phasor locks when the transposed numerator and denominator are
+     * both whole numbers.
+     */
+    bool locksToReference;
 };
 
 /**
@@ -1344,9 +1450,10 @@ void sig_osc_RatioPhasor_init(struct sig_osc_RatioPhasor* self);
 /**
  * @brief Calculates how quickly a ratio phasor corrects its phase error.
  *
- * When the ratio changes, the phasor's phase stays continuous, and the
- * difference between its phase and the newly locked phase decays with the
- * glide time as its time constant.
+ * With a glide time above 0.0, the phasor's phase stays continuous when
+ * the ratio changes, and the difference between its phase and the newly
+ * locked phase decays with the glide time as its time constant. With a
+ * glide time of 0.0, the phase steps to the newly locked phase.
  *
  * @param self the state to update
  * @param glide the time constant of the phase correction, in seconds; 0.0
@@ -1373,6 +1480,21 @@ void sig_osc_RatioPhasor_setMaxFrequency(struct sig_osc_RatioPhasor* self,
     float maxFrequency, float sampleRate);
 
 /**
+ * @brief Calculates a ratio phasor's transposed ratio, its period, and
+ * whether it locks to the reference.
+ *
+ * sig_osc_RatioPhasor_generate calls this function when the numerator, the
+ * denominator, or the number of octaves changes.
+ *
+ * @param self the state to update
+ * @param numerator the ratio's numerator
+ * @param denominator the ratio's denominator
+ * @param octaves the number of octaves by which to transpose the ratio
+ */
+void sig_osc_RatioPhasor_calculateRatio(struct sig_osc_RatioPhasor* self,
+    float numerator, float denominator, float octaves);
+
+/**
  * @brief Generates one sample of a ratio phasor's phase.
  *
  * @param self the state to update
@@ -1381,7 +1503,7 @@ void sig_osc_RatioPhasor_setMaxFrequency(struct sig_osc_RatioPhasor* self,
  * @param numerator the ratio's numerator
  * @param denominator the ratio's denominator
  * @param octaves the number of octaves by which to transpose the ratio
- * @return the phasor's phase, normalized to 0.0-1.0
+ * @return the phasor's phase, which is at least 0.0 and below 1.0
  */
 inline float sig_osc_RatioPhasor_generate(struct sig_osc_RatioPhasor* self,
     float reference, float numerator, float denominator, float octaves);
@@ -1397,14 +1519,20 @@ inline float sig_osc_RatioPhasor_generate(struct sig_osc_RatioPhasor* self,
  * When a pulse arrives before or after the phasor wraps, the phasor
  * does not jump. Instead, it spreads the phase error over the next period,
  * so that it wraps in time for the next pulse.
+ *
+ * The phasor advances its phase by a whole number of units of 2^-32 of a
+ * cycle on each sample, rounded toward zero. With a steady clock, the
+ * phase at each pulse is therefore behind by up to N / 2^32 cycles, where
+ * N is the number of samples in the clock's period. That is 0.00011 cycles
+ * for a period of 10 seconds at 48 kHz.
  */
 struct sig_osc_ClockPhasor {
     /**
      * @brief The phasor's current phase.
      *
-     * Normalized to 0.0-1.0.
+     * In units of 2^-32 of a cycle.
      */
-    float phase;
+    uint32_t phase;
 
     /**
      * @brief The amount by which the phase advances on each sample.
@@ -1464,7 +1592,7 @@ void sig_osc_ClockPhasor_init(struct sig_osc_ClockPhasor* self);
  * @param pulse the clock signal; a pulse begins when it rises to or above
  * the threshold
  * @param threshold the value at which a rising clock signal begins a pulse
- * @return the phasor's phase, normalized to 0.0-1.0
+ * @return the phasor's phase, which is at least 0.0 and below 1.0
  */
 inline float sig_osc_ClockPhasor_generate(struct sig_osc_ClockPhasor* self,
     float pulse, float threshold);
@@ -5378,7 +5506,11 @@ inline float sig_snapToInteger(float value, float tolerance) {
 inline float sig_fastMod1f(float x) {
     int32_t ix = (int32_t) x;
     float r = x - (float) ix;
-    return r + (r < 0.0f);
+    r += (float) (r < 0.0f);
+
+    // Adding 1.0 to a tiny negative remainder rounds to 1.0, which is the
+    // same phase as 0.0.
+    return r < 1.0f ? r : 0.0f;
 }
 
 inline float sig_flooredfmodf(float numer, float denom) {
@@ -5731,27 +5863,42 @@ inline float sig_osc_Oscillator_wrapPhase(float phase) {
     return sig_fastMod1f(phase);
 }
 
+inline float sig_osc_Oscillator_normalizedPhase(uint32_t phaseAccumulator) {
+    // A float represents a 24-bit integer exactly. The result is
+    // not rounded up to 1.0.
+    return (float) (phaseAccumulator >> 8) * (1.0f / 16777216.0f);
+}
+
+inline uint32_t sig_osc_Oscillator_phaseIncrement(float cycles) {
+    // Most movements are within half a cycle, where the conversion to a
+    // signed integer is in range. The comparisons are written so that a
+    // movement that is not a number fails them.
+    if (!(cycles >= -0.5f && cycles < 0.5f)) {
+        cycles -= roundf(cycles);
+        if (!(cycles >= -0.5f && cycles < 0.5f)) {
+            // Half a cycle forward reaches the same phase as half a cycle
+            // backward, which is in range.
+            cycles = cycles == 0.5f ? -0.5f : 0.0f;
+        }
+    }
+
+    return (uint32_t) (int32_t) (cycles * 4294967296.0f);
+}
+
 inline void sig_osc_Oscillator_accumulatePhase(
-    float* phaseAccumulator, float frequency, float sampleRate) {
+    uint32_t* phaseAccumulator, float frequency, float sampleRate) {
     // Division is slow, so the frequency is multiplied by the sample
     // period. When this is called in a loop, the compiler calculates the
     // sample period once, outside the loop.
-    float phaseStep = frequency * (1.0f / sampleRate);
-    float phase = *phaseAccumulator + phaseStep;
-
-    // The phase usually stays within 0.0-1.0, where wrapping would return
-    // it unchanged, so it is only wrapped when it leaves that range.
-    if (phase >= 1.0f || phase < 0.0f) {
-        phase = sig_osc_Oscillator_wrapPhase(phase);
-    }
-
-    *phaseAccumulator = phase;
+    *phaseAccumulator += sig_osc_Oscillator_phaseIncrement(
+        frequency * (1.0f / sampleRate));
 }
 
 inline float sig_osc_Wavetable_generate(
     struct sig_osc_Wavetable* self, float frequency,
     float phaseOffset, float sampleRate, float* eocOut) {
-    float modulatedPhase = self->phaseAccumulator + phaseOffset;
+    float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
+        self->phaseAccumulator) + phaseOffset;
     *eocOut = sig_osc_Oscillator_eoc(modulatedPhase);
     modulatedPhase = sig_osc_Oscillator_wrapPhase(modulatedPhase);
     float sample = sig_Buffer_readLinearAtPhase(self->wavetable,
@@ -5769,7 +5916,8 @@ inline float sig_osc_WavetableBank_generate(
         // TODO: Precompute this.
         float numTables = (float) self->wavetables->length;
         // TODO: Reduce duplication with sig_osc_Wavetable
-        float modulatedPhase = self->phaseAccumulator + phaseOffset;
+        float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
+            self->phaseAccumulator) + phaseOffset;
         *eocOut = sig_osc_Oscillator_eoc(modulatedPhase);
         modulatedPhase = sig_fastMod1f(modulatedPhase);
         float scaledTableIdx = tableIndex * numTables;
@@ -5801,7 +5949,8 @@ inline float sig_osc_AdditiveWavetableBank_readAtPhase(
 inline float sig_osc_AdditiveWavetableBank_generate(
     struct sig_osc_AdditiveWavetableBank* self, float frequency,
     float phaseOffset, float tableIndex, float sampleRate, float* eocOut) {
-    float modulatedPhase = self->phaseAccumulator + phaseOffset;
+    float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
+        self->phaseAccumulator) + phaseOffset;
     *eocOut = sig_osc_Oscillator_eoc(modulatedPhase);
     float sample = sig_osc_AdditiveWavetableBank_readAtPhase(self, frequency,
         sig_osc_Oscillator_wrapPhase(modulatedPhase), tableIndex);
@@ -5813,21 +5962,13 @@ inline float sig_osc_AdditiveWavetableBank_generate(
 
 inline float sig_osc_RatioPhasor_generate(struct sig_osc_RatioPhasor* self,
     float reference, float numerator, float denominator, float octaves) {
-    if (denominator <= 0.0f) {
-        denominator = 1.0f;
-    }
-
-    // Transposing by whole octaves multiplies the numerator when going up
-    // and the denominator when going down, so a ratio of whole numbers
-    // stays a ratio of whole numbers.
-    if (octaves == roundf(octaves)) {
-        if (octaves > 0.0f) {
-            numerator = ldexpf(numerator, (int) octaves);
-        } else if (octaves < 0.0f) {
-            denominator = ldexpf(denominator, (int) -octaves);
-        }
-    } else {
-        numerator *= exp2f(octaves);
+    // Transposing and dividing are slow, so the ratio is only recalculated
+    // when one of its inputs changes.
+    if (numerator != self->previousNumerator ||
+        denominator != self->previousDenominator ||
+        octaves != self->previousOctaves) {
+        sig_osc_RatioPhasor_calculateRatio(self, numerator, denominator,
+            octaves);
     }
 
     // A reference that moves by close to a whole cycle has wrapped, so
@@ -5837,48 +5978,36 @@ inline float sig_osc_RatioPhasor_generate(struct sig_osc_RatioPhasor* self,
     delta -= wraps;
     self->previousReference = reference;
 
-    // Only whole denominators lock, and the cycle count needs at least one
-    // cycle per period, so other denominators count a period of one cycle.
-    // The largest float below 2^32 keeps the conversion in range.
-    const uint32_t periodCycles = denominator >= 1.0f &&
-        denominator <= 4294967040.0f ? (uint32_t) denominator : 1;
-    uint32_t cycle = self->cycle;
-    // Division is slow, so the cycle is only wrapped when the denominator
-    // has decreased below it.
-    if (cycle >= periodCycles) {
-        cycle %= periodCycles;
-    }
+    uint32_t cycleInPeriod = self->cycleInPeriod;
     if (wraps < 0.0f) {
-        cycle = (cycle + 1) % periodCycles;
+        self->cycle++;
+        cycleInPeriod = cycleInPeriod + 1 < self->period ?
+            cycleInPeriod + 1 : 0;
     } else if (wraps > 0.0f) {
-        cycle = (cycle + periodCycles - 1) % periodCycles;
+        self->cycle--;
+        cycleInPeriod = cycleInPeriod > 0 ?
+            cycleInPeriod - 1 : self->period - 1;
     }
-    self->cycle = cycle;
+    self->cycleInPeriod = cycleInPeriod;
 
-    float ratio = numerator / denominator;
+    const float ratio = self->ratio;
     float increment = delta * ratio;
     bool isLimited = fabsf(increment) > self->maxIncrement;
     if (isLimited) {
         increment = copysignf(self->maxIncrement, increment);
     }
-    float phase = self->phase + increment;
+    uint32_t phase = self->phase +
+        sig_osc_Oscillator_phaseIncrement(increment);
 
-    if (!isLimited && numerator == roundf(numerator) &&
-        denominator == roundf(denominator)) {
-        float locked = ((float) cycle + reference) * ratio;
-        float error = locked - phase;
+    if (!isLimited && self->locksToReference) {
+        float locked = ((float) cycleInPeriod + reference) * ratio;
+        float error = locked - sig_osc_Oscillator_normalizedPhase(phase);
         error -= roundf(error);
-        phase += error * self->correction;
-    }
-
-    // The phase usually stays within 0.0-1.0, where wrapping would return
-    // it unchanged, so it is only wrapped when it leaves that range.
-    if (phase >= 1.0f || phase < 0.0f) {
-        phase = sig_osc_Oscillator_wrapPhase(phase);
+        phase += sig_osc_Oscillator_phaseIncrement(error * self->correction);
     }
     self->phase = phase;
 
-    return phase;
+    return sig_osc_Oscillator_normalizedPhase(phase);
 }
 
 inline float sig_osc_PeakFrequency_generate(
@@ -5905,7 +6034,8 @@ inline float sig_osc_ClockPhasor_generate(struct sig_osc_ClockPhasor* self,
     if (pulse >= threshold && self->previousPulse < threshold) {
         if (self->hasPulsed) {
             float period = (float) self->samplesSinceLastPulse;
-            float error = roundf(self->phase) - self->phase;
+            float phase = sig_osc_Oscillator_normalizedPhase(self->phase);
+            float error = roundf(phase) - phase;
             self->increment = 1.0f / period;
             self->correction = error / period;
             self->correctionSamples = self->samplesSinceLastPulse;
@@ -5916,15 +6046,15 @@ inline float sig_osc_ClockPhasor_generate(struct sig_osc_ClockPhasor* self,
     }
     self->previousPulse = pulse;
 
-    float phase = self->phase;
+    uint32_t phase = self->phase;
     float increment = self->increment;
     if (self->correctionSamples > 0) {
         increment += self->correction;
         self->correctionSamples--;
     }
-    self->phase = sig_osc_Oscillator_wrapPhase(phase + increment);
+    self->phase = phase + sig_osc_Oscillator_phaseIncrement(increment);
 
-    return phase;
+    return sig_osc_Oscillator_normalizedPhase(phase);
 }
 
 inline void sig_osc_FastLFSine_setFrequency(

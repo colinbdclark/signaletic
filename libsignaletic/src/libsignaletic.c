@@ -475,19 +475,24 @@ float sig_waveform_harmonicTaper(enum sig_HarmonicTaper taper,
 
 
 void sig_osc_Oscillator_init(struct sig_osc_Oscillator* self) {
-    self->phaseAccumulator = 0.0f;
+    self->phaseAccumulator = 0;
 }
 
 extern inline float sig_osc_Oscillator_eoc(float phase);
 
 extern inline float sig_osc_Oscillator_wrapPhase(float phase);
 
+extern inline float sig_osc_Oscillator_normalizedPhase(
+    uint32_t phaseAccumulator);
+
+extern inline uint32_t sig_osc_Oscillator_phaseIncrement(float cycles);
+
 extern inline void sig_osc_Oscillator_accumulatePhase(
-    float* phaseAccumulator, float frequency, float sampleRate);
+    uint32_t* phaseAccumulator, float frequency, float sampleRate);
 
 void sig_osc_Wavetable_init(struct sig_osc_Wavetable* self,
     struct sig_Buffer* wavetable) {
-    self->phaseAccumulator = 0.0f;
+    self->phaseAccumulator = 0;
     self->wavetable = wavetable;
 }
 
@@ -498,7 +503,7 @@ extern inline float sig_osc_Wavetable_generate(
 
 void sig_osc_WavetableBank_init(struct sig_osc_WavetableBank* self,
     struct sig_WavetableBank* wavetables) {
-    self->phaseAccumulator = 0.0f;
+    self->phaseAccumulator = 0;
     self->wavetables = wavetables;
 }
 
@@ -514,7 +519,7 @@ extern inline float sig_osc_WavetableBank_generate(
 void sig_osc_AdditiveWavetableBank_init(
     struct sig_osc_AdditiveWavetableBank* self,
     struct sig_AdditiveWavetableBank* wavetables) {
-    self->phaseAccumulator = 0.0f;
+    self->phaseAccumulator = 0;
     self->wavetables = wavetables;
     self->previousFrequency = 0.0f;
     self->level = 0.0f;
@@ -529,11 +534,18 @@ extern inline float sig_osc_AdditiveWavetableBank_generate(
     float phaseOffset, float tableIndex, float sampleRate, float* eocOut);
 
 void sig_osc_RatioPhasor_init(struct sig_osc_RatioPhasor* self) {
-    self->phase = 0.0f;
+    self->phase = 0;
     self->previousReference = 0.0f;
     self->cycle = 0;
+    self->period = 1;
+    self->cycleInPeriod = 0;
     self->correction = 1.0f;
     self->maxIncrement = 0.5f;
+    self->previousNumerator = 1.0f;
+    self->previousDenominator = 1.0f;
+    self->previousOctaves = 0.0f;
+    self->ratio = 1.0f;
+    self->locksToReference = true;
 }
 
 void sig_osc_RatioPhasor_calculateCoefficient(
@@ -547,12 +559,55 @@ void sig_osc_RatioPhasor_setMaxFrequency(struct sig_osc_RatioPhasor* self,
     self->maxIncrement = sig_clamp(maxFrequency / sampleRate, 0.0f, 0.5f);
 }
 
+void sig_osc_RatioPhasor_calculateRatio(struct sig_osc_RatioPhasor* self,
+    float numerator, float denominator, float octaves) {
+    self->previousNumerator = numerator;
+    self->previousDenominator = denominator;
+    self->previousOctaves = octaves;
+
+    if (denominator <= 0.0f) {
+        denominator = 1.0f;
+    }
+
+    // Transposing by whole octaves multiplies the numerator when going up
+    // and the denominator when going down, so a ratio of whole numbers
+    // stays a ratio of whole numbers.
+    if (octaves == roundf(octaves)) {
+        if (octaves > 0.0f) {
+            numerator = ldexpf(numerator, (int) octaves);
+        } else if (octaves < 0.0f) {
+            denominator = ldexpf(denominator, (int) -octaves);
+        }
+    } else {
+        numerator *= exp2f(octaves);
+    }
+
+    // Only whole denominators lock, and the cycle count needs at least one
+    // cycle per period, so other denominators count a period of one cycle.
+    // The largest float below 2^32 keeps the conversion in range.
+    const uint32_t period = denominator >= 1.0f &&
+        denominator <= 4294967040.0f ? (uint32_t) denominator : 1;
+    if (period != self->period) {
+        // The cycle count is signed, and the remainder of a negative count
+        // is moved into the period.
+        int64_t remainder = (int64_t) (int32_t) self->cycle %
+            (int64_t) period;
+        self->cycleInPeriod = (uint32_t) (remainder < 0 ?
+            remainder + (int64_t) period : remainder);
+        self->period = period;
+    }
+
+    self->ratio = numerator / denominator;
+    self->locksToReference = numerator == roundf(numerator) &&
+        denominator == roundf(denominator);
+}
+
 extern inline float sig_osc_RatioPhasor_generate(
     struct sig_osc_RatioPhasor* self, float reference, float numerator,
     float denominator, float octaves);
 
 void sig_osc_ClockPhasor_init(struct sig_osc_ClockPhasor* self) {
-    self->phase = 0.0f;
+    self->phase = 0;
     self->increment = 0.0f;
     self->correction = 0.0f;
     self->correctionSamples = 0;
@@ -1006,21 +1061,30 @@ static void sig_FFT_transform(struct sig_FFT* self,
         const size_t half = size >> 1;
         const size_t twiddleStep = length / size;
 
-        for (size_t j = 0; j < half; j++) {
-            const float twiddleReal = cosines[j * twiddleStep];
-            const float twiddleImaginary = direction *
-                sines[j * twiddleStep];
+        // Each group of size samples is finished before the next one is
+        // read, so a stage sweeps the arrays once.
+        for (size_t start = 0; start < length; start += size) {
+            float* SIG_RESTRICT lowerReal = real + start;
+            float* SIG_RESTRICT lowerImaginary = imaginary + start;
+            float* SIG_RESTRICT upperReal = real + start + half;
+            float* SIG_RESTRICT upperImaginary = imaginary + start + half;
 
-            for (size_t start = j; start < length; start += size) {
-                const size_t other = start + half;
-                float productReal = twiddleReal * real[other] -
-                    twiddleImaginary * imaginary[other];
-                float productImaginary = twiddleReal * imaginary[other] +
-                    twiddleImaginary * real[other];
-                real[other] = real[start] - productReal;
-                imaginary[other] = imaginary[start] - productImaginary;
-                real[start] += productReal;
-                imaginary[start] += productImaginary;
+            for (size_t j = 0; j < half; j++) {
+                const float twiddleReal = cosines[j * twiddleStep];
+                const float twiddleImaginary = direction *
+                    sines[j * twiddleStep];
+                const float upperR = upperReal[j];
+                const float upperI = upperImaginary[j];
+                const float lowerR = lowerReal[j];
+                const float lowerI = lowerImaginary[j];
+                const float productReal = twiddleReal * upperR -
+                    twiddleImaginary * upperI;
+                const float productImaginary = twiddleReal * upperI +
+                    twiddleImaginary * upperR;
+                upperReal[j] = lowerR - productReal;
+                upperImaginary[j] = lowerI - productImaginary;
+                lowerReal[j] = lowerR + productReal;
+                lowerImaginary[j] = lowerI + productImaginary;
             }
         }
     }
@@ -2319,10 +2383,11 @@ void sig_dsp_SineOscillator_generate(void* signal) {
 
     // The state is copied into locals, which the compiler can keep in
     // registers, instead of storing and reloading it on every sample.
-    float phaseAccumulator = self->state.phaseAccumulator;
+    uint32_t phaseAccumulator = self->state.phaseAccumulator;
 
     for (size_t i = 0; i < blockSize; i++) {
-        float modulatedPhase = phaseAccumulator + phaseOffset[i];
+        float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
+            phaseAccumulator) + phaseOffset[i];
         float eoc = sig_osc_Oscillator_eoc(modulatedPhase);
         modulatedPhase = sig_osc_Oscillator_wrapPhase(modulatedPhase);
 
@@ -2425,10 +2490,11 @@ void sig_dsp_LFTriangle_generate(void* signal) {
 
     // The state is copied into locals, which the compiler can keep in
     // registers, instead of storing and reloading it on every sample.
-    float phaseAccumulator = self->state.phaseAccumulator;
+    uint32_t phaseAccumulator = self->state.phaseAccumulator;
 
     for (size_t i = 0; i < blockSize; i++) {
-        float modulatedPhase = phaseAccumulator + phaseOffset[i];
+        float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
+            phaseAccumulator) + phaseOffset[i];
         float eoc = sig_osc_Oscillator_eoc(modulatedPhase);
         modulatedPhase = sig_osc_Oscillator_wrapPhase(modulatedPhase) *
             sig_TWOPI;
@@ -2672,14 +2738,15 @@ void sig_dsp_Phasor_generate(void* signal) {
     const float sampleRate = self->signal.audioSettings->sampleRate;
     const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
-    float phase = self->state.phaseAccumulator;
+    uint32_t phaseAccumulator = self->state.phaseAccumulator;
 
     for (size_t i = 0; i < blockSize; i++) {
-        out[i] = phase;
-        sig_osc_Oscillator_accumulatePhase(&phase, frequency[i], sampleRate);
+        out[i] = sig_osc_Oscillator_normalizedPhase(phaseAccumulator);
+        sig_osc_Oscillator_accumulatePhase(&phaseAccumulator, frequency[i],
+            sampleRate);
     }
 
-    self->state.phaseAccumulator = phase;
+    self->state.phaseAccumulator = phaseAccumulator;
 }
 
 void sig_dsp_Phasor_destroy(struct sig_Allocator* allocator,

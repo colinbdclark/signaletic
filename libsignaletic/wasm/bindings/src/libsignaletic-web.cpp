@@ -1735,9 +1735,17 @@ public:
         return sig_osc_Oscillator_wrapPhase(phase);
     }
 
+    float osc_Oscillator_normalizedPhase(uint32_t phaseAccumulator) {
+        return sig_osc_Oscillator_normalizedPhase(phaseAccumulator);
+    }
+
+    uint32_t osc_Oscillator_phaseIncrement(float cycles) {
+        return sig_osc_Oscillator_phaseIncrement(cycles);
+    }
+
     void osc_Oscillator_accumulatePhase(void* phaseAccumulator,
         float frequency, float sampleRate) {
-        sig_osc_Oscillator_accumulatePhase((float *) phaseAccumulator,
+        sig_osc_Oscillator_accumulatePhase((uint32_t*) phaseAccumulator,
             frequency, sampleRate);
     }
 
@@ -1800,6 +1808,12 @@ public:
     void osc_RatioPhasor_setMaxFrequency(struct sig_osc_RatioPhasor* self,
         float maxFrequency, float sampleRate) {
         sig_osc_RatioPhasor_setMaxFrequency(self, maxFrequency, sampleRate);
+    }
+
+    void osc_RatioPhasor_calculateRatio(struct sig_osc_RatioPhasor* self,
+        float numerator, float denominator, float octaves) {
+        sig_osc_RatioPhasor_calculateRatio(self, numerator, denominator,
+            octaves);
     }
 
     float osc_RatioPhasor_generate(struct sig_osc_RatioPhasor* self,
