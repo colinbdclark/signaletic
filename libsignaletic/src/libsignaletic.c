@@ -610,7 +610,7 @@ void sig_osc_ClockPhasor_init(struct sig_osc_ClockPhasor* self) {
     self->phase = 0;
     self->increment = 0.0f;
     self->correction = 0.0f;
-    self->correctionSamples = 0;
+    self->correctionRemaining = 0;
     self->samplesSinceLastPulse = 0;
     self->hasPulsed = false;
     self->previousPulse = 0.0f;
@@ -2085,15 +2085,13 @@ void sig_dsp_GatedTimer_generate(void* signal) {
     const float* SIG_RESTRICT gateIn = FLOAT_ARRAY(self->inputs.gate);
     const float* SIG_RESTRICT loopIn = FLOAT_ARRAY(self->inputs.loop);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
-    unsigned long timer = self->timer;
+    uint32_t timer = self->timer;
     bool hasFired = self->hasFired;
     float prevGate = self->prevGate;
 
     for (size_t i = 0; i < blockSize; i++) {
         // TODO: MSVC compiler warning loss of precision.
-        unsigned long durationSamps = (unsigned long)
+        uint32_t durationSamps = (uint32_t)
             (durationIn[i] *
             sampleRate);
         float gate = gateIn[i];
@@ -2177,10 +2175,8 @@ void sig_dsp_TimedTriggerCounter_generate(void* signal) {
     const float* SIG_RESTRICT durationIn = FLOAT_ARRAY(self->inputs.duration);
     const float* SIG_RESTRICT countIn = FLOAT_ARRAY(self->inputs.count);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
-    int numTriggers = self->numTriggers;
-    long timer = self->timer;
+    int32_t numTriggers = self->numTriggers;
+    int32_t timer = self->timer;
     bool isTimerActive = self->isTimerActive;
     float previousSource = self->previousSource;
 
@@ -2208,7 +2204,7 @@ void sig_dsp_TimedTriggerCounter_generate(void* signal) {
             timer++;
 
             // Truncate the duration to the nearest sample.
-            long durSamps = (long) (durationIn[i] *
+            int32_t durSamps = (int32_t) (durationIn[i] *
                 sampleRate);
 
             if (timer >= durSamps) {
@@ -2216,7 +2212,7 @@ void sig_dsp_TimedTriggerCounter_generate(void* signal) {
                 // Fire a trigger if we've the right number of
                 // incoming triggers, otherwise just reset.
                 if (numTriggers ==
-                    (int) countIn[i]) {
+                    (int32_t) countIn[i]) {
                     outputSample = 1.0f;
                 }
 
@@ -2276,8 +2272,6 @@ void sig_dsp_ToggleGate_generate(void* signal) {
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
     const float* SIG_RESTRICT trigger = FLOAT_ARRAY(self->inputs.trigger);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     bool isGateOpen = self->isGateOpen;
     float prevTrig = self->prevTrig;
 
@@ -2381,8 +2375,6 @@ void sig_dsp_SineOscillator_generate(void* signal) {
     float* SIG_RESTRICT mainOutput = FLOAT_ARRAY(self->outputs.main);
     float* SIG_RESTRICT eocOutput = FLOAT_ARRAY(self->outputs.eoc);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     uint32_t phaseAccumulator = self->state.phaseAccumulator;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -2440,8 +2432,6 @@ void sig_dsp_FastLFSineOscillator_generate(void* signal) {
     const float* SIG_RESTRICT add = FLOAT_ARRAY(self->inputs.add);
     float* SIG_RESTRICT mainOutput = FLOAT_ARRAY(self->outputs.main);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_FastLFSine state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -2488,8 +2478,6 @@ void sig_dsp_LFTriangle_generate(void* signal) {
     float* SIG_RESTRICT mainOutput = FLOAT_ARRAY(self->outputs.main);
     float* SIG_RESTRICT eocOutput = FLOAT_ARRAY(self->outputs.eoc);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     uint32_t phaseAccumulator = self->state.phaseAccumulator;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -2559,8 +2547,6 @@ void sig_dsp_WavetableOscillator_generate(void* signal) {
     // it is been updated by the user.
     self->state.wavetable = self->wavetable;
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_Wavetable state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -2624,8 +2610,6 @@ extern inline void sig_dsp_WavetableBankOscillator_generate(
     float* SIG_RESTRICT eocOutput = FLOAT_ARRAY(self->outputs.eoc);
     float* SIG_RESTRICT mainOutput = FLOAT_ARRAY(self->outputs.main);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_WavetableBank state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -2693,8 +2677,6 @@ extern inline void sig_dsp_AdditiveWavetableBankOscillator_generate(
     // so they have to be read on every block.
     self->state.wavetables = self->wavetables;
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_AdditiveWavetableBank state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -2808,8 +2790,6 @@ void sig_dsp_RatioPhasor_generate(void* signal) {
         self->previousMaxFrequency = maxFrequency;
     }
 
-    // The phasor's state is copied into a local, which the compiler can keep
-    // in registers, instead of storing and reloading it on every sample.
     struct sig_osc_RatioPhasor state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -3021,8 +3001,6 @@ void sig_dsp_AdditiveWavetableBankReader_generate(void* signal) {
     const float* SIG_RESTRICT add = FLOAT_ARRAY(self->inputs.add);
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
 
-    // The reader's state is copied into a local, which the compiler can keep
-    // in registers, instead of storing and reloading it on every sample.
     // The wavetables are assigned after construction,
     // so they have to be read on every block.
     struct sig_osc_AdditiveWavetableBank state = self->state;
@@ -3144,8 +3122,6 @@ void sig_dsp_DCBlock_generate(void* signal) {
     const size_t blockSize = self->signal.audioSettings->blockSize;
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
-    // The filter's state is copied into a local, which the compiler can keep
-    // in registers, instead of storing and reloading it on every sample.
     struct sig_filter_DCBlock state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -3214,8 +3190,6 @@ void sig_dsp_OnePole_generate(void* signal) {
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
     const float* SIG_RESTRICT freqIn = FLOAT_ARRAY(self->inputs.frequency);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     float previousSample = self->previousSample;
     float previousFrequency = self->previousFrequency;
     bool hasModeChanged = self->previousMode != self->parameters.mode;
@@ -3410,8 +3384,6 @@ void sig_dsp_Dust_generate(void* signal) {
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
     const float* SIG_RESTRICT densityIn = FLOAT_ARRAY(self->inputs.density);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     float previousDensity = self->previousDensity;
     float threshold = self->threshold;
     float scale = self->scale;
@@ -3905,8 +3877,6 @@ void sig_dsp_ClockPhasor_generate(void* signal) {
     const float* SIG_RESTRICT pulse = FLOAT_ARRAY(self->inputs.pulse);
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_ClockPhasor state = self->state;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -4346,8 +4316,6 @@ void sig_dsp_TwoOpFM_generate(void* signal) {
     float* SIG_RESTRICT modulatorOut = FLOAT_ARRAY(self->outputs.modulator);
     struct sig_Buffer* feedbackBuffer = self->feedbackDelay.buffer;
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_Wavetable modulatorState = self->modulatorState;
     struct sig_osc_Wavetable carrierState = self->carrierState;
     struct sig_DelayLine feedbackDelay = self->feedbackDelay;
@@ -4457,8 +4425,6 @@ void sig_dsp_Ladder_generate(void* signal) {
     const float* SIG_RESTRICT pole3GainIn = FLOAT_ARRAY(self->inputs.pole3Gain);
     const float* SIG_RESTRICT pole4GainIn = FLOAT_ARRAY(self->inputs.pole4Gain);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_filter_Ladder state = self->state;
     float previousFrequency = self->previousFrequency;
 
@@ -4641,8 +4607,6 @@ void sig_dsp_SVF_generate(void* signal) {
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
     const float* SIG_RESTRICT freqIn = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT resIn = FLOAT_ARRAY(self->inputs.resonance);
-    // The filter's state is copied into locals, which the compiler can keep
-    // in registers, instead of storing and reloading it on every sample.
     struct sig_filter_SVF state = self->state;
     float previousFrequency = self->previousFrequency;
     float previousResonance = self->previousResonance;
@@ -4711,8 +4675,6 @@ void sig_dsp_SVFLowPass_generate(void* signal) {
     const float* SIG_RESTRICT freqIn = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT resIn = FLOAT_ARRAY(self->inputs.resonance);
 
-    // The filter's state is copied into locals, which the compiler can keep
-    // in registers, instead of storing and reloading it on every sample.
     struct sig_filter_SVF state = self->state;
     float previousFrequency = self->previousFrequency;
     float previousResonance = self->previousResonance;
@@ -4933,8 +4895,6 @@ void sig_dsp_Comb_generate(void* signal) {
     const float* SIG_RESTRICT delayTimeIn = FLOAT_ARRAY(self->inputs.delayTime);
     const float* SIG_RESTRICT lpfCoefficientIn = FLOAT_ARRAY(self->inputs.lpfCoefficient);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     float previousSample = self->previousSample;
 
     for (size_t i = 0; i < blockSize; i++) {
@@ -5097,8 +5057,6 @@ void sig_dsp_Chorus_generate(void* signal) {
     const float* SIG_RESTRICT feedforwardGainIn = FLOAT_ARRAY(self->inputs.feedforwardGain);
     const float* SIG_RESTRICT blendIn = FLOAT_ARRAY(self->inputs.blend);
 
-    // The state is copied into locals, which the compiler can keep in
-    // registers, instead of storing and reloading it on every sample.
     struct sig_osc_FastLFSine modulator = self->modulator;
     float previousFixedOutput = self->previousFixedOutput;
     float previousModulatedOutput = self->previousModulatedOutput;

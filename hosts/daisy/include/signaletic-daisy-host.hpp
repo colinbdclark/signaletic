@@ -307,68 +307,131 @@ class GateInput {
         }
 };
 
-class EdgeTimedGateInput;
-
 /**
- * @brief The edge-timed gate inputs, indexed by pin number.
- *
+ * @brief Calls a function when a pin's interrupt line is triggered.
  */
-extern EdgeTimedGateInput* edgeTimedGateInputs[16];
+class PinInterrupts {
+    public:
+        /**
+         * @brief The function to call within the pin interrupt handler.
+         * @param userData the user context
+         */
+        typedef void (*Callback)(void* userData);
+
+        /**
+         * @brief The number of pin interrupt lines.
+         */
+        static const uint8_t NUM_LINES = 16;
+
+        /**
+         * @brief The callbacks attached to each line.
+         */
+        static Callback callbacks[NUM_LINES];
+
+        /**
+         * @brief The callback data for each line.
+         */
+        static void* callbackData[NUM_LINES];
+
+        /**
+         * @brief Attaches a callback to a pin's interrupt line and enables
+         * the line's interrupt at priority 0.
+         *
+         * @param pin the pin
+         * @param callback the function to call when the line triggers
+         * @param userData the value to pass to the callback
+         * @return false if a different callback or value is already
+         * attached to the pin's line
+         */
+        static bool Attach(dsy_gpio_pin pin, Callback callback,
+            void* userData);
+
+        /**
+         * @brief Clears all pending line in a range, and calls the line's
+         * callback.
+         *
+         * @param firstLine the first line of the range
+         * @param lastLine the last line of the range
+         */
+        static void Dispatch(uint8_t firstLine, uint8_t lastLine);
+
+        /**
+         * @brief Returns the interrupt for a pin interrupt line.
+         *
+         * @param line the pin interrupt line
+         * @return the interrupt
+         */
+        static IRQn_Type InterruptForLine(uint8_t line) {
+            static const IRQn_Type LOW_LINE_INTERRUPTS[5] = {
+                EXTI0_IRQn, EXTI1_IRQn, EXTI2_IRQn, EXTI3_IRQn, EXTI4_IRQn
+            };
+
+            if (line < 5) {
+                return LOW_LINE_INTERRUPTS[line];
+            }
+
+            return line < 10 ? EXTI9_5_IRQn : EXTI15_10_IRQn;
+        }
+};
 
 /**
- * @brief A gate input that places each of its edges on the sample at which
- * the edge occurred.
+ * @brief A sample-accurate gate input that records clock edges for a block.
  *
- * A gate input that is read once per block can only detect an edge at the
- * start of the following block, which makes the timing of clock pulses
- * jitter by up to a block. Instead, a pin interrupt records the time of each
- * edge, and Read() places each edge on the matching sample of the next
- * block. The gate is delayed by one block, without jitter.
+ * To prevent jitter, a pin interrupt records the time of each
+ * edge and places the edges on the matching samples of the next
+ * block. The gate is delayed by a block.
  *
- * The pin interrupt has to be able to interrupt the audio callback, so
- * Init() lowers the priority of the audio DMA interrupts below it.
+ * The pin interrupt has top priority so that it is able to interrupt the audio callback.
  *
  * Slow or noisy edges can switch the pin several times in quick
- * succession. The gate ignores any transition that occurs within the
- * holdoff time of the previous one.
+ * succession. The gate ignores any transitions that occur within the
+ * holdoff time of the previous one. It follows a
+ * square clock up to a frequency of 1 / (2 x holdoff), which is
+ * 1 kHz for the default holdoff.
  */
 class EdgeTimedGateInput {
     public:
+        /**
+         * @brief The maximum block size in samples.
+         */
         static const size_t MAX_BLOCK_SIZE = 256;
 
         /**
-         * @brief The number of edges that can be recorded between reads.
+         * @brief The maximum number of edges that can be recorded between reads.
          */
         static const size_t MAX_EDGES = 64;
 
         /**
-         * @brief The gate's samples for the most recently read block.
-         *
-         * 1.0 while the gate is high, and 0.0 while it is low.
+         * @brief Samples for the most recent block.
          */
         float samples[MAX_BLOCK_SIZE] = {0.0f};
 
         /**
-         * @brief The gate's value at the end of the most recently read block.
+         * @brief The value of the gate at the end of the most recent black.
          */
         float state = 0.0f;
 
         /**
-         * @brief Initialises the gate's pin and its interrupt.
+         * @brief Initialises an EdgeTimedGateInput.
          *
-         * @param inPin the gate's pin
-         * @param holdoff the time after each transition during which the
+         * @param inPin the pin
+         * @param inHoldoff the time after each transition during which the
          * gate ignores further transitions, in seconds
+         * @return false if another gate input or callback already uses the
+         * pin's interrupt line, in which case this gate was not initialized
          */
-        void Init(dsy_gpio_pin inPin, float holdoff = 0.0005f) {
+        bool Init(dsy_gpio_pin inPin, float inHoldoff = 0.0005f) {
+            if (!PinInterrupts::Attach(inPin, OnPinInterrupt, this)) {
+                return false;
+            }
+
             gpio.pin = inPin;
             gpio.mode = DSY_GPIO_MODE_INPUT;
             gpio.pull = DSY_GPIO_PULLUP;
             dsy_gpio_init(&gpio);
 
-            holdoffTicks = (uint32_t) (holdoff *
+            holdoff = (uint32_t) (inHoldoff *
                 (float) daisy::System::GetTickFreq());
-            edgeTimedGateInputs[inPin.pin] = this;
 
             __HAL_RCC_SYSCFG_CLK_ENABLE();
             GPIO_InitTypeDef init = {};
@@ -378,29 +441,12 @@ class EdgeTimedGateInput {
             init.Speed = GPIO_SPEED_FREQ_LOW;
             HAL_GPIO_Init(dsy_hal_map_get_port(&gpio.pin), &init);
 
-            LowerAudioInterruptPriority();
-            IRQn_Type irq = InterruptForLine(inPin.pin);
-            HAL_NVIC_SetPriority(irq, 0, 0);
-            HAL_NVIC_EnableIRQ(irq);
+            return true;
         }
 
         /**
-         * @brief Records the time and level of an edge.
-         *
-         * Called from the pin's interrupt handler.
-         */
-        inline void OnEdge() {
-            uint32_t tick = daisy::System::GetTick();
-            uint32_t index = writeIndex;
-            edgeTicks[index % MAX_EDGES] = tick;
-            // The gate input is inverted, so a low pin is a high gate.
-            edgeIsHigh[index % MAX_EDGES] = !dsy_gpio_read(&gpio);
-            writeIndex = index + 1;
-        }
-
-        /**
-         * @brief Fills the gate's samples for the next block from the edges
-         * that occurred during the previous block.
+         * @brief Fills samples for the next block from the edges
+         * found during the previous block.
          *
          * Called at the start of each audio callback.
          *
@@ -415,16 +461,16 @@ class EdgeTimedGateInput {
             bool isPinHigh = !dsy_gpio_read(&gpio);
             uint32_t now = daisy::System::GetTick();
 
-            if (!hasPreviousBlockTick) {
-                previousBlockTick = now;
-                hasPreviousBlockTick = true;
+            if (!hasPreviousBlockTime) {
+                previousBlockTime = now;
+                hasPreviousBlockTime = true;
                 readIndex = writeIndex;
                 SetState(isPinHigh, now);
                 FillSamples(0, blockSize);
                 return;
             }
 
-            uint32_t blockTicks = now - previousBlockTick;
+            uint32_t blockDuration = now - previousBlockTime;
             uint32_t endIndex = writeIndex;
             if (endIndex - readIndex > MAX_EDGES) {
                 readIndex = endIndex - MAX_EDGES;
@@ -432,132 +478,154 @@ class EdgeTimedGateInput {
 
             size_t position = 0;
             while (readIndex != endIndex) {
-                uint32_t tick = edgeTicks[readIndex % MAX_EDGES];
-                uint32_t ticksIntoBlock = tick - previousBlockTick;
+                uint32_t time = edgeTimes[readIndex % MAX_EDGES];
+                uint32_t timeIntoBlock = time - previousBlockTime;
                 // Edges that occurred after the start of this callback
                 // belong to the next block.
-                if (ticksIntoBlock > blockTicks) {
+                if (timeIntoBlock > blockDuration) {
                     break;
                 }
 
                 bool isHigh = edgeIsHigh[readIndex % MAX_EDGES];
                 readIndex++;
-                if (tick - lastTransitionTick < holdoffTicks ||
+
+                if (time - lastTransitionTime < holdoff ||
                     isHigh == (state > 0.0f)) {
                     continue;
                 }
 
-                size_t edgePosition = SampleForTick(ticksIntoBlock,
-                    blockTicks, blockSize);
+                size_t edgePosition = SampleForTime(timeIntoBlock,
+                    blockDuration, blockSize);
                 FillSamples(position, edgePosition);
                 position = edgePosition;
-                SetState(isHigh, tick);
+                SetState(isHigh, time);
             }
 
             FillSamples(position, blockSize);
 
-            // A transition ignored during the holdoff leaves the gate in the
-            // wrong state, so it switches at the end of the block instead.
             if (isPinHigh != (state > 0.0f) &&
-                now - lastTransitionTick >= holdoffTicks) {
+                now - lastTransitionTime >= holdoff) {
                 SetState(isPinHigh, now);
                 samples[blockSize - 1] = state;
             }
 
-            previousBlockTick = now;
+            previousBlockTime = now;
         }
 
         /**
-         * @brief Lowers the priority of libDaisy's audio DMA interrupts,
-         * so that pin interrupts can interrupt the audio callback.
+         * @brief Increases the priority of the gate input pin interrupts
+         * above all other interrupts.
          *
+         * In practice, this resets all interrupts that were at priority 0 to priority 1,
+         * except those of the gate inputs. Afterwards, only those pin interrupts can interrupt
+         * the audio callback, and the other interrupts keep their order. Does
+         * nothing if no gate input has been initialised.
          */
-        static void LowerAudioInterruptPriority() {
-            HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 1, 0);
-            HAL_NVIC_SetPriority(DMA1_Stream1_IRQn, 1, 0);
-            HAL_NVIC_SetPriority(DMA1_Stream3_IRQn, 1, 0);
-            HAL_NVIC_SetPriority(DMA1_Stream4_IRQn, 1, 0);
-        }
+        static void PrioritiseInterrupts();
 
-        /**
-         * @brief Returns the interrupt that handles a pin interrupt line.
-         *
-         * @param line the pin interrupt line, which is the pin's number
-         * @return the interrupt
-         */
-        static IRQn_Type InterruptForLine(uint8_t line) {
-            static const IRQn_Type LOW_LINE_INTERRUPTS[5] = {
-                EXTI0_IRQn, EXTI1_IRQn, EXTI2_IRQn, EXTI3_IRQn, EXTI4_IRQn
-            };
-
-            if (line < 5) {
-                return LOW_LINE_INTERRUPTS[line];
-            }
-
-            return line < 10 ? EXTI9_5_IRQn : EXTI15_10_IRQn;
-        }
-
-    private:
         /**
          * @brief The gate's pin.
-         *
          */
         dsy_gpio gpio;
 
         /**
-         * @brief The holdoff time, in system ticks.
-         *
+         * @brief The holdoff time in system ticks.
          */
-        uint32_t holdoffTicks = 0;
+        uint32_t holdoff = 0;
 
         /**
-         * @brief The time of the gate's most recent transition, in system
-         * ticks.
-         *
+         * @brief The time of the gate's most recent transition in system ticks.
          */
-        uint32_t lastTransitionTick = 0;
+        uint32_t lastTransitionTime = 0;
 
         /**
-         * @brief The time at which the previous block was read, in system
-         * ticks.
-         *
+         * @brief The time when the previous block was read in system ticks.
          */
-        uint32_t previousBlockTick = 0;
+        uint32_t previousBlockTime = 0;
 
         /**
          * @brief Whether a block has been read yet.
          *
          */
-        bool hasPreviousBlockTick = false;
+        bool hasPreviousBlockTime = false;
 
         /**
-         * @brief The time of each recorded edge, in system ticks.
-         *
-         * A ring buffer, written by the interrupt handler.
+         * @brief The time of the most recent edge recorded by the
+         * interrupt handler, in system ticks.
          */
-        volatile uint32_t edgeTicks[MAX_EDGES] = {0};
+        volatile uint32_t lastEdgeTime = 0;
+
+        /**
+         * @brief The time of each recorded edge in system ticks.
+         */
+        volatile uint32_t edgeTimes[MAX_EDGES] = {0};
 
         /**
          * @brief Whether the gate was high after each recorded edge.
-         *
          */
         volatile bool edgeIsHigh[MAX_EDGES] = {false};
 
         /**
          * @brief The number of edges recorded by the interrupt handler.
-         *
          */
         volatile uint32_t writeIndex = 0;
 
         /**
-         * @brief The number of recorded edges that Read() has processed.
+         * @brief The number of recorded edges that have been processed.
          *
          */
         uint32_t readIndex = 0;
 
-        inline void SetState(bool isHigh, uint32_t tick) {
+        /**
+         * @brief Passes a pin interrupt to its gate input.
+         *
+         * @param userData the gate input
+         */
+        static void OnPinInterrupt(void* userData) {
+            static_cast<EdgeTimedGateInput*>(userData)->OnEdge();
+        }
+
+        /**
+         * @brief Records the time and level of an edge.
+         *
+         * Called from the pin's interrupt handler.
+         * An edge within the holdoff time of the previous recorded edge
+         * will not be recorded.
+         */
+        inline void OnEdge() {
+            uint32_t time = daisy::System::GetTick();
+            if (time - lastEdgeTime < holdoff) {
+                return;
+            }
+            lastEdgeTime = time;
+
+            uint32_t index = writeIndex;
+            edgeTimes[index % MAX_EDGES] = time;
+            // The gate input is inverted, so a low pin is a high gate.
+            edgeIsHigh[index % MAX_EDGES] = !dsy_gpio_read(&gpio);
+            writeIndex = index + 1;
+        }
+
+        /**
+         * @brief Returns whether at least one gate input has been initialised.
+         *
+         * @return true if a gate input uses a pin interrupt line
+         */
+        static bool HasInputs();
+
+        /**
+         * @brief Returns whether an interrupt serves the line of a gate
+         * input.
+         *
+         * @param irq the interrupt
+         * @return true if the interrupt is the pin interrupt of a gate
+         * input's line
+         */
+        static bool IsInputInterrupt(IRQn_Type irq);
+
+        inline void SetState(bool isHigh, uint32_t time) {
             state = isHigh ? 1.0f : 0.0f;
-            lastTransitionTick = tick;
+            lastTransitionTime = time;
         }
 
         inline void FillSamples(size_t start, size_t end) {
@@ -566,14 +634,14 @@ class EdgeTimedGateInput {
             }
         }
 
-        static inline size_t SampleForTick(uint32_t ticksIntoBlock,
-            uint32_t blockTicks, size_t blockSize) {
-            if (blockTicks == 0) {
+        static inline size_t SampleForTime(uint32_t timeIntoBlock,
+            uint32_t blockDuration, size_t blockSize) {
+            if (blockDuration == 0) {
                 return 0;
             }
 
-            size_t sample = (size_t) (((uint64_t) ticksIntoBlock *
-                (uint64_t) blockSize) / (uint64_t) blockTicks);
+            size_t sample = (size_t) (((uint64_t) timeIntoBlock *
+                (uint64_t) blockSize) / (uint64_t) blockDuration);
 
             return sample < blockSize ? sample : blockSize - 1;
         }
@@ -691,6 +759,7 @@ template<typename T> class DaisyHost {
         }
 
         void Start() {
+            EdgeTimedGateInput::PrioritiseInterrupts();
             device.Start(DaisyHostAudioCallback);
         }
 

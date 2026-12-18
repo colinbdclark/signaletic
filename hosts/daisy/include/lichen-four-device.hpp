@@ -101,6 +101,8 @@ namespace four {
             OutputBank<BufferedAnalogOutput, NUM_DAC_CHANNELS> dacOutputBank;
             EdgeTimedGateInput gateInputs[NUM_GATES];
             float gateValues[NUM_GATES] = {0.0f};
+
+            bool hasGateInputCollision = false;
             float* gateBlocks[NUM_GATES] = {NULL};
             GPIOOutput gpioOutputs[NUM_GPIO_OUTPUTS];
             OutputBank<GPIOOutput, NUM_GPIO_OUTPUTS> gpioOutputBank;
@@ -122,6 +124,7 @@ namespace four {
             void Init(struct sig_AudioSettings* audioSettings,
                 struct sig_dsp_SignalEvaluator* evaluator) {
                 board.Init(audioSettings->blockSize, audioSettings->sampleRate);
+                audioSettings->sampleRate = board.audio.GetSampleRate();
                 // The DAC and ADC have to be initialized after the board.
                 InitADCController();
                 InitDAC();
@@ -133,9 +136,9 @@ namespace four {
                     .afterEvaluateSignals = afterEvaluateSignals,
                     .userData = this,
                     .numAudioInputChannels = 0,
-                    .audioInputChannels = NULL, // Supplied by audio callback
+                    .audioInputChannels = NULL, // Supplied by the audio callback
                     .numAudioOutputChannels = 2,
-                    .audioOutputChannels = NULL, // Supplied by audio callback
+                    .audioOutputChannels = NULL, // Supplied by the audio callback
                     .numADCChannels = NUM_ADC_CHANNELS,
                     .adcChannels = adcController.channelBank.values,
                     .numDACChannels = NUM_DAC_CHANNELS,
@@ -170,7 +173,9 @@ namespace four {
                 buttons[0].Init(BUTTON_PINS[0]);
                 buttonBank.inputs = buttons;
                 for (size_t i = 0; i < NUM_GATES; i++) {
-                    gateInputs[i].Init(GATE_INPUT_PINS[i]);
+                    if (!gateInputs[i].Init(GATE_INPUT_PINS[i])) {
+                        hasGateInputCollision = true;
+                    }
                     gateBlocks[i] = gateInputs[i].samples;
                 }
 

@@ -1,52 +1,111 @@
 #include "../include/signaletic-daisy-host.hpp"
 
-sig::libdaisy::EdgeTimedGateInput* sig::libdaisy::edgeTimedGateInputs[16] = {
-    NULL
-};
+sig::libdaisy::PinInterrupts::Callback
+    sig::libdaisy::PinInterrupts::callbacks[NUM_LINES] = {NULL};
 
-// Each pin interrupt handler serves a range of interrupt lines, so it
-// checks which of its lines are pending.
-static void sig_libdaisy_dispatchPinInterrupts(uint8_t firstLine,
+void* sig::libdaisy::PinInterrupts::callbackData[NUM_LINES] = {NULL};
+
+bool sig::libdaisy::PinInterrupts::Attach(dsy_gpio_pin pin,
+    Callback callback, void* userData) {
+    uint8_t line = pin.pin;
+    if (line >= NUM_LINES) {
+        return false;
+    }
+
+    if (callbacks[line] != NULL && (callbacks[line] != callback ||
+        callbackData[line] != userData)) {
+        return false;
+    }
+
+    callbackData[line] = userData;
+    callbacks[line] = callback;
+
+    IRQn_Type irq = InterruptForLine(line);
+    HAL_NVIC_SetPriority(irq, 0, 0);
+    HAL_NVIC_EnableIRQ(irq);
+
+    return true;
+}
+
+void sig::libdaisy::PinInterrupts::Dispatch(uint8_t firstLine,
     uint8_t lastLine) {
     for (uint8_t line = firstLine; line <= lastLine; line++) {
         uint32_t lineMask = 1u << line;
         if (__HAL_GPIO_EXTI_GET_IT(lineMask)) {
             __HAL_GPIO_EXTI_CLEAR_IT(lineMask);
-            sig::libdaisy::EdgeTimedGateInput* input =
-                sig::libdaisy::edgeTimedGateInputs[line];
-            if (input != NULL) {
-                input->OnEdge();
+            Callback callback = callbacks[line];
+            if (callback != NULL) {
+                callback(callbackData[line]);
             }
         }
     }
 }
 
+bool sig::libdaisy::EdgeTimedGateInput::HasInputs() {
+    for (uint8_t line = 0; line < PinInterrupts::NUM_LINES; line++) {
+        if (PinInterrupts::callbacks[line] == OnPinInterrupt) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool sig::libdaisy::EdgeTimedGateInput::IsInputInterrupt(IRQn_Type irq) {
+    for (uint8_t line = 0; line < PinInterrupts::NUM_LINES; line++) {
+        if (PinInterrupts::callbacks[line] == OnPinInterrupt &&
+            PinInterrupts::InterruptForLine(line) == irq) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void sig::libdaisy::EdgeTimedGateInput::PrioritiseInterrupts() {
+    if (!HasInputs()) {
+        return;
+    }
+
+    uint32_t numInterrupts =
+        ((SCnSCB->ICTR & SCnSCB_ICTR_INTLINESNUM_Msk) + 1) * 32;
+    for (uint32_t i = 0; i < numInterrupts; i++) {
+        IRQn_Type irq = (IRQn_Type) i;
+        if (NVIC_GetPriority(irq) == 0 && !IsInputInterrupt(irq)) {
+            HAL_NVIC_SetPriority(irq, 1, 0);
+        }
+    }
+}
+
+// These definitions replace the weak defaults in libDaisy's startup file,
+// which halt the program. Lines 0 to 4 have a handler each, and lines 5 to
+// 9 and lines 10 to 15 share one.
 extern "C" void EXTI0_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(0, 0);
+    sig::libdaisy::PinInterrupts::Dispatch(0, 0);
 }
 
 extern "C" void EXTI1_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(1, 1);
+    sig::libdaisy::PinInterrupts::Dispatch(1, 1);
 }
 
 extern "C" void EXTI2_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(2, 2);
+    sig::libdaisy::PinInterrupts::Dispatch(2, 2);
 }
 
 extern "C" void EXTI3_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(3, 3);
+    sig::libdaisy::PinInterrupts::Dispatch(3, 3);
 }
 
 extern "C" void EXTI4_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(4, 4);
+    sig::libdaisy::PinInterrupts::Dispatch(4, 4);
 }
 
 extern "C" void EXTI9_5_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(5, 9);
+    sig::libdaisy::PinInterrupts::Dispatch(5, 9);
 }
 
 extern "C" void EXTI15_10_IRQHandler(void) {
-    sig_libdaisy_dispatchPinInterrupts(10, 15);
+    sig::libdaisy::PinInterrupts::Dispatch(10, 15);
 }
 
 void sig::libdaisy::DaisyHostAudioCallback(daisy::AudioHandle::InputBuffer in,

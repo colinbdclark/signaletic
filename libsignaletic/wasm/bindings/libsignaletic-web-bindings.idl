@@ -146,7 +146,7 @@ interface sig_osc_ClockPhasor {
     attribute unsigned long phase;
     attribute float increment;
     attribute float correction;
-    attribute unsigned long correctionSamples;
+    attribute unsigned long correctionRemaining;
     attribute unsigned long samplesSinceLastPulse;
     attribute boolean hasPulsed;
     attribute float previousPulse;

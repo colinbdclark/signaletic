@@ -1554,7 +1554,7 @@ struct sig_osc_ClockPhasor {
      * correct its phase error.
      *
      */
-    uint32_t correctionSamples;
+    uint32_t correctionRemaining;
 
     /**
      * @brief The number of samples since the most recent pulse.
@@ -3142,7 +3142,7 @@ struct sig_dsp_GatedTimer {
     struct sig_dsp_Signal signal;
     struct sig_dsp_GatedTimer_Inputs inputs;
     struct sig_dsp_Signal_SingleMonoOutput outputs;
-    unsigned long timer;
+    uint32_t timer;
     bool hasFired;
     float prevGate;
 };
@@ -3189,8 +3189,8 @@ struct sig_dsp_TimedTriggerCounter {
     struct sig_dsp_Signal signal;
     struct sig_dsp_TimedTriggerCounter_Inputs inputs;
     struct sig_dsp_Signal_SingleMonoOutput outputs;
-    int numTriggers;
-    long timer;
+    int32_t numTriggers;
+    int32_t timer;
     bool isTimerActive;
     float previousSource;
 };
@@ -3425,8 +3425,7 @@ void sig_dsp_AdditiveWavetableBankOscillator_destroy(
  */
 struct sig_dsp_Phasor_Inputs {
     /**
-     * @brief The phasor's frequency, in Hz.
-     *
+     * @brief The phasor's frequency.
      */
     float_array_ptr frequency;
 };
@@ -3452,8 +3451,7 @@ struct sig_dsp_Phasor {
     struct sig_dsp_Phasor_Inputs inputs;
 
     /**
-     * @brief The phasor's output, its phase normalized to 0.0-1.0.
-     *
+     * @brief The phasor's output, normalized to 0.0-1.0.
      */
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 
@@ -3505,7 +3503,6 @@ void sig_dsp_Phasor_destroy(struct sig_Allocator* allocator,
 struct sig_dsp_RatioPhasor_Inputs {
     /**
      * @brief The reference phase, normalized to 0.0-1.0.
-     *
      */
     float_array_ptr reference;
 
@@ -3534,15 +3531,14 @@ struct sig_dsp_RatioPhasor_Inputs {
  */
 struct sig_dsp_RatioPhasor_Parameters {
     /**
-     * @brief The time constant of the phase correction after the ratio
-     * changes, in seconds.
+     * @brief The time constant in seconds of the phase correction after the ratio changes.
      *
      * A value of 0.0 corrects the phase immediately.
      */
     float glide;
 
     /**
-     * @brief The highest frequency at which the phasor can run, in Hz.
+     * @brief The highest frequency at which the phasor can run.
      *
      * Defaults to half the sample rate. See
      * sig_osc_RatioPhasor_setMaxFrequency.
@@ -3581,8 +3577,7 @@ struct sig_dsp_RatioPhasor {
     struct sig_dsp_RatioPhasor_Parameters parameters;
 
     /**
-     * @brief The phasor's output, its phase normalized to 0.0-1.0.
-     *
+     * @brief The phasor's output, normalized to 0.0-1.0.
      */
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 
@@ -3593,16 +3588,12 @@ struct sig_dsp_RatioPhasor {
     struct sig_osc_RatioPhasor state;
 
     /**
-     * @brief The glide for which the phasor's coefficient was calculated,
-     * in seconds.
-     *
+     * @brief The glide in seconds that the phasor's coefficient was calculated for.
      */
     float previousGlide;
 
     /**
-     * @brief The maximum frequency that the phasor's state was last set
-     * to, in Hz.
-     *
+     * @brief The maximum frequency the phasro was last set to.
      */
     float previousMaxFrequency;
 };
@@ -3648,13 +3639,11 @@ void sig_dsp_RatioPhasor_destroy(struct sig_Allocator* allocator,
 struct sig_dsp_WavetableReader_Inputs {
     /**
      * @brief The phase at which to read the table, normalized to 0.0-1.0.
-     *
      */
     float_array_ptr phase;
 
     /**
      * @brief The offset added to the phase, in cycles.
-     *
      */
     float_array_ptr phaseOffset;
 
@@ -3753,20 +3742,16 @@ void sig_dsp_WavetableReader_destroy(struct sig_Allocator* allocator,
 struct sig_dsp_WavetableBankReader_Inputs {
     /**
      * @brief The phase at which to read the bank, normalized to 0.0-1.0.
-     *
      */
     float_array_ptr phase;
 
     /**
      * @brief The offset added to the phase, in cycles.
-     *
      */
     float_array_ptr phaseOffset;
 
     /**
      * @brief The table to read, in cycles of the bank.
-     *
-     * See sig_osc_WavetableBank_tableIndex.
      */
     float_array_ptr tableIndex;
 
@@ -3866,25 +3851,21 @@ void sig_dsp_WavetableBankReader_destroy(struct sig_Allocator* allocator,
 struct sig_dsp_AdditiveWavetableBankReader_Inputs {
     /**
      * @brief The phase at which to read the bank, normalized to 0.0-1.0.
-     *
      */
     float_array_ptr phase;
 
     /**
      * @brief The offset added to the phase, in cycles.
-     *
      */
     float_array_ptr phaseOffset;
 
     /**
-     * @brief The frequency that selects the bank's octave, in Hz.
-     *
+     * @brief The frequency used to select the bank's octave.
      */
     float_array_ptr frequency;
 
     /**
      * @brief The shape to read, in cycles of the bank.
-     *
      */
     float_array_ptr tableIndex;
 
@@ -3908,9 +3889,9 @@ struct sig_dsp_AdditiveWavetableBankReader_Parameters {
     /**
      * @brief The time with which the peak read rate falls, in seconds.
      *
-     * When greater than 0.0, the reader selects its octave from the peak
-     * rate at which it reads, and ignores its frequency input. The default
-     * of 0.0 selects the octave from the frequency input.
+     * When greater than 0.0, the reader selects the octave from
+     * its peak read rate and ignores its frequency input. The
+     * default of 0.0 selects the octave from the frequency input.
      */
     float peakRelease;
 };
@@ -4501,8 +4482,7 @@ struct sig_dsp_ClockPhasor {
     struct sig_dsp_Clock_Parameters parameters;
 
     /**
-     * @brief The phasor's output, its phase normalized to 0.0-1.0.
-     *
+     * @brief The phasor's output, normalized to 0.0-1.0.
      */
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 
@@ -6038,7 +6018,7 @@ inline float sig_osc_ClockPhasor_generate(struct sig_osc_ClockPhasor* self,
             float error = roundf(phase) - phase;
             self->increment = 1.0f / period;
             self->correction = error / period;
-            self->correctionSamples = self->samplesSinceLastPulse;
+            self->correctionRemaining = self->samplesSinceLastPulse;
         }
 
         self->hasPulsed = true;
@@ -6048,9 +6028,9 @@ inline float sig_osc_ClockPhasor_generate(struct sig_osc_ClockPhasor* self,
 
     uint32_t phase = self->phase;
     float increment = self->increment;
-    if (self->correctionSamples > 0) {
+    if (self->correctionRemaining > 0) {
         increment += self->correction;
-        self->correctionSamples--;
+        self->correctionRemaining--;
     }
     self->phase = phase + sig_osc_Oscillator_phaseIncrement(increment);
 
