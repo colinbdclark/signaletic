@@ -3593,7 +3593,7 @@ struct sig_dsp_RatioPhasor {
     float previousGlide;
 
     /**
-     * @brief The maximum frequency the phasro was last set to.
+     * @brief The maximum frequency the phasor was last set to.
      */
     float previousMaxFrequency;
 };
