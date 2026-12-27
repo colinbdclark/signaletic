@@ -4567,6 +4567,8 @@ struct sig_dsp_DustGate* sig_dsp_DustGate_new(
 void sig_dsp_DustGate_init(struct sig_dsp_DustGate* self,
     struct sig_SignalContext* context) {
     sig_dsp_Signal_init(self, context, *sig_dsp_DustGate_generate);
+    self->parameters.bipolar = 0.0f;
+
     self->reciprocalDensity->inputs.left = context->unity->outputs.main;
     self->densityDurationMultiplier->inputs.left =
         self->reciprocalDensity->outputs.main;
@@ -4604,7 +4606,6 @@ void sig_dsp_DustGate_destroy(struct sig_Allocator* allocator,
     sig_dsp_TimedGate_destroy(allocator, self->gate);
 
     sig_dsp_Mul_destroy(allocator, self->densityDurationMultiplier);
-    sig_AudioBlock_destroy(allocator, self->reciprocalDensity->inputs.left);
     sig_dsp_Div_destroy(allocator, self->reciprocalDensity);
 
     sig_dsp_Dust_destroy(allocator, self->dust);
@@ -6387,6 +6388,7 @@ void sig_dsp_NoiseGate_init(struct sig_dsp_NoiseGate* self,
     self->parameters = parameters;
 
     sig_CONNECT_TO_SILENCE(self, source, context);
+    sig_CONNECT_TO_SILENCE(self, threshold, context);
 }
 
 void sig_dsp_NoiseGate_generate(void* signal) {

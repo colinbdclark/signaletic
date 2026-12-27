@@ -2611,6 +2611,52 @@ void test_sig_dsp_TimedGate_bipolar(void) {
         thirdGate->samples, thirdGate->length);
 }
 
+void test_sig_dsp_DustGate_destroy_keepsSharedUnity(void) {
+    struct sig_dsp_DustGate* dustGate = sig_dsp_DustGate_new(&allocator,
+        context);
+    sig_dsp_DustGate_destroy(&allocator, dustGate);
+
+    // If the destructor freed the context's unity block,
+    // one of these allocations will reuse its memory.
+    const size_t numBlocks = 16;
+    for (size_t i = 0; i < numBlocks; i++) {
+        sig_AudioBlock_newWithValue(&allocator, audioSettings, 42.0f);
+    }
+
+    testAssertBufferContainsValueOnly(&allocator, 1.0f,
+        context->unity->outputs.main, audioSettings->blockSize);
+}
+
+void test_sig_dsp_DustGate_new_isUnipolar(void) {
+    // Construct a DustGate from memory that contains
+    // a destroyed DustGate's bipolar setting.
+    struct sig_dsp_DustGate* destroyed = sig_dsp_DustGate_new(&allocator,
+        context);
+    destroyed->parameters.bipolar = 1.0f;
+    sig_dsp_DustGate_destroy(&allocator, destroyed);
+    struct sig_dsp_DustGate* dustGate = sig_dsp_DustGate_new(&allocator,
+        context);
+
+    float_array_ptr density = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, audioSettings->sampleRate * 0.5f);
+    float_array_ptr durationPercentage = sig_AudioBlock_newWithValue(
+        &allocator, audioSettings, 0.5f);
+    dustGate->inputs.density = density;
+    dustGate->inputs.durationPercentage = durationPercentage;
+
+    sig_randf_seed(1);
+    dustGate->signal.generate(dustGate);
+
+    testAssertBufferNotSilent(&allocator, dustGate->outputs.main,
+        audioSettings->blockSize);
+    testAssertBufferValuesInRange(dustGate->outputs.main,
+        audioSettings->blockSize, 0.0f, 1.0f);
+
+    sig_dsp_DustGate_destroy(&allocator, dustGate);
+    sig_AudioBlock_destroy(&allocator, durationPercentage);
+    sig_AudioBlock_destroy(&allocator, density);
+}
+
 void generateAndTestListIndex(struct sig_dsp_Value* idx, float idxValue,
     struct sig_dsp_List* list, float expectedListValue) {
     idx->parameters.value = idxValue;
@@ -6446,6 +6492,29 @@ void test_sig_dsp_boundarySignals_allocateForBaseBlockSize(void) {
     }
 }
 
+void test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent(void) {
+    float_array_ptr source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+
+    // Construct a NoiseGate from memory that contains
+    // a destroyed NoiseGate's threshold connection.
+    struct sig_dsp_NoiseGate* destroyed = sig_dsp_NoiseGate_new(&allocator,
+        context);
+    destroyed->inputs.threshold = context->unity->outputs.main;
+    sig_dsp_NoiseGate_destroy(&allocator, destroyed);
+    struct sig_dsp_NoiseGate* noiseGate = sig_dsp_NoiseGate_new(&allocator,
+        context);
+    noiseGate->inputs.source = source;
+
+    // A source above a threshold of zero passes through the gate.
+    noiseGate->signal.generate(noiseGate);
+    testAssertBufferContainsValueOnly(&allocator, 0.5f,
+        noiseGate->outputs.main, audioSettings->blockSize);
+
+    sig_dsp_NoiseGate_destroy(&allocator, noiseGate);
+    sig_AudioBlock_destroy(&allocator, source);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -6543,6 +6612,8 @@ int main(void) {
     RUN_TEST(test_sig_dsp_TimedGate_unipolar);
     RUN_TEST(test_sig_dsp_TimedGate_resetOnTrigger);
     RUN_TEST(test_sig_dsp_TimedGate_bipolar);
+    RUN_TEST(test_sig_dsp_DustGate_destroy_keepsSharedUnity);
+    RUN_TEST(test_sig_dsp_DustGate_new_isUnipolar);
     RUN_TEST(test_sig_dsp_List_wrapping);
     RUN_TEST(test_sig_dsp_List_noNormalization);
     RUN_TEST(test_sig_dsp_List_clamping);
@@ -6657,6 +6728,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_boundarySignals_reportFailedAllocation);
     RUN_TEST(test_sig_dsp_oversampledRegion_unconnectedInputsAreSilent);
     RUN_TEST(test_sig_dsp_boundarySignals_allocateForBaseBlockSize);
+    RUN_TEST(test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent);
 
     return UNITY_END();
 }
