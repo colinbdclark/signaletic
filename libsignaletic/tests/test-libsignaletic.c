@@ -6515,6 +6515,313 @@ void test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent(void) {
     sig_AudioBlock_destroy(&allocator, source);
 }
 
+struct sig_test_Amplifier_Inputs {
+    float_array_ptr source;
+    float_array_ptr gain;
+};
+
+struct sig_test_Amplifier_Parameters {
+    float offset;
+};
+
+struct sig_test_Amplifier_Outputs {
+    float_array_ptr main;
+    float_array_ptr inverted;
+};
+
+// Scales and offsets a signal.
+struct sig_test_Amplifier {
+    struct sig_dsp_Signal signal;
+    struct sig_test_Amplifier_Inputs inputs;
+    struct sig_test_Amplifier_Parameters parameters;
+    struct sig_test_Amplifier_Outputs outputs;
+};
+
+extern const struct sig_spec_Signal sig_test_Amplifier_spec;
+
+void sig_test_Amplifier_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_test_Amplifier_spec);
+}
+
+void sig_test_Amplifier_generate(void* signal) {
+    struct sig_test_Amplifier* self = (struct sig_test_Amplifier*) signal;
+
+    for (size_t i = 0; i < self->signal.audioSettings->blockSize; i++) {
+        float value = FLOAT_ARRAY(self->inputs.source)[i] *
+            FLOAT_ARRAY(self->inputs.gain)[i] + self->parameters.offset;
+        FLOAT_ARRAY(self->outputs.main)[i] = value;
+        FLOAT_ARRAY(self->outputs.inverted)[i] = -value;
+    }
+}
+
+const struct sig_spec_Port sig_test_Amplifier_inputs[] = {
+    sig_spec_INPUT(sig_test_Amplifier, source, 0.0f),
+    sig_spec_INPUT(sig_test_Amplifier, gain, 1.0f),
+    sig_spec_PARAMETER(sig_test_Amplifier, offset, 0.25f)
+};
+
+const struct sig_spec_Port sig_test_Amplifier_outputs[] = {
+    sig_spec_OUTPUT(sig_test_Amplifier, main),
+    sig_spec_OUTPUT(sig_test_Amplifier, inverted)
+};
+
+const struct sig_spec_Signal sig_test_Amplifier_spec = {
+    .name = "sig.test.amplifier",
+    .size = sizeof(struct sig_test_Amplifier),
+    .inputs = sig_test_Amplifier_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_test_Amplifier_inputs),
+    .outputs = sig_test_Amplifier_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_test_Amplifier_outputs),
+    .init = sig_test_Amplifier_init,
+    .generate = sig_test_Amplifier_generate
+};
+
+struct sig_test_Amplifier* newAmplifier(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_test_Amplifier* amplifier = sig_spec_newSignal(&allocator,
+        context, &sig_test_Amplifier_spec, &status);
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+
+    return amplifier;
+}
+
+void testAssertBlockContainsValueOnly(float expected, float_array_ptr actual) {
+    testAssertBufferContainsValueOnly(&allocator, expected, actual,
+        audioSettings->blockSize);
+}
+
+void test_sig_spec_newSignal_setsDefaults(void) {
+    struct sig_test_Amplifier* amplifier = newAmplifier();
+
+    amplifier->signal.generate(amplifier);
+    testAssertBlockContainsValueOnly(0.25f, amplifier->outputs.main);
+    testAssertBlockContainsValueOnly(-0.25f, amplifier->outputs.inverted);
+
+    // The gain input is connected to unity,
+    // so the source is only offset.
+    amplifier->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 2.0f);
+    amplifier->signal.generate(amplifier);
+    testAssertBlockContainsValueOnly(2.25f, amplifier->outputs.main);
+}
+
+void test_sig_spec_destroySignal_freesSignalAndOutputs(void) {
+    struct sig_Status status;
+    countingAllocator_reset(0);
+    void* amplifier = sig_spec_newSignal(&countingAllocator, context,
+        &sig_test_Amplifier_spec, &status);
+
+    sig_spec_destroySignal(&countingAllocator, amplifier);
+
+    // The Signal's struct and its two outputs.
+    TEST_ASSERT_EQUAL_size_t(3, countingAllocator_numAllocations);
+    TEST_ASSERT_EQUAL_size_t(3, countingAllocator_numFrees);
+}
+
+void test_sig_spec_newSignal_reportsFailedAllocations(void) {
+    // The Signal's struct and its two outputs.
+    const size_t numRequests = 3;
+
+    for (size_t i = 1; i <= numRequests; i++) {
+        struct sig_Status status;
+        sig_Status_init(&status);
+        countingAllocator_reset(i);
+
+        TEST_ASSERT_NULL(sig_spec_newSignal(&countingAllocator, context,
+            &sig_test_Amplifier_spec, &status));
+        TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
+        TEST_ASSERT_EQUAL_size_t(i - 1, countingAllocator_numAllocations);
+        TEST_ASSERT_EQUAL_size_t(i - 1, countingAllocator_numFrees);
+    }
+}
+
+void test_sig_dsp_Signal_set(void) {
+    struct sig_Status status;
+    struct sig_test_Amplifier* amplifier = newAmplifier();
+
+    sig_Status_init(&status);
+    sig_dsp_Signal_set(amplifier, "offset", 0.5f, &status);
+
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    amplifier->signal.generate(amplifier);
+    testAssertBlockContainsValueOnly(0.5f, amplifier->outputs.main);
+}
+
+struct sig_test_BufferPlayer* newSignalWithoutSpec(void) {
+    return sig_test_BufferPlayer_new(&allocator, context,
+        sig_Buffer_new(&allocator, audioSettings->blockSize));
+}
+
+void testAssertSetReports(enum sig_Result expected, void* signal,
+    const char* name) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    sig_dsp_Signal_set(signal, name, 42.0f, &status);
+    TEST_ASSERT_EQUAL_MESSAGE(expected, status.result, name);
+}
+
+void test_sig_dsp_Signal_set_rejectsInvalidArguments(void) {
+    struct sig_test_Amplifier* amplifier = newAmplifier();
+    // This input is audio rate.
+    testAssertSetReports(SIG_ERROR_INVALID_ARGUMENT, amplifier, "gain");
+
+    // The Signal's inputs and parameters are unchanged.
+    amplifier->signal.generate(amplifier);
+    testAssertBlockContainsValueOnly(0.25f, amplifier->outputs.main);
+
+    testAssertSetReports(SIG_ERROR_INVALID_ARGUMENT, newSignalWithoutSpec(),
+        "offset");
+}
+
+void test_sig_dsp_Signal_set_reportsMissingName(void) {
+    struct sig_test_Amplifier* amplifier = newAmplifier();
+    testAssertSetReports(SIG_ERROR_NAME_NOT_FOUND, amplifier, "missing");
+    // This is the name of an output.
+    testAssertSetReports(SIG_ERROR_NAME_NOT_FOUND, amplifier, "main");
+}
+
+void test_sig_dsp_Signal_connect(void) {
+    struct sig_Status status;
+    struct sig_test_Amplifier* source = newAmplifier();
+    struct sig_test_Amplifier* reader = newAmplifier();
+
+    sig_Status_init(&status);
+    sig_dsp_Signal_connect(source, "inverted", reader, "source", &status);
+
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    source->parameters.offset = 2.0f;
+    source->signal.generate(source);
+    reader->signal.generate(reader);
+    testAssertBlockContainsValueOnly(-1.75f, reader->outputs.main);
+}
+
+void testAssertConnectReports(enum sig_Result expected, void* source,
+    const char* outputName, void* reader, const char* inputName) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    sig_dsp_Signal_connect(source, outputName, reader, inputName, &status);
+    TEST_ASSERT_EQUAL(expected, status.result);
+}
+
+void test_sig_dsp_Signal_connect_rejectsInvalidArguments(void) {
+    struct sig_test_Amplifier* source = newAmplifier();
+    struct sig_test_Amplifier* reader = newAmplifier();
+    // This parameter is control rate.
+    testAssertConnectReports(SIG_ERROR_INVALID_ARGUMENT, source, "main",
+        reader, "offset");
+
+    testAssertConnectReports(SIG_ERROR_INVALID_ARGUMENT,
+        newSignalWithoutSpec(), "main", reader, "source");
+    testAssertConnectReports(SIG_ERROR_INVALID_ARGUMENT, source, "main",
+        newSignalWithoutSpec(), "source");
+
+    // The reader's inputs and parameters are unchanged.
+    reader->signal.generate(reader);
+    testAssertBlockContainsValueOnly(0.25f, reader->outputs.main);
+}
+
+void test_sig_dsp_Signal_connect_reportsMissingName(void) {
+    struct sig_test_Amplifier* source = newAmplifier();
+    struct sig_test_Amplifier* reader = newAmplifier();
+    testAssertConnectReports(SIG_ERROR_NAME_NOT_FOUND, source, "missing",
+        reader, "source");
+    testAssertConnectReports(SIG_ERROR_NAME_NOT_FOUND, source, "main", reader,
+        "missing");
+    // This is the name of an input.
+    testAssertConnectReports(SIG_ERROR_NAME_NOT_FOUND, source, "gain", reader,
+        "source");
+}
+
+void setByName(void* signal, const char* name, float value) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    sig_dsp_Signal_set(signal, name, value, &status);
+    TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, name);
+}
+
+void connectByName(void* source, const char* outputName, void* reader,
+    const char* inputName) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    sig_dsp_Signal_connect(source, outputName, reader, inputName, &status);
+    TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, inputName);
+}
+
+// Connects a constant value to a Signal's input by name.
+void connectValue(float value, void* reader, const char* inputName) {
+    struct sig_test_Amplifier* source = newAmplifier();
+    setByName(source, "offset", value);
+    source->signal.generate(source);
+    connectByName(source, "main", reader, inputName);
+}
+
+void test_sig_dsp_Mul_spec(void) {
+    struct sig_dsp_BinaryOp* mul = sig_dsp_Mul_new(&allocator, context);
+    connectValue(6.0f, mul, "left");
+    connectValue(3.0f, mul, "right");
+
+    mul->signal.generate(mul);
+
+    testAssertBlockContainsValueOnly(18.0f, mul->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.mul", sig_dsp_Mul_spec.name);
+}
+
+void test_sig_dsp_Div_spec(void) {
+    struct sig_dsp_BinaryOp* div = sig_dsp_Div_new(&allocator, context);
+    connectValue(6.0f, div, "left");
+    connectValue(3.0f, div, "right");
+
+    div->signal.generate(div);
+
+    testAssertBlockContainsValueOnly(2.0f, div->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.div", sig_dsp_Div_spec.name);
+}
+
+void test_sig_dsp_Dust_spec(void) {
+    struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
+    setByName(dust, "bipolar", 1.0f);
+    connectValue(audioSettings->sampleRate * 0.5f, dust, "density");
+
+    sig_randf_seed(1);
+    dust->signal.generate(dust);
+
+    float min = 0.0f;
+    float max = 0.0f;
+    for (size_t i = 0; i < audioSettings->blockSize; i++) {
+        min = sig_fminf(min, FLOAT_ARRAY(dust->outputs.main)[i]);
+        max = sig_fmaxf(max, FLOAT_ARRAY(dust->outputs.main)[i]);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(min < 0.0f, "Dust should be bipolar.");
+    TEST_ASSERT_TRUE_MESSAGE(max > 0.0f, "Dust should be bipolar.");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.dust", sig_dsp_Dust_spec.name);
+}
+
+void test_sig_dsp_TimedGate_spec(void) {
+    const float sampleDuration = 1.0f / audioSettings->sampleRate;
+    struct sig_dsp_TimedGate* gate = sig_dsp_TimedGate_new(&allocator,
+        context);
+    struct sig_test_Amplifier* trigger = newAmplifier();
+    connectByName(trigger, "main", gate, "trigger");
+    connectValue(8.0f * sampleDuration, gate, "duration");
+    setByName(gate, "bipolar", 1.0f);
+    setByName(gate, "resetOnTrigger", 1.0f);
+
+    // The second trigger arrives while the gate is open.
+    FLOAT_ARRAY(trigger->outputs.main)[0] = -0.5f;
+    FLOAT_ARRAY(trigger->outputs.main)[4] = -0.75f;
+    gate->signal.generate(gate);
+
+    float expected[16] = {
+        -0.5f, -0.5f, -0.5f, -0.5f,
+        0.0f, -0.75f, -0.75f, -0.75f, -0.75f, -0.75f, -0.75f, -0.75f, -0.75f,
+        0.0f, 0.0f, 0.0f
+    };
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(gate->outputs.main),
+        16);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.timedGate", sig_dsp_TimedGate_spec.name);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -6729,6 +7036,19 @@ int main(void) {
     RUN_TEST(test_sig_dsp_oversampledRegion_unconnectedInputsAreSilent);
     RUN_TEST(test_sig_dsp_boundarySignals_allocateForBaseBlockSize);
     RUN_TEST(test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent);
+    RUN_TEST(test_sig_spec_newSignal_setsDefaults);
+    RUN_TEST(test_sig_spec_destroySignal_freesSignalAndOutputs);
+    RUN_TEST(test_sig_spec_newSignal_reportsFailedAllocations);
+    RUN_TEST(test_sig_dsp_Signal_set);
+    RUN_TEST(test_sig_dsp_Signal_set_rejectsInvalidArguments);
+    RUN_TEST(test_sig_dsp_Signal_set_reportsMissingName);
+    RUN_TEST(test_sig_dsp_Signal_connect);
+    RUN_TEST(test_sig_dsp_Signal_connect_rejectsInvalidArguments);
+    RUN_TEST(test_sig_dsp_Signal_connect_reportsMissingName);
+    RUN_TEST(test_sig_dsp_Mul_spec);
+    RUN_TEST(test_sig_dsp_Div_spec);
+    RUN_TEST(test_sig_dsp_Dust_spec);
+    RUN_TEST(test_sig_dsp_TimedGate_spec);
 
     return UNITY_END();
 }

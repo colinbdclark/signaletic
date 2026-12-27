@@ -20,6 +20,16 @@ public:
             outputs);
     }
 
+    void Signal_set(void* signal, const char* name, float value,
+        struct sig_Status* status) {
+        sig_dsp_Signal_set(signal, name, value, status);
+    }
+
+    void Signal_connect(void* source, const char* outputName, void* reader,
+        const char* inputName, struct sig_Status* status) {
+        sig_dsp_Signal_connect(source, outputName, reader, inputName, status);
+    }
+
     void evaluateSignals(struct sig_List* signalList) {
         return sig_dsp_evaluateSignals(signalList);
     }
@@ -223,6 +233,10 @@ public:
         return sig_dsp_Sub_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Mul_spec() {
+        return &sig_dsp_Mul_spec;
+    }
+
     struct sig_dsp_BinaryOp* Mul_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -241,6 +255,10 @@ public:
     void Mul_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_BinaryOp* self) {
         return sig_dsp_Mul_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Div_spec() {
+        return &sig_dsp_Div_spec;
     }
 
     struct sig_dsp_BinaryOp* Div_new(
@@ -781,6 +799,10 @@ public:
         return sig_dsp_Dust_new(allocator, context);
     }
 
+    const struct sig_spec_Signal* Dust_spec() {
+        return &sig_dsp_Dust_spec;
+    }
+
     void Dust_init(struct sig_dsp_Dust* self,
         struct sig_SignalContext* context) {
         sig_dsp_Dust_init(self, context);
@@ -798,6 +820,10 @@ public:
     struct sig_dsp_TimedGate* TimedGate_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
         return sig_dsp_TimedGate_new(allocator, context);
+    }
+
+    const struct sig_spec_Signal* TimedGate_spec() {
+        return &sig_dsp_TimedGate_spec;
     }
 
     void TimedGate_init(struct sig_dsp_TimedGate* self,
@@ -2380,6 +2406,21 @@ public:
     void DelayLine_destroy(struct sig_Allocator* allocator,
         struct sig_DelayLine* self) {
         sig_DelayLine_destroy(allocator, self);
+    }
+
+    void spec_initSignal(void* signal, struct sig_SignalContext* context,
+        const struct sig_spec_Signal* spec) {
+        sig_spec_initSignal(signal, context, spec);
+    }
+
+    void* spec_newSignal(struct sig_Allocator* allocator,
+        struct sig_SignalContext* context,
+        const struct sig_spec_Signal* spec, struct sig_Status* status) {
+        return sig_spec_newSignal(allocator, context, spec, status);
+    }
+
+    void spec_destroySignal(struct sig_Allocator* allocator, void* signal) {
+        sig_spec_destroySignal(allocator, signal);
     }
 
     const struct sig_OversamplingDesign* oversampling_fir60() {

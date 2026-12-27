@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#include <stddef.h> // For size_t
+#include <stddef.h> // For size_t, offsetof
 #include <stdbool.h>
 #include <stdint.h> // For int32_t, uint32_t
 
@@ -1998,7 +1998,12 @@ enum sig_Result {
     /**
      * @brief An allocation failed.
      */
-    SIG_ERROR_OUT_OF_MEMORY
+    SIG_ERROR_OUT_OF_MEMORY,
+
+    /**
+     * @brief A name was not found.
+     */
+    SIG_ERROR_NAME_NOT_FOUND
 };
 
 /**
@@ -3109,21 +3114,247 @@ inline float sig_softClip(float x, float threshold);
 // concrete Signal type is appropriate.
 typedef void (*sig_dsp_generateFn)(void* signal);
 
-struct sig_dsp_Signal {
-    struct sig_AudioSettings* audioSettings;
+/**
+ * @brief Initializes a Signal.
+ *
+ * @param signal the Signal to initialize
+ * @param context the signal context
+ */
+typedef void (*sig_dsp_initFn)(void* signal,
+    struct sig_SignalContext* context);
+
+/**
+ * @brief How often a port's value changes.
+ */
+enum sig_spec_PortRate {
+    /**
+     * @brief Once per block.
+     */
+    SIG_SPEC_PORT_RATE_CONTROL,
+
+    /**
+     * @brief Every sample.
+     */
+    SIG_SPEC_PORT_RATE_AUDIO
+};
+
+/**
+ * @brief Describes a Port, which generalizes over an input, parameter, or output of a Signal.
+ */
+struct sig_spec_Port {
+    /**
+     * @brief The name of the port.
+     */
+    const char* name;
+
+    /**
+     * @brief The offset of the port's member in the Signal's struct in bytes.
+     */
+    size_t offset;
+
+    /**
+     * @brief How often the port's value changes.
+     */
+    enum sig_spec_PortRate rate;
+
+    /**
+     * @brief The default value of an input or parameter.
+     *
+     * Must be 0.0 or 1.0 for an audio rate input.
+     */
+    float defaultValue;
+};
+
+/**
+ * @brief The number of ports in an array.
+ *
+ * @param ports the array, which must not be a pointer
+ * @return the number of ports
+ */
+#define sig_spec_NUM_PORTS(ports) (sizeof(ports) / sizeof(struct sig_spec_Port))
+
+/**
+ * @brief The offset of a member in a Signal's struct in bytes.
+ *
+ * The compiler warns if the member isn't of the expected type.
+ *
+ * @param T the name of the Signal's struct
+ * @param member the member
+ * @param M the expected type of the member
+ * @return the offset
+ */
+#define sig_spec_OFFSET(T, member, M) (offsetof(struct T, member) + \
+    0 * sizeof((M*) 0 == &((struct T*) 0)->member))
+
+/**
+ * @brief Initializes a port for an audio rate input.
+ *
+ * @param T the name of the Signal's struct
+ * @param member the member of the struct's inputs that names the port
+ * @param value the default value, which must be 0.0 or 1.0
+ */
+#define sig_spec_INPUT(T, member, value) { \
+    #member, \
+    sig_spec_OFFSET(T, inputs.member, float_array_ptr), \
+    SIG_SPEC_PORT_RATE_AUDIO, \
+    value \
+}
+
+/**
+ * @brief Initializes a port for a control rate parameter.
+ *
+ * @param T the name of the Signal's struct
+ * @param member the member of the struct's parameters that names the port
+ * @param value the default value
+ */
+#define sig_spec_PARAMETER(T, member, value) { \
+    #member, \
+    sig_spec_OFFSET(T, parameters.member, float), \
+    SIG_SPEC_PORT_RATE_CONTROL, \
+    value \
+}
+
+/**
+ * @brief Initializes a port for an audio rate output.
+ *
+ * @param T the name of the Signal's struct
+ * @param member the member of the struct's outputs that names the port
+ */
+#define sig_spec_OUTPUT(T, member) { \
+    #member, \
+    sig_spec_OFFSET(T, outputs.member, float_array_ptr), \
+    SIG_SPEC_PORT_RATE_AUDIO, \
+    0.0f \
+}
+
+/**
+ * @brief Describes a type of Signal.
+ */
+struct sig_spec_Signal {
+    /**
+     * @brief The global name of the Signal type.
+     */
+    const char* name;
+
+    /**
+     * @brief The size of the Signal's struct in bytes.
+     */
+    size_t size;
+
+    /**
+     * @brief The Signal's inputs and parameters.
+     */
+    const struct sig_spec_Port* inputs;
+
+    /**
+     * @brief The number of inputs and parameters.
+     */
+    size_t numInputs;
+
+    /**
+     * @brief The Signal's outputs.
+     */
+    const struct sig_spec_Port* outputs;
+
+    /**
+     * @brief The number of outputs.
+     */
+    size_t numOutputs;
+
+    /**
+     * @brief The type's initialization function.
+     */
+    sig_dsp_initFn init;
+
+    /**
+     * @brief The type's sample generation function.
+     */
     sig_dsp_generateFn generate;
 };
 
-// TODO: Signal initializer will need to take some additional information:
-//  - type information about its inputs
-//  - a pointer to its input container
-//  - type information about its outputs
-//  - a pointer to its output container
-// This will allow for the implementation of a generic connector API,
-// which will connect different signals together appropriately. Maybe?
+/**
+ * @brief The base Signal type.
+ */
+struct sig_dsp_Signal {
+    /**
+     * @brief The Signal's audio settings.
+     */
+    struct sig_AudioSettings* audioSettings;
+
+    /**
+     * @brief The Signal's sample generation function.
+     */
+    sig_dsp_generateFn generate;
+
+    /**
+     * @brief The Signal's type specification.
+     */
+    const struct sig_spec_Signal* spec;
+};
+
+/**
+ * @brief Initializes a Signal.
+ *
+ * @param signal the Signal to initialize
+ * @param context the signal context
+ * @param spec the specification of the Signal's type
+ */
+void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
+    const struct sig_spec_Signal* spec);
+
+/**
+ * @brief Creates a new Signal from a specification.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @param spec the specification of the Signal's type
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if an allocation fails
+ */
+void* sig_spec_newSignal(struct sig_Allocator* allocator,
+    struct sig_SignalContext* context, const struct sig_spec_Signal* spec,
+    struct sig_Status* status);
+
+/**
+ * @brief Frees a Signal and its outputs.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param signal the Signal to destroy, which must have a specification
+ */
+void sig_spec_destroySignal(struct sig_Allocator* allocator, void* signal);
+
 void sig_dsp_Signal_init(void* signal, struct sig_SignalContext* context,
     sig_dsp_generateFn generate);
 void sig_dsp_Signal_generate(void* signal);
+
+/**
+ * @brief Sets a parameter by name.
+ *
+ * @param signal the Signal to change
+ * @param name the name of the parameter
+ * @param value the new parameter value
+ * @param status the result. SIG_ERROR_NAME_NOT_FOUND if the Signal doesn't have
+ * an input or parameter with this name. SIG_ERROR_INVALID_ARGUMENT if the
+ * Signal doesn't have a specification, or if the input is audio rate.
+ */
+void sig_dsp_Signal_set(void* signal, const char* name, float value,
+    struct sig_Status* status);
+
+/**
+ * @brief Connects a Signal's output to another Signal's input by name.
+ *
+ * @param source the Signal to read from
+ * @param outputName the name of the source's output
+ * @param reader the Signal to connect to
+ * @param inputName the name of the reader's input
+ * @param status the result. SIG_ERROR_NAME_NOT_FOUND if the source doesn't have
+ * an output with this name, or if the reader doesn't have an input or parameter
+ * with this name. SIG_ERROR_INVALID_ARGUMENT if either Signal doesn't have a
+ * specification, or if the input is control rate.
+ */
+void sig_dsp_Signal_connect(void* source, const char* outputName,
+    void* reader, const char* inputName, struct sig_Status* status);
+
 void sig_dsp_Signal_destroy(struct sig_Allocator* allocator,
     void* signal);
 
@@ -3402,18 +3633,26 @@ void sig_dsp_Sub_generate(void* signal);
 void sig_dsp_Sub_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self);
 
+/**
+ * @brief The specification of sig_dsp_Mul, which is a sig_dsp_BinaryOp.
+ */
+extern const struct sig_spec_Signal sig_dsp_Mul_spec;
+
 struct sig_dsp_BinaryOp* sig_dsp_Mul_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Mul_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Mul_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Mul_generate(void* signal);
 void sig_dsp_Mul_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self);
 
+/**
+ * @brief The specification of sig_dsp_Div, which is a sig_dsp_BinaryOp.
+ */
+extern const struct sig_spec_Signal sig_dsp_Div_spec;
+
 struct sig_dsp_BinaryOp* sig_dsp_Div_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Div_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Div_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Div_generate(void* signal);
 void sig_dsp_Div_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self);
@@ -4706,8 +4945,12 @@ struct sig_dsp_Dust {
     float scale;
 };
 
-void sig_dsp_Dust_init(struct sig_dsp_Dust* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_Dust.
+ */
+extern const struct sig_spec_Signal sig_dsp_Dust_spec;
+
+void sig_dsp_Dust_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_Dust* sig_dsp_Dust_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_Dust_generate(void* signal);
@@ -4759,8 +5002,12 @@ struct sig_dsp_TimedGate {
     long samplesRemaining;
 };
 
-void sig_dsp_TimedGate_init(struct sig_dsp_TimedGate* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_TimedGate.
+ */
+extern const struct sig_spec_Signal sig_dsp_TimedGate_spec;
+
+void sig_dsp_TimedGate_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_TimedGate* sig_dsp_TimedGate_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_TimedGate_generate(void* signal);

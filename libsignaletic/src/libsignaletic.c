@@ -1,5 +1,6 @@
 #include <math.h>   // For powf, fmodf, sinf, roundf, fabsf
 #include <stdlib.h> // For labs
+#include <string.h> // For strcmp
 #include <tlsf.h>   // Includes assert.h, limits.h, stddef.h
                     // stdio.h, stdlib.h, string.h (for errors etc.)
 #include <libsignaletic.h>
@@ -2303,9 +2304,164 @@ void sig_dsp_Signal_init(void* signal,
 
     self->audioSettings = context->audioSettings;
     self->generate = generate;
+    self->spec = NULL;
 }
 
 void sig_dsp_Signal_noOp(void* signal) {};
+
+static float* sig_spec_valueAt(void* signal, size_t offset) {
+    return (float*) ((char*) signal + offset);
+}
+
+static float_array_ptr* sig_spec_blockAt(void* signal, size_t offset) {
+    return (float_array_ptr*) ((char*) signal + offset);
+}
+
+static void sig_spec_destroyOutputs(struct sig_Allocator* allocator,
+    void* signal, const struct sig_spec_Port* outputs, size_t numOutputs) {
+    for (size_t i = 0; i < numOutputs; i++) {
+        sig_AudioBlock_destroy(allocator,
+            *sig_spec_blockAt(signal, outputs[i].offset));
+    }
+}
+
+void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
+    const struct sig_spec_Signal* spec) {
+    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    sig_dsp_Signal_init(self, context, spec->generate);
+    self->spec = spec;
+
+    for (size_t i = 0; i < spec->numInputs; i++) {
+        const struct sig_spec_Port* input = &spec->inputs[i];
+
+        if (input->rate == SIG_SPEC_PORT_RATE_CONTROL) {
+            *sig_spec_valueAt(signal, input->offset) = input->defaultValue;
+        } else {
+            *sig_spec_blockAt(signal, input->offset) =
+                input->defaultValue == 1.0f ? context->unity->outputs.main :
+                context->silence->outputs.main;
+        }
+    }
+}
+
+static const struct sig_spec_Port* sig_spec_findPort(
+    const struct sig_spec_Port* ports, size_t numPorts, const char* name,
+    enum sig_spec_PortRate rate, struct sig_Status* status) {
+    for (size_t i = 0; i < numPorts; i++) {
+        if (strcmp(ports[i].name, name) == 0) {
+            if (ports[i].rate != rate) {
+                sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+                return NULL;
+            }
+
+            return &ports[i];
+        }
+    }
+
+    sig_Status_reportResult(status, SIG_ERROR_NAME_NOT_FOUND);
+
+    return NULL;
+}
+
+static const struct sig_spec_Port* sig_spec_findInput(void* signal,
+    const char* name, enum sig_spec_PortRate rate,
+    struct sig_Status* status) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_dsp_Signal*) signal)->spec;
+    if (spec == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+
+        return NULL;
+    }
+
+    return sig_spec_findPort(spec->inputs, spec->numInputs, name, rate,
+        status);
+}
+
+static const struct sig_spec_Port* sig_spec_findOutput(void* signal,
+    const char* name, struct sig_Status* status) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_dsp_Signal*) signal)->spec;
+    if (spec == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+
+        return NULL;
+    }
+
+    return sig_spec_findPort(spec->outputs, spec->numOutputs, name,
+        SIG_SPEC_PORT_RATE_AUDIO, status);
+}
+
+void sig_dsp_Signal_set(void* signal, const char* name, float value,
+    struct sig_Status* status) {
+    const struct sig_spec_Port* parameter = sig_spec_findInput(signal, name,
+        SIG_SPEC_PORT_RATE_CONTROL, status);
+    if (parameter == NULL) {
+        return;
+    }
+
+    *sig_spec_valueAt(signal, parameter->offset) = value;
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
+}
+
+void sig_dsp_Signal_connect(void* source, const char* outputName,
+    void* reader, const char* inputName, struct sig_Status* status) {
+    const struct sig_spec_Port* output = sig_spec_findOutput(source,
+        outputName, status);
+    if (output == NULL) {
+        return;
+    }
+
+    const struct sig_spec_Port* input = sig_spec_findInput(reader, inputName,
+        SIG_SPEC_PORT_RATE_AUDIO, status);
+    if (input == NULL) {
+        return;
+    }
+
+    *sig_spec_blockAt(reader, input->offset) =
+        *sig_spec_blockAt(source, output->offset);
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
+}
+
+void* sig_spec_newSignal(struct sig_Allocator* allocator,
+    struct sig_SignalContext* context, const struct sig_spec_Signal* spec,
+    struct sig_Status* status) {
+    void* self = allocator->impl->malloc(allocator, spec->size);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+
+        return NULL;
+    }
+
+    for (size_t i = 0; i < spec->numOutputs; i++) {
+        float_array_ptr block = sig_AudioBlock_new(allocator,
+            context->audioSettings);
+        if (block == NULL) {
+            sig_spec_destroyOutputs(allocator, self, spec->outputs, i);
+            sig_dsp_Signal_destroy(allocator, self);
+            sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+
+            return NULL;
+        }
+
+        sig_fillWithSilence(block, context->audioSettings->blockSize);
+        *sig_spec_blockAt(self, spec->outputs[i].offset) = block;
+    }
+
+    spec->init(self, context);
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
+
+    return self;
+}
+
+void sig_spec_destroySignal(struct sig_Allocator* allocator, void* signal) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_dsp_Signal*) signal)->spec;
+
+    sig_spec_destroyOutputs(allocator, signal, spec->outputs,
+        spec->numOutputs);
+    sig_dsp_Signal_destroy(allocator, signal);
+}
 
 // TODO: Should self be defined as a struct_dsp_Signal* in the signature?
 void sig_dsp_Signal_destroy(struct sig_Allocator* allocator,
@@ -2674,6 +2830,15 @@ void sig_dsp_BinaryOp_destroy(struct sig_Allocator* allocator,
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
 
+static const struct sig_spec_Port sig_dsp_BinaryOp_inputs[] = {
+    sig_spec_INPUT(sig_dsp_BinaryOp, left, 0.0f),
+    sig_spec_INPUT(sig_dsp_BinaryOp, right, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_BinaryOp_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_BinaryOp, main)
+};
+
 struct sig_dsp_BinaryOp* sig_dsp_Add_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
@@ -2734,15 +2899,25 @@ void sig_dsp_Sub_destroy(struct sig_Allocator* allocator,
 }
 
 
+const struct sig_spec_Signal sig_dsp_Mul_spec = {
+    .name = "sig.dsp.mul",
+    .size = sizeof(struct sig_dsp_BinaryOp),
+    .inputs = sig_dsp_BinaryOp_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
+    .outputs = sig_dsp_BinaryOp_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
+    .init = sig_dsp_Mul_init,
+    .generate = sig_dsp_Mul_generate
+};
+
 struct sig_dsp_BinaryOp* sig_dsp_Mul_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_dsp_BinaryOp_new(allocator, context, *sig_dsp_Mul_generate);
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Mul_spec, NULL);
 }
 
-void sig_dsp_Mul_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_BinaryOp_init(self, context, *sig_dsp_Mul_generate);
+void sig_dsp_Mul_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_Mul_spec);
 };
 
 void sig_dsp_Mul_destroy(struct sig_Allocator* allocator,
@@ -2763,15 +2938,25 @@ void sig_dsp_Mul_generate(void* signal) {
 }
 
 
+const struct sig_spec_Signal sig_dsp_Div_spec = {
+    .name = "sig.dsp.div",
+    .size = sizeof(struct sig_dsp_BinaryOp),
+    .inputs = sig_dsp_BinaryOp_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
+    .outputs = sig_dsp_BinaryOp_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
+    .init = sig_dsp_Div_init,
+    .generate = sig_dsp_Div_generate
+};
+
 struct sig_dsp_BinaryOp* sig_dsp_Div_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_dsp_BinaryOp_new(allocator, context, *sig_dsp_Div_generate);
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Div_spec, NULL);
 }
 
-void sig_dsp_Div_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_BinaryOp_init(self, context, *sig_dsp_Div_generate);
+void sig_dsp_Div_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_Div_spec);
 }
 
 void sig_dsp_Div_generate(void* signal) {
@@ -4377,32 +4562,39 @@ void sig_dsp_Downsample_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_Dust_init(struct sig_dsp_Dust* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Dust_generate);
+static const struct sig_spec_Port sig_dsp_Dust_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Dust, density, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Dust, bipolar, 0.0f)
+};
 
-    struct sig_dsp_Dust_Parameters parameters = {
-        .bipolar = 0.0
-    };
+static const struct sig_spec_Port sig_dsp_Dust_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Dust, main)
+};
 
-    self->parameters = parameters;
+const struct sig_spec_Signal sig_dsp_Dust_spec = {
+    .name = "sig.dsp.dust",
+    .size = sizeof(struct sig_dsp_Dust),
+    .inputs = sig_dsp_Dust_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Dust_inputs),
+    .outputs = sig_dsp_Dust_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Dust_outputs),
+    .init = sig_dsp_Dust_init,
+    .generate = sig_dsp_Dust_generate
+};
+
+void sig_dsp_Dust_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Dust* self = (struct sig_dsp_Dust*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Dust_spec);
+
     self->sampleDuration = 1.0 / context->audioSettings->sampleRate;
     self->previousDensity = 0.0;
     self->threshold = 0.0;
-
-    sig_CONNECT_TO_SILENCE(self, density, context);
 }
 
 struct sig_dsp_Dust* sig_dsp_Dust_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-
-    struct sig_dsp_Dust* self = sig_MALLOC(allocator, struct sig_dsp_Dust);
-    sig_dsp_Dust_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Dust_spec, NULL);
 }
 
 void sig_dsp_Dust_generate(void* signal) {
@@ -4441,42 +4633,48 @@ void sig_dsp_Dust_generate(void* signal) {
 
 void sig_dsp_Dust_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Dust* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
-void sig_dsp_TimedGate_init(struct sig_dsp_TimedGate* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_TimedGate_generate);
+static const struct sig_spec_Port sig_dsp_TimedGate_inputs[] = {
+    sig_spec_INPUT(sig_dsp_TimedGate, trigger, 0.0f),
+    sig_spec_INPUT(sig_dsp_TimedGate, duration, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_TimedGate, resetOnTrigger, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_TimedGate, bipolar, 0.0f)
+};
 
-    struct sig_dsp_TimedGate_Parameters parameters = {
-        .resetOnTrigger = 0.0,
-        .bipolar = 0.0
-    };
+static const struct sig_spec_Port sig_dsp_TimedGate_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_TimedGate, main)
+};
 
-    self->parameters = parameters;
+const struct sig_spec_Signal sig_dsp_TimedGate_spec = {
+    .name = "sig.dsp.timedGate",
+    .size = sizeof(struct sig_dsp_TimedGate),
+    .inputs = sig_dsp_TimedGate_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_TimedGate_inputs),
+    .outputs = sig_dsp_TimedGate_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_TimedGate_outputs),
+    .init = sig_dsp_TimedGate_init,
+    .generate = sig_dsp_TimedGate_generate
+};
+
+void sig_dsp_TimedGate_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_TimedGate* self = (struct sig_dsp_TimedGate*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_TimedGate_spec);
+
     self->previousTrigger = 0.0f;
     self->previousDuration = 0.0f;
     self->gateValue = 0.0f;
     self->durationSamps = 0;
     self->samplesRemaining = 0;
-
-    sig_CONNECT_TO_SILENCE(self, trigger, context);
-    sig_CONNECT_TO_SILENCE(self, duration, context);
 }
 
 struct sig_dsp_TimedGate* sig_dsp_TimedGate_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_TimedGate* self = sig_MALLOC(allocator,
-        struct sig_dsp_TimedGate);
-    sig_dsp_TimedGate_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_TimedGate_spec,
+        NULL);
 }
 
 static inline void sig_dsp_TimedGate_outputHigh(
@@ -4542,9 +4740,7 @@ void sig_dsp_TimedGate_generate(void* signal) {
 
 void sig_dsp_TimedGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TimedGate* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 

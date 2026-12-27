@@ -7,4 +7,5 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 node $SCRIPT_DIR/build/wasm/run_tests.js
 
 # Run the JavaScript bindings tests
-node --test $SCRIPT_DIR/tests/test-oversampling-bindings.js
+node --test $SCRIPT_DIR/tests/test-oversampling-bindings.js \
+    $SCRIPT_DIR/tests/test-spec-bindings.js

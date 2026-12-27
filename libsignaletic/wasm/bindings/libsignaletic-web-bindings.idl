@@ -4,7 +4,8 @@ enum sig_Result {
     "SIG_ERROR_INDEX_OUT_OF_BOUNDS",
     "SIG_ERROR_EXCEEDS_CAPACITY",
     "SIG_ERROR_INVALID_ARGUMENT",
-    "SIG_ERROR_OUT_OF_MEMORY"
+    "SIG_ERROR_OUT_OF_MEMORY",
+    "SIG_ERROR_NAME_NOT_FOUND"
 };
 
 interface sig_Status {
@@ -224,6 +225,19 @@ interface sig_Downsampler {
 };
 
 interface sig_Oversampler {
+};
+
+enum sig_spec_PortRate {
+    "SIG_SPEC_PORT_RATE_CONTROL",
+    "SIG_SPEC_PORT_RATE_AUDIO"
+};
+
+// sig_spec_Port and sig_spec_Signal are opaque because they contain const
+// pointers to names and tables of ports.
+interface sig_spec_Port {
+};
+
+interface sig_spec_Signal {
 };
 
 interface sig_dsp_Signal {
@@ -1134,6 +1148,11 @@ interface Signals {
     void Signal_SingleMonoOutput_destroyAudioBlocks(sig_Allocator allocator,
         sig_dsp_Signal_SingleMonoOutput outputs);
 
+    void Signal_set(any signal, DOMString name, float value,
+        sig_Status status);
+    void Signal_connect(any source, DOMString outputName, any reader,
+        DOMString inputName, sig_Status status);
+
     void evaluateSignals(sig_List signalList);
 
     sig_dsp_SignalListEvaluator SignalListEvaluator_new(
@@ -1200,12 +1219,14 @@ interface Signals {
     void Sub_generate(any signal);
     void Sub_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
+    [Const] sig_spec_Signal Mul_spec();
     sig_dsp_BinaryOp Mul_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Mul_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
     void Mul_generate(any signal);
     void Mul_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
+    [Const] sig_spec_Signal Div_spec();
     sig_dsp_BinaryOp Div_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Div_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
@@ -1384,11 +1405,13 @@ interface Signals {
     void Downsample_generate(any signal);
     void Downsample_destroy(sig_Allocator allocator, sig_dsp_Downsample signal);
 
+    [Const] sig_spec_Signal Dust_spec();
     void Dust_init(sig_dsp_Dust signal, sig_SignalContext context);
     sig_dsp_Dust Dust_new(sig_Allocator allocator, sig_SignalContext context);
     void Dust_generate(any signal);
     void Dust_destroy(sig_Allocator allocator, sig_dsp_Dust signal);
 
+    [Const] sig_spec_Signal TimedGate_spec();
     void TimedGate_init(sig_dsp_TimedGate signal, sig_SignalContext context);
     sig_dsp_TimedGate TimedGate_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1962,6 +1985,12 @@ interface Signaletic {
     float DelayLine_cubicAllpass(sig_DelayLine delayLine, float sample,
         float readPos, float g);
     void DelayLine_destroy(sig_Allocator allocator, sig_DelayLine delayLine);
+
+    void spec_initSignal(any signal, sig_SignalContext context,
+        sig_spec_Signal spec);
+    any spec_newSignal(sig_Allocator allocator, sig_SignalContext context,
+        sig_spec_Signal spec, sig_Status status);
+    void spec_destroySignal(sig_Allocator allocator, any signal);
 
     [Const] sig_OversamplingDesign oversampling_fir60();
     [Const] sig_OversamplingDesign oversampling_fir90();
