@@ -187,6 +187,24 @@ void test_sig_linearMap_clampedAbove(void) {
         sig_linearMap(100.0f, 0.0f, 1.0f, 10.0f, 20.0f));
 }
 
+void test_sig_linearMap_reversedSourceRange(void) {
+    // Map [1, 0] -> [0, 5].
+    TEST_ASSERT_EQUAL_FLOAT(0.0f,
+        sig_linearMap(1.0f, 1.0f, 0.0f, 0.0f, 5.0f));
+    TEST_ASSERT_EQUAL_FLOAT(1.25f,
+        sig_linearMap(0.75f, 1.0f, 0.0f, 0.0f, 5.0f));
+    TEST_ASSERT_EQUAL_FLOAT(3.75f,
+        sig_linearMap(0.25f, 1.0f, 0.0f, 0.0f, 5.0f));
+    TEST_ASSERT_EQUAL_FLOAT(5.0f,
+        sig_linearMap(0.0f, 1.0f, 0.0f, 0.0f, 5.0f));
+
+    // Values outside the source range should clamp to the nearest end.
+    TEST_ASSERT_EQUAL_FLOAT(0.0f,
+        sig_linearMap(2.0f, 1.0f, 0.0f, 0.0f, 5.0f));
+    TEST_ASSERT_EQUAL_FLOAT(5.0f,
+        sig_linearMap(-1.0f, 1.0f, 0.0f, 0.0f, 5.0f));
+}
+
 void test_sig_unipolarToUint12(void) {
     TEST_ASSERT_EQUAL_UINT16(2047, sig_unipolarToUint12(0.5f));
     TEST_ASSERT_EQUAL_UINT16(0, sig_unipolarToUint12(0.0f));
@@ -7054,6 +7072,194 @@ void test_sig_dsp_BinaryOp_unconnectedInputsAreSilent(void) {
     testAssertBlockContainsValueOnly(3.0f, rightOnly->outputs.main);
 }
 
+void test_sig_dsp_Invert(void) {
+    const float source[4] = {-0.5f, 0.0f, 0.25f, 2.0f};
+    const float expected[4] = {0.5f, 0.0f, -0.25f, -2.0f};
+    struct sig_dsp_Invert* invert = sig_dsp_Invert_new(&allocator, context);
+    invert->inputs.source = newPatternBlock(source);
+
+    invert->signal.generate(invert);
+
+    testAssertBlockRepeatsPattern(expected, invert->outputs.main);
+}
+
+void test_sig_dsp_Invert_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Invert* invert = sig_dsp_Invert_new(&allocator, context);
+
+    invert->signal.generate(invert);
+
+    testAssertBlockContainsValueOnly(0.0f, invert->outputs.main);
+}
+
+void test_sig_dsp_Detent_new_passesSourceThrough(void) {
+    const float source[4] = {0.995f, 1.5f, -2.008f, 1.0f};
+    const float expected[4] = {0.995f, 1.5f, -2.008f, 1.0f};
+    struct sig_dsp_Detent* detent = sig_dsp_Detent_new(&allocator, context);
+    detent->inputs.source = newPatternBlock(source);
+
+    detent->signal.generate(detent);
+
+    testAssertBlockRepeatsPattern(expected, detent->outputs.main);
+}
+
+void test_sig_dsp_Detent_changesTolerance(void) {
+    const float source[4] = {0.995f, 1.5f, -2.008f, 0.02f};
+    const float expected[4] = {1.0f, 1.5f, -2.0f, 0.02f};
+    struct sig_dsp_Detent* detent = sig_dsp_Detent_new(&allocator, context);
+    detent->inputs.source = newPatternBlock(source);
+    detent->signal.generate(detent);
+
+    detent->parameters.tolerance = 0.01f;
+    detent->signal.generate(detent);
+
+    testAssertBlockRepeatsPattern(expected, detent->outputs.main);
+}
+
+void test_sig_dsp_Detent_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Detent* detent = sig_dsp_Detent_new(&allocator, context);
+
+    detent->signal.generate(detent);
+
+    testAssertBlockContainsValueOnly(0.0f, detent->outputs.main);
+}
+
+void test_sig_dsp_LinearMap_new_mapsBipolarRangeToFiveVolts(void) {
+    const float source[4] = {-1.0f, 0.0f, 0.5f, 1.0f};
+    const float expected[4] = {-5.0f, 0.0f, 2.5f, 5.0f};
+    struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
+    map->inputs.source = newPatternBlock(source);
+
+    map->signal.generate(map);
+
+    testAssertBlockRepeatsPattern(expected, map->outputs.main);
+}
+
+void test_sig_dsp_LinearMap_clampsToSourceRange(void) {
+    const float source[4] = {-2.0f, -1.0f, 1.0f, 2.0f};
+    const float expected[4] = {-5.0f, -5.0f, 5.0f, 5.0f};
+    struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
+    map->inputs.source = newPatternBlock(source);
+
+    map->signal.generate(map);
+
+    testAssertBlockRepeatsPattern(expected, map->outputs.main);
+}
+
+void test_sig_dsp_LinearMap_changesRanges(void) {
+    const float source[4] = {0.0f, 1.0f, 2.0f, 4.0f};
+    const float expected[4] = {20.0f, 17.5f, 15.0f, 10.0f};
+    struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
+    map->inputs.source = newPatternBlock(source);
+    map->signal.generate(map);
+
+    map->parameters.fromMin = 0.0f;
+    map->parameters.fromMax = 4.0f;
+    map->parameters.toMin = 20.0f;
+    map->parameters.toMax = 10.0f;
+    map->signal.generate(map);
+
+    testAssertBlockRepeatsPattern(expected, map->outputs.main);
+}
+
+void test_sig_dsp_LinearMap_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
+
+    map->signal.generate(map);
+
+    testAssertBlockContainsValueOnly(0.0f, map->outputs.main);
+}
+
+void test_sig_dsp_LinearToFreq_new_isCenteredOnMiddleC(void) {
+    const float source[4] = {-1.0f, 0.0f, 1.0f, 2.0f};
+    const float expected[4] = {130.8128f, 261.6256f, 523.2512f, 1046.5024f};
+    struct sig_dsp_LinearToFreq* freq = sig_dsp_LinearToFreq_new(&allocator,
+        context);
+    freq->inputs.source = newPatternBlock(source);
+
+    freq->signal.generate(freq);
+
+    testAssertBlockRepeatsPattern(expected, freq->outputs.main);
+}
+
+void test_sig_dsp_LinearToFreq_changesMiddleFreq(void) {
+    const float source[4] = {-1.0f, 0.0f, 1.0f, 2.0f};
+    const float expected[4] = {220.0f, 440.0f, 880.0f, 1760.0f};
+    struct sig_dsp_LinearToFreq* freq = sig_dsp_LinearToFreq_new(&allocator,
+        context);
+    freq->inputs.source = newPatternBlock(source);
+    freq->signal.generate(freq);
+
+    freq->parameters.middleFreq = 440.0f;
+    freq->signal.generate(freq);
+
+    testAssertBlockRepeatsPattern(expected, freq->outputs.main);
+}
+
+void test_sig_dsp_LinearToFreq_unconnectedSourceIsMiddleC(void) {
+    struct sig_dsp_LinearToFreq* freq = sig_dsp_LinearToFreq_new(&allocator,
+        context);
+
+    freq->signal.generate(freq);
+
+    testAssertBlockContainsValueOnly(261.6256f, freq->outputs.main);
+}
+
+void test_sig_dsp_Tanh(void) {
+    const float source[4] = {-1.0f, 0.0f, 0.5f, 3.0f};
+    const float expected[4] = {-0.76159416f, 0.0f, 0.46211716f, 0.99505475f};
+    struct sig_dsp_Tanh* saturator = sig_dsp_Tanh_new(&allocator, context);
+    saturator->inputs.source = newPatternBlock(source);
+
+    saturator->signal.generate(saturator);
+
+    testAssertBlockRepeatsPattern(expected, saturator->outputs.main);
+}
+
+void test_sig_dsp_Tanh_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Tanh* saturator = sig_dsp_Tanh_new(&allocator, context);
+
+    saturator->signal.generate(saturator);
+
+    testAssertBlockContainsValueOnly(0.0f, saturator->outputs.main);
+}
+
+void test_sig_dsp_Branch(void) {
+    const float condition[4] = {-1.0f, 0.0f, 0.5f, 2.0f};
+    const float on[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+    const float off[4] = {5.0f, 6.0f, 7.0f, 8.0f};
+    const float expected[4] = {5.0f, 6.0f, 3.0f, 4.0f};
+    struct sig_dsp_Branch* branch = sig_dsp_Branch_new(&allocator, context);
+    branch->inputs.condition = newPatternBlock(condition);
+    branch->inputs.on = newPatternBlock(on);
+    branch->inputs.off = newPatternBlock(off);
+
+    branch->signal.generate(branch);
+
+    testAssertBlockRepeatsPattern(expected, branch->outputs.main);
+}
+
+void test_sig_dsp_Branch_unconnectedConditionIsSilent(void) {
+    struct sig_dsp_Branch* branch = sig_dsp_Branch_new(&allocator, context);
+    branch->inputs.on = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        3.0f);
+    branch->inputs.off = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        2.0f);
+
+    branch->signal.generate(branch);
+
+    testAssertBlockContainsValueOnly(2.0f, branch->outputs.main);
+}
+
+void test_sig_dsp_Branch_unconnectedOnAndOffAreSilent(void) {
+    const float condition[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    struct sig_dsp_Branch* branch = sig_dsp_Branch_new(&allocator, context);
+    branch->inputs.condition = newPatternBlock(condition);
+
+    branch->signal.generate(branch);
+
+    testAssertBlockContainsValueOnly(0.0f, branch->outputs.main);
+}
+
 void test_sig_dsp_Abs_spec(void) {
     struct sig_dsp_Abs* abs = sig_dsp_Abs_new(&allocator, context);
     connectValueAndAssertSuccess(-6.0f, abs, "source");
@@ -7140,6 +7346,80 @@ void test_sig_dsp_Div_spec(void) {
     TEST_ASSERT_EQUAL_STRING("sig.dsp.div", sig_dsp_Div_spec.name);
 }
 
+void test_sig_dsp_Invert_spec(void) {
+    struct sig_dsp_Invert* invert = sig_dsp_Invert_new(&allocator, context);
+    connectValueAndAssertSuccess(6.0f, invert, "source");
+
+    invert->signal.generate(invert);
+
+    testAssertBlockContainsValueOnly(-6.0f, invert->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.invert", sig_dsp_Invert_spec.name);
+}
+
+void test_sig_dsp_Detent_spec(void) {
+    struct sig_dsp_Detent* detent = sig_dsp_Detent_new(&allocator, context);
+    connectValueAndAssertSuccess(0.75f, detent, "source");
+    setAndAssertSuccess(detent, "tolerance", 0.25f);
+
+    detent->signal.generate(detent);
+
+    testAssertBlockContainsValueOnly(1.0f, detent->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.detent", sig_dsp_Detent_spec.name);
+}
+
+void test_sig_dsp_LinearMap_spec(void) {
+    struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
+    connectValueAndAssertSuccess(4.0f, map, "source");
+    setAndAssertSuccess(map, "fromMin", 2.0f);
+    setAndAssertSuccess(map, "fromMax", 10.0f);
+    setAndAssertSuccess(map, "toMin", 100.0f);
+    setAndAssertSuccess(map, "toMax", 200.0f);
+
+    map->signal.generate(map);
+
+    testAssertBlockContainsValueOnly(125.0f, map->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.linearMap", sig_dsp_LinearMap_spec.name);
+}
+
+void test_sig_dsp_LinearToFreq_spec(void) {
+    struct sig_dsp_LinearToFreq* freq = sig_dsp_LinearToFreq_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(1.0f, freq, "source");
+    setAndAssertSuccess(freq, "middleFreq", 440.0f);
+
+    freq->signal.generate(freq);
+
+    testAssertBlockContainsValueOnly(880.0f, freq->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.linearToFreq",
+        sig_dsp_LinearToFreq_spec.name);
+}
+
+void test_sig_dsp_Tanh_spec(void) {
+    struct sig_dsp_Tanh* saturator = sig_dsp_Tanh_new(&allocator, context);
+    connectValueAndAssertSuccess(0.5f, saturator, "source");
+
+    saturator->signal.generate(saturator);
+
+    testAssertBlockContainsValueOnly(0.46211716f, saturator->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.tanh", sig_dsp_Tanh_spec.name);
+}
+
+void test_sig_dsp_Branch_spec(void) {
+    struct sig_dsp_Branch* branch = sig_dsp_Branch_new(&allocator, context);
+    connectValueAndAssertSuccess(2.0f, branch, "off");
+    connectValueAndAssertSuccess(3.0f, branch, "on");
+
+    connectValueAndAssertSuccess(0.0f, branch, "condition");
+    branch->signal.generate(branch);
+    testAssertBlockContainsValueOnly(2.0f, branch->outputs.main);
+
+    connectValueAndAssertSuccess(1.0f, branch, "condition");
+    branch->signal.generate(branch);
+    testAssertBlockContainsValueOnly(3.0f, branch->outputs.main);
+
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.branch", sig_dsp_Branch_spec.name);
+}
+
 void test_sig_dsp_Dust_spec(void) {
     struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
     setAndAssertSuccess(dust, "bipolar", 1.0f);
@@ -7192,6 +7472,7 @@ int main(void) {
     RUN_TEST(test_sig_linearMap_bothNegative);
     RUN_TEST(test_sig_linearMap_clampedBelow);
     RUN_TEST(test_sig_linearMap_clampedAbove);
+    RUN_TEST(test_sig_linearMap_reversedSourceRange);
     RUN_TEST(test_sig_linearMap_zeroTargetRange);
     RUN_TEST(test_sig_unipolarToUint12);
     RUN_TEST(test_sig_bipolarToUint12);
@@ -7421,11 +7702,34 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Mul_multipliesEachSample);
     RUN_TEST(test_sig_dsp_Div);
     RUN_TEST(test_sig_dsp_BinaryOp_unconnectedInputsAreSilent);
+    RUN_TEST(test_sig_dsp_Invert);
+    RUN_TEST(test_sig_dsp_Invert_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_Detent_new_passesSourceThrough);
+    RUN_TEST(test_sig_dsp_Detent_changesTolerance);
+    RUN_TEST(test_sig_dsp_Detent_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_LinearMap_new_mapsBipolarRangeToFiveVolts);
+    RUN_TEST(test_sig_dsp_LinearMap_clampsToSourceRange);
+    RUN_TEST(test_sig_dsp_LinearMap_changesRanges);
+    RUN_TEST(test_sig_dsp_LinearMap_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_LinearToFreq_new_isCenteredOnMiddleC);
+    RUN_TEST(test_sig_dsp_LinearToFreq_changesMiddleFreq);
+    RUN_TEST(test_sig_dsp_LinearToFreq_unconnectedSourceIsMiddleC);
+    RUN_TEST(test_sig_dsp_Tanh);
+    RUN_TEST(test_sig_dsp_Tanh_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_Branch);
+    RUN_TEST(test_sig_dsp_Branch_unconnectedConditionIsSilent);
+    RUN_TEST(test_sig_dsp_Branch_unconnectedOnAndOffAreSilent);
     RUN_TEST(test_sig_dsp_ScaleOffset_spec);
     RUN_TEST(test_sig_dsp_Add_spec);
     RUN_TEST(test_sig_dsp_Sub_spec);
     RUN_TEST(test_sig_dsp_Mul_spec);
     RUN_TEST(test_sig_dsp_Div_spec);
+    RUN_TEST(test_sig_dsp_Invert_spec);
+    RUN_TEST(test_sig_dsp_Detent_spec);
+    RUN_TEST(test_sig_dsp_LinearMap_spec);
+    RUN_TEST(test_sig_dsp_LinearToFreq_spec);
+    RUN_TEST(test_sig_dsp_Tanh_spec);
+    RUN_TEST(test_sig_dsp_Branch_spec);
     RUN_TEST(test_sig_dsp_Dust_spec);
     RUN_TEST(test_sig_dsp_TimedGate_spec);
 

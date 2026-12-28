@@ -156,8 +156,10 @@ void sig_randf_seed(uint32_t seed);
 inline float sig_fastTanhf(float x);
 
 /**
- * @brief Linearly maps a value from one range to another,
- * clamping out of range values to the min and max.
+ * @brief Linearly maps a value from one range to another, clamping
+ * out of range values to the min and max.
+ *
+ * Ranges can be reversed.
  *
  * @param value the value to map
  * @param fromMin the minimum of the current range
@@ -3538,6 +3540,11 @@ struct sig_dsp_Detent {
 };
 
 /**
+ * @brief The specification of sig_dsp_Detent.
+ */
+extern const struct sig_spec_Signal sig_dsp_Detent_spec;
+
+/**
  * @brief Allocates and initialises a Detent Signal.
  *
  * @param allocator the allocator to use
@@ -3550,11 +3557,10 @@ struct sig_dsp_Detent* sig_dsp_Detent_new(
 /**
  * @brief Initialises a Detent Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_Detent_init(struct sig_dsp_Detent* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Detent_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Generates a block of samples.
@@ -3688,10 +3694,14 @@ struct sig_dsp_Invert {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_Invert.
+ */
+extern const struct sig_spec_Signal sig_dsp_Invert_spec;
+
 struct sig_dsp_Invert* sig_dsp_Invert_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Invert_init(struct sig_dsp_Invert* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Invert_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Invert_generate(void* signal);
 void sig_dsp_Invert_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Invert* self);
@@ -4698,8 +4708,12 @@ struct sig_dsp_Tanh {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
-void sig_dsp_Tanh_init(struct sig_dsp_Tanh* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_Tanh.
+ */
+extern const struct sig_spec_Signal sig_dsp_Tanh_spec;
+
+void sig_dsp_Tanh_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_Tanh* sig_dsp_Tanh_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_Tanh_generate(void* signal);
@@ -5284,10 +5298,14 @@ struct sig_dsp_LinearToFreq {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_LinearToFreq.
+ */
+extern const struct sig_spec_Signal sig_dsp_LinearToFreq_spec;
+
 struct sig_dsp_LinearToFreq* sig_dsp_LinearToFreq_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_LinearToFreq_init(struct sig_dsp_LinearToFreq* self,
-    struct sig_SignalContext* context);
+void sig_dsp_LinearToFreq_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_LinearToFreq_generate(void* signal);
 void sig_dsp_LinearToFreq_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_LinearToFreq* self);
@@ -5305,10 +5323,14 @@ struct sig_dsp_Branch {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_Branch.
+ */
+extern const struct sig_spec_Signal sig_dsp_Branch_spec;
+
 struct sig_dsp_Branch* sig_dsp_Branch_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Branch_init(struct sig_dsp_Branch* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Branch_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Branch_generate(void* signal);
 void sig_dsp_Branch_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Branch* self);
@@ -5445,6 +5467,10 @@ struct sig_dsp_LinearMap_Parameters {
     float toMax;
 };
 
+/**
+ * @brief Linearly maps a signal from one range to another, clamping values
+ * that are outside the source range.
+ */
 struct sig_dsp_LinearMap {
     struct sig_dsp_Signal signal;
     struct sig_dsp_LinearMap_Inputs inputs;
@@ -5452,10 +5478,14 @@ struct sig_dsp_LinearMap {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_LinearMap.
+ */
+extern const struct sig_spec_Signal sig_dsp_LinearMap_spec;
+
 struct sig_dsp_LinearMap* sig_dsp_LinearMap_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_LinearMap_init(struct sig_dsp_LinearMap* self,
-    struct sig_SignalContext* context);
+void sig_dsp_LinearMap_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_LinearMap_generate(void* signal);
 void sig_dsp_LinearMap_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_LinearMap* self);
@@ -6263,11 +6293,10 @@ inline float sig_linearMap(float value,
         return toMin;
     }
 
-    float clamped = sig_clamp(value, fromMin, fromMax);
-    float mapped = (clamped - fromMin) * (toMax - toMin) /
-        (fromMax - fromMin) + toMin;
+    float position = sig_clamp((value - fromMin) / (fromMax - fromMin),
+        0.0f, 1.0f);
 
-    return mapped;
+    return position * (toMax - toMin) + toMin;
 }
 
 inline uint16_t sig_unipolarToUint12(float sample) {

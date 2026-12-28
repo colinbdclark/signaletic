@@ -1188,6 +1188,7 @@ interface Signals {
     void Clamp_generate(any signal);
     void Clamp_destroy(sig_Allocator allocator, sig_dsp_Clamp signal);
 
+    [Const] sig_spec_Signal Detent_spec();
     sig_dsp_Detent Detent_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Detent_init(sig_dsp_Detent signal,
@@ -1238,6 +1239,7 @@ interface Signals {
     void Div_generate(any signal);
     void Div_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
+    [Const] sig_spec_Signal Invert_spec();
     sig_dsp_Invert Invert_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Invert_init(sig_dsp_Invert signal, sig_SignalContext context);
@@ -1381,6 +1383,7 @@ interface Signals {
     void EMA_generate(any signal);
     void EMA_destroy(sig_Allocator allocator, sig_dsp_EMA signal);
 
+    [Const] sig_spec_Signal Tanh_spec();
     void Tanh_init(sig_dsp_Tanh signal, sig_SignalContext context);
     sig_dsp_Tanh Tanh_new(sig_Allocator allocator, sig_SignalContext context);
     void Tanh_generate(any signal);
@@ -1457,6 +1460,7 @@ interface Signals {
     void ClockPhasor_destroy(sig_Allocator allocator,
         sig_dsp_ClockPhasor signal);
 
+    [Const] sig_spec_Signal LinearToFreq_spec();
     sig_dsp_LinearToFreq LinearToFreq_new(sig_Allocator allocator,
         sig_SignalContext context);
     void LinearToFreq_init(sig_dsp_LinearToFreq signal,
@@ -1465,6 +1469,7 @@ interface Signals {
     void LinearToFreq_destroy(sig_Allocator allocator,
         sig_dsp_LinearToFreq signal);
 
+    [Const] sig_spec_Signal Branch_spec();
     sig_dsp_Branch Branch_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Branch_init(sig_dsp_Branch signal, sig_SignalContext context);
@@ -1495,6 +1500,7 @@ interface Signals {
     void Sequencer_destroy(sig_Allocator allocator, sig_dsp_Sequencer signal);
 
 
+    [Const] sig_spec_Signal LinearMap_spec();
     sig_dsp_LinearMap LinearMap_new(sig_Allocator allocator,
         sig_SignalContext context);
     void LinearMap_init(sig_dsp_LinearMap signal, sig_SignalContext context);

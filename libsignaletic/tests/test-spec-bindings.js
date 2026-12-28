@@ -85,6 +85,42 @@ const signalCases = [
         structName: "sig_dsp_BinaryOp",
         inputs: {left: 6, right: 3},
         expected: 3
+    },
+    {
+        name: "Invert",
+        structName: "sig_dsp_Invert",
+        inputs: {source: 6},
+        expected: -6
+    },
+    {
+        name: "Detent",
+        structName: "sig_dsp_Detent",
+        inputs: {source: 6.5},
+        expected: 6.5
+    },
+    {
+        name: "LinearMap",
+        structName: "sig_dsp_LinearMap",
+        inputs: {source: 1},
+        expected: 5
+    },
+    {
+        name: "LinearToFreq",
+        structName: "sig_dsp_LinearToFreq",
+        inputs: {source: 1},
+        expected: 2 * Math.fround(261.6256)
+    },
+    {
+        name: "Tanh",
+        structName: "sig_dsp_Tanh",
+        inputs: {source: 20},
+        expected: 1
+    },
+    {
+        name: "Branch",
+        structName: "sig_dsp_Branch",
+        inputs: {off: 2, on: 3, condition: 1},
+        expected: 3
     }
 ];
 

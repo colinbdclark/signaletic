@@ -140,6 +140,10 @@ public:
         return sig_dsp_Clamp_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Detent_spec() {
+        return &sig_dsp_Detent_spec;
+    }
+
     struct sig_dsp_Detent* Detent_new(
         struct sig_Allocator* allocator, struct sig_SignalContext* context) {
         return sig_dsp_Detent_new(allocator, context);
@@ -299,6 +303,10 @@ public:
     void Div_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_BinaryOp* self) {
         return sig_dsp_Div_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Invert_spec() {
+        return &sig_dsp_Invert_spec;
     }
 
     struct sig_dsp_Invert* Invert_new(
@@ -720,6 +728,10 @@ public:
         return sig_dsp_OnePole_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Tanh_spec() {
+        return &sig_dsp_Tanh_spec;
+    }
+
     struct sig_dsp_Tanh* Tanh_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
         return sig_dsp_Tanh_new(allocator, context);
@@ -951,6 +963,10 @@ public:
         sig_dsp_ClockPhasor_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* LinearToFreq_spec() {
+        return &sig_dsp_LinearToFreq_spec;
+    }
+
     struct sig_dsp_LinearToFreq* LinearToFreq_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -969,6 +985,10 @@ public:
     void LinearToFreq_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_LinearToFreq* self) {
         return sig_dsp_LinearToFreq_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Branch_spec() {
+        return &sig_dsp_Branch_spec;
     }
 
     struct sig_dsp_Branch* Branch_new(
@@ -1060,6 +1080,10 @@ public:
     void Sequencer_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Sequencer* self) {
         sig_dsp_Sequencer_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* LinearMap_spec() {
+        return &sig_dsp_LinearMap_spec;
     }
 
     struct sig_dsp_LinearMap* LinearMap_new(
