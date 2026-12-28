@@ -2316,6 +2316,79 @@ void test_sig_dsp_Dust(void) {
     sig_dsp_Dust_destroy(&allocator, dust);
 }
 
+void test_sig_dsp_Dust_unconnectedDensityIsSilent(void) {
+    struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
+    const float duration = 10.0f;
+    const size_t numBlocks = (size_t) (duration * audioSettings->sampleRate /
+        audioSettings->blockSize);
+
+    sig_randf_seed(1);
+    float peak = 0.0f;
+    for (size_t block = 0; block < numBlocks; block++) {
+        dust->signal.generate(dust);
+        for (size_t i = 0; i < audioSettings->blockSize; i++) {
+            peak = sig_fmaxf(peak, FLOAT_ARRAY(dust->outputs.main)[i]);
+        }
+    }
+
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, peak);
+}
+
+void test_sig_dsp_Dust_becomesSilentAtZeroDensity(void) {
+    struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
+    dust->inputs.density = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, audioSettings->sampleRate);
+    dust->signal.generate(dust);
+    testAssertBufferNotSilent(&allocator, dust->outputs.main,
+        audioSettings->blockSize);
+
+    dust->inputs.density = context->silence->outputs.main;
+    dust->signal.generate(dust);
+    testAssertBufferIsSilent(&allocator, dust->outputs.main,
+        audioSettings->blockSize);
+}
+
+void generateAndAssertDustRange(struct sig_dsp_Dust* dust, float expectedMin,
+    float expectedMax) {
+    float min = 0.0f;
+    float max = 0.0f;
+    for (size_t block = 0; block < 100; block++) {
+        dust->signal.generate(dust);
+        for (size_t i = 0; i < audioSettings->blockSize; i++) {
+            min = sig_fminf(min, FLOAT_ARRAY(dust->outputs.main)[i]);
+            max = sig_fmaxf(max, FLOAT_ARRAY(dust->outputs.main)[i]);
+        }
+    }
+
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, expectedMin, min);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, expectedMax, max);
+}
+
+void test_sig_dsp_Dust_changesToBipolar(void) {
+    struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
+    dust->inputs.density = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, audioSettings->sampleRate * 0.5f);
+    sig_randf_seed(1);
+    generateAndAssertDustRange(dust, 0.0f, 1.0f);
+
+    dust->parameters.bipolar = 1.0f;
+
+    generateAndAssertDustRange(dust, -1.0f, 1.0f);
+}
+
+void test_sig_dsp_Dust_changesToUnipolar(void) {
+    struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
+    dust->inputs.density = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, audioSettings->sampleRate * 0.5f);
+    dust->parameters.bipolar = 1.0f;
+    sig_randf_seed(1);
+    generateAndAssertDustRange(dust, -1.0f, 1.0f);
+
+    dust->parameters.bipolar = 0.0f;
+
+    generateAndAssertDustRange(dust, 0.0f, 1.0f);
+}
+
 
 struct sig_test_BufferPlayer* WaveformPlayer_new(
     sig_waveform_generator waveform,
@@ -2609,6 +2682,59 @@ void test_sig_dsp_TimedGate_bipolar(void) {
         recBuffer, thirdGateStartIdx, thirdGateLen);
     testAssertBufferContainsValueOnly(&allocator, 0.75f,
         thirdGate->samples, thirdGate->length);
+}
+
+// Creates a TimedGate with a silent trigger input and a gate duration in samples.
+struct sig_dsp_TimedGate* newTimedGateWithDuration(float duration) {
+    struct sig_dsp_TimedGate* gate = sig_dsp_TimedGate_new(&allocator,
+        context);
+    gate->inputs.trigger = sig_AudioBlock_newSilent(&allocator, audioSettings);
+    gate->inputs.duration = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, duration / audioSettings->sampleRate);
+
+    return gate;
+}
+
+void test_sig_dsp_TimedGate_unipolarIgnoresNegativeTriggers(void) {
+    struct sig_dsp_TimedGate* gate = newTimedGateWithDuration(8.0f);
+    FLOAT_ARRAY(gate->inputs.trigger)[4] = -0.5f;
+
+    gate->signal.generate(gate);
+
+    testAssertBufferIsSilent(&allocator, gate->outputs.main,
+        audioSettings->blockSize);
+}
+
+void test_sig_dsp_TimedGate_extendsOpenGateWithoutReset(void) {
+    struct sig_dsp_TimedGate* gate = newTimedGateWithDuration(8.0f);
+    FLOAT_ARRAY(gate->inputs.trigger)[0] = 0.5f;
+    FLOAT_ARRAY(gate->inputs.trigger)[4] = 0.75f;
+
+    gate->signal.generate(gate);
+
+    const float expected[16] = {
+        0.5f, 0.5f, 0.5f, 0.5f,
+        0.75f, 0.75f, 0.75f, 0.75f, 0.75f, 0.75f, 0.75f, 0.75f,
+        0.0f, 0.0f, 0.0f, 0.0f
+    };
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(gate->outputs.main),
+        16);
+}
+
+void test_sig_dsp_TimedGate_readsDurationAtEachTrigger(void) {
+    struct sig_dsp_TimedGate* gate = newTimedGateWithDuration(2.0f);
+    FLOAT_ARRAY(gate->inputs.trigger)[0] = 1.0f;
+    FLOAT_ARRAY(gate->inputs.trigger)[8] = 1.0f;
+    FLOAT_ARRAY(gate->inputs.duration)[8] = 4.0f / audioSettings->sampleRate;
+
+    gate->signal.generate(gate);
+
+    const float expected[16] = {
+        1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f
+    };
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(gate->outputs.main),
+        16);
 }
 
 void test_sig_dsp_DustGate_destroy_keepsSharedUnity(void) {
@@ -6577,13 +6703,8 @@ const struct sig_spec_Signal sig_test_Amplifier_spec = {
 };
 
 struct sig_test_Amplifier* newAmplifier(void) {
-    struct sig_Status status;
-    sig_Status_init(&status);
-    struct sig_test_Amplifier* amplifier = sig_spec_newSignal(&allocator,
-        context, &sig_test_Amplifier_spec, &status);
-    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
-
-    return amplifier;
+    return sig_spec_newSignal(&allocator, context, &sig_test_Amplifier_spec,
+        NULL);
 }
 
 void testAssertBlockContainsValueOnly(float expected, float_array_ptr actual) {
@@ -6592,7 +6713,11 @@ void testAssertBlockContainsValueOnly(float expected, float_array_ptr actual) {
 }
 
 void test_sig_spec_newSignal_setsDefaults(void) {
-    struct sig_test_Amplifier* amplifier = newAmplifier();
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_test_Amplifier* amplifier = sig_spec_newSignal(&allocator,
+        context, &sig_test_Amplifier_spec, &status);
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
 
     amplifier->signal.generate(amplifier);
     testAssertBlockContainsValueOnly(0.25f, amplifier->outputs.main);
@@ -6653,7 +6778,7 @@ struct sig_test_BufferPlayer* newSignalWithoutSpec(void) {
         sig_Buffer_new(&allocator, audioSettings->blockSize));
 }
 
-void testAssertSetReports(enum sig_Result expected, void* signal,
+void setAndAssertResult(enum sig_Result expected, void* signal,
     const char* name) {
     struct sig_Status status;
     sig_Status_init(&status);
@@ -6664,21 +6789,21 @@ void testAssertSetReports(enum sig_Result expected, void* signal,
 void test_sig_dsp_Signal_set_rejectsInvalidArguments(void) {
     struct sig_test_Amplifier* amplifier = newAmplifier();
     // This input is audio rate.
-    testAssertSetReports(SIG_ERROR_INVALID_ARGUMENT, amplifier, "gain");
+    setAndAssertResult(SIG_ERROR_INVALID_ARGUMENT, amplifier, "gain");
 
     // The Signal's inputs and parameters are unchanged.
     amplifier->signal.generate(amplifier);
     testAssertBlockContainsValueOnly(0.25f, amplifier->outputs.main);
 
-    testAssertSetReports(SIG_ERROR_INVALID_ARGUMENT, newSignalWithoutSpec(),
+    setAndAssertResult(SIG_ERROR_INVALID_ARGUMENT, newSignalWithoutSpec(),
         "offset");
 }
 
 void test_sig_dsp_Signal_set_reportsMissingName(void) {
     struct sig_test_Amplifier* amplifier = newAmplifier();
-    testAssertSetReports(SIG_ERROR_NAME_NOT_FOUND, amplifier, "missing");
+    setAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, amplifier, "missing");
     // This is the name of an output.
-    testAssertSetReports(SIG_ERROR_NAME_NOT_FOUND, amplifier, "main");
+    setAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, amplifier, "main");
 }
 
 void test_sig_dsp_Signal_connect(void) {
@@ -6696,7 +6821,7 @@ void test_sig_dsp_Signal_connect(void) {
     testAssertBlockContainsValueOnly(-1.75f, reader->outputs.main);
 }
 
-void testAssertConnectReports(enum sig_Result expected, void* source,
+void connectAndAssertResult(enum sig_Result expected, void* source,
     const char* outputName, void* reader, const char* inputName) {
     struct sig_Status status;
     sig_Status_init(&status);
@@ -6708,12 +6833,12 @@ void test_sig_dsp_Signal_connect_rejectsInvalidArguments(void) {
     struct sig_test_Amplifier* source = newAmplifier();
     struct sig_test_Amplifier* reader = newAmplifier();
     // This parameter is control rate.
-    testAssertConnectReports(SIG_ERROR_INVALID_ARGUMENT, source, "main",
+    connectAndAssertResult(SIG_ERROR_INVALID_ARGUMENT, source, "main",
         reader, "offset");
 
-    testAssertConnectReports(SIG_ERROR_INVALID_ARGUMENT,
+    connectAndAssertResult(SIG_ERROR_INVALID_ARGUMENT,
         newSignalWithoutSpec(), "main", reader, "source");
-    testAssertConnectReports(SIG_ERROR_INVALID_ARGUMENT, source, "main",
+    connectAndAssertResult(SIG_ERROR_INVALID_ARGUMENT, source, "main",
         newSignalWithoutSpec(), "source");
 
     // The reader's inputs and parameters are unchanged.
@@ -6724,23 +6849,23 @@ void test_sig_dsp_Signal_connect_rejectsInvalidArguments(void) {
 void test_sig_dsp_Signal_connect_reportsMissingName(void) {
     struct sig_test_Amplifier* source = newAmplifier();
     struct sig_test_Amplifier* reader = newAmplifier();
-    testAssertConnectReports(SIG_ERROR_NAME_NOT_FOUND, source, "missing",
+    connectAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, source, "missing",
         reader, "source");
-    testAssertConnectReports(SIG_ERROR_NAME_NOT_FOUND, source, "main", reader,
+    connectAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, source, "main", reader,
         "missing");
     // This is the name of an input.
-    testAssertConnectReports(SIG_ERROR_NAME_NOT_FOUND, source, "gain", reader,
+    connectAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, source, "gain", reader,
         "source");
 }
 
-void setByName(void* signal, const char* name, float value) {
+void setAndAssertSuccess(void* signal, const char* name, float value) {
     struct sig_Status status;
     sig_Status_init(&status);
     sig_dsp_Signal_set(signal, name, value, &status);
     TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, name);
 }
 
-void connectByName(void* source, const char* outputName, void* reader,
+void connectAndAssertSuccess(void* source, const char* outputName, void* reader,
     const char* inputName) {
     struct sig_Status status;
     sig_Status_init(&status);
@@ -6749,17 +6874,254 @@ void connectByName(void* source, const char* outputName, void* reader,
 }
 
 // Connects a constant value to a Signal's input by name.
-void connectValue(float value, void* reader, const char* inputName) {
+void connectValueAndAssertSuccess(float value, void* reader,
+    const char* inputName) {
     struct sig_test_Amplifier* source = newAmplifier();
-    setByName(source, "offset", value);
+    setAndAssertSuccess(source, "offset", value);
     source->signal.generate(source);
-    connectByName(source, "main", reader, inputName);
+    connectAndAssertSuccess(source, "main", reader, inputName);
+}
+
+// Creates a block that repeats a pattern of four samples.
+float_array_ptr newPatternBlock(const float pattern[4]) {
+    float_array_ptr block = sig_AudioBlock_new(&allocator, audioSettings);
+    for (size_t i = 0; i < audioSettings->blockSize; i++) {
+        FLOAT_ARRAY(block)[i] = pattern[i % 4];
+    }
+
+    return block;
+}
+
+void testAssertBlockRepeatsPattern(const float expected[4],
+    float_array_ptr actual) {
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(FLOAT_ARRAY(newPatternBlock(expected)),
+        FLOAT_ARRAY(actual), audioSettings->blockSize);
+}
+
+void test_sig_dsp_Abs(void) {
+    const float source[4] = {-0.5f, 0.0f, 0.25f, -2.0f};
+    const float expected[4] = {0.5f, 0.0f, 0.25f, 2.0f};
+    struct sig_dsp_Abs* abs = sig_dsp_Abs_new(&allocator, context);
+    abs->inputs.source = newPatternBlock(source);
+
+    abs->signal.generate(abs);
+
+    testAssertBlockRepeatsPattern(expected, abs->outputs.main);
+}
+
+void test_sig_dsp_Abs_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Abs* abs = sig_dsp_Abs_new(&allocator, context);
+
+    abs->signal.generate(abs);
+
+    testAssertBlockContainsValueOnly(0.0f, abs->outputs.main);
+}
+
+void test_sig_dsp_Clamp_new_clampsToUnitRange(void) {
+    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context);
+    clamp->inputs.source = sig_AudioBlock_new(&allocator, audioSettings);
+    FLOAT_ARRAY(clamp->inputs.source)[0] = -0.5f;
+    FLOAT_ARRAY(clamp->inputs.source)[1] = 0.5f;
+    FLOAT_ARRAY(clamp->inputs.source)[2] = 1.5f;
+
+    clamp->signal.generate(clamp);
+
+    float expected[3] = {0.0f, 0.5f, 1.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(clamp->outputs.main),
+        3);
+}
+
+void test_sig_dsp_Clamp_changesRange(void) {
+    const float source[4] = {-2.0f, -0.25f, 0.25f, 2.0f};
+    const float expected[4] = {-0.5f, -0.25f, 0.125f, 0.125f};
+    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context);
+    clamp->inputs.source = newPatternBlock(source);
+    clamp->signal.generate(clamp);
+
+    clamp->parameters.min = -0.5f;
+    clamp->parameters.max = 0.125f;
+    clamp->signal.generate(clamp);
+
+    testAssertBlockRepeatsPattern(expected, clamp->outputs.main);
+}
+
+void test_sig_dsp_Clamp_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context);
+
+    clamp->signal.generate(clamp);
+
+    testAssertBlockContainsValueOnly(0.0f, clamp->outputs.main);
+}
+
+void test_sig_dsp_ScaleOffset_new_passesSourceThrough(void) {
+    struct sig_dsp_ScaleOffset* scaleOffset = sig_dsp_ScaleOffset_new(
+        &allocator, context);
+    scaleOffset->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 3.0f);
+
+    scaleOffset->signal.generate(scaleOffset);
+
+    testAssertBlockContainsValueOnly(3.0f, scaleOffset->outputs.main);
+}
+
+void test_sig_dsp_ScaleOffset_changesParameters(void) {
+    const float source[4] = {-1.0f, 0.0f, 0.5f, 3.0f};
+    const float expected[4] = {2.25f, 0.25f, -0.75f, -5.75f};
+    struct sig_dsp_ScaleOffset* scaleOffset = sig_dsp_ScaleOffset_new(
+        &allocator, context);
+    scaleOffset->inputs.source = newPatternBlock(source);
+    scaleOffset->signal.generate(scaleOffset);
+
+    scaleOffset->parameters.scale = -2.0f;
+    scaleOffset->parameters.offset = 0.25f;
+    scaleOffset->signal.generate(scaleOffset);
+
+    testAssertBlockRepeatsPattern(expected, scaleOffset->outputs.main);
+}
+
+void test_sig_dsp_ScaleOffset_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_ScaleOffset* scaleOffset = sig_dsp_ScaleOffset_new(
+        &allocator, context);
+
+    scaleOffset->signal.generate(scaleOffset);
+
+    testAssertBlockContainsValueOnly(0.0f, scaleOffset->outputs.main);
+}
+
+void test_sig_dsp_Add(void) {
+    const float left[4] = {1.0f, -2.0f, 0.5f, 3.0f};
+    const float right[4] = {2.0f, 0.5f, -0.5f, 4.0f};
+    const float expected[4] = {3.0f, -1.5f, 0.0f, 7.0f};
+    struct sig_dsp_BinaryOp* add = sig_dsp_Add_new(&allocator, context);
+    add->inputs.left = newPatternBlock(left);
+    add->inputs.right = newPatternBlock(right);
+
+    add->signal.generate(add);
+
+    testAssertBlockRepeatsPattern(expected, add->outputs.main);
+}
+
+void test_sig_dsp_Sub(void) {
+    const float left[4] = {1.0f, -2.0f, 0.5f, 3.0f};
+    const float right[4] = {2.0f, 0.5f, -0.5f, 4.0f};
+    const float expected[4] = {-1.0f, -2.5f, 1.0f, -1.0f};
+    struct sig_dsp_BinaryOp* sub = sig_dsp_Sub_new(&allocator, context);
+    sub->inputs.left = newPatternBlock(left);
+    sub->inputs.right = newPatternBlock(right);
+
+    sub->signal.generate(sub);
+
+    testAssertBlockRepeatsPattern(expected, sub->outputs.main);
+}
+
+void test_sig_dsp_Mul_multipliesEachSample(void) {
+    const float left[4] = {1.0f, -2.0f, 0.5f, 3.0f};
+    const float right[4] = {2.0f, 0.5f, -0.5f, 4.0f};
+    const float expected[4] = {2.0f, -1.0f, -0.25f, 12.0f};
+    struct sig_dsp_BinaryOp* mul = sig_dsp_Mul_new(&allocator, context);
+    mul->inputs.left = newPatternBlock(left);
+    mul->inputs.right = newPatternBlock(right);
+
+    mul->signal.generate(mul);
+
+    testAssertBlockRepeatsPattern(expected, mul->outputs.main);
+}
+
+void test_sig_dsp_Div(void) {
+    const float left[4] = {1.0f, -2.0f, 0.5f, 3.0f};
+    const float right[4] = {2.0f, 0.5f, -0.5f, 4.0f};
+    const float expected[4] = {0.5f, -4.0f, -1.0f, 0.75f};
+    struct sig_dsp_BinaryOp* div = sig_dsp_Div_new(&allocator, context);
+    div->inputs.left = newPatternBlock(left);
+    div->inputs.right = newPatternBlock(right);
+
+    div->signal.generate(div);
+
+    testAssertBlockRepeatsPattern(expected, div->outputs.main);
+}
+
+void test_sig_dsp_BinaryOp_unconnectedInputsAreSilent(void) {
+    struct sig_dsp_BinaryOp* leftOnly = sig_dsp_Add_new(&allocator, context);
+    leftOnly->inputs.left = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 3.0f);
+    leftOnly->signal.generate(leftOnly);
+    testAssertBlockContainsValueOnly(3.0f, leftOnly->outputs.main);
+
+    struct sig_dsp_BinaryOp* rightOnly = sig_dsp_Add_new(&allocator, context);
+    rightOnly->inputs.right = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 3.0f);
+    rightOnly->signal.generate(rightOnly);
+    testAssertBlockContainsValueOnly(3.0f, rightOnly->outputs.main);
+}
+
+void test_sig_dsp_Abs_spec(void) {
+    struct sig_dsp_Abs* abs = sig_dsp_Abs_new(&allocator, context);
+    connectValueAndAssertSuccess(-6.0f, abs, "source");
+
+    abs->signal.generate(abs);
+
+    testAssertBlockContainsValueOnly(6.0f, abs->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.abs", sig_dsp_Abs_spec.name);
+}
+
+void test_sig_dsp_Clamp_spec(void) {
+    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context);
+    struct sig_test_Amplifier* source = newAmplifier();
+    connectAndAssertSuccess(source, "main", clamp, "source");
+    setAndAssertSuccess(clamp, "min", -1.0f);
+    setAndAssertSuccess(clamp, "max", 2.0f);
+
+    FLOAT_ARRAY(source->outputs.main)[0] = -3.0f;
+    FLOAT_ARRAY(source->outputs.main)[1] = 0.5f;
+    FLOAT_ARRAY(source->outputs.main)[2] = 3.0f;
+    clamp->signal.generate(clamp);
+
+    float expected[3] = {-1.0f, 0.5f, 2.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(clamp->outputs.main),
+        3);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.clamp", sig_dsp_Clamp_spec.name);
+}
+
+void test_sig_dsp_ScaleOffset_spec(void) {
+    struct sig_dsp_ScaleOffset* scaleOffset = sig_dsp_ScaleOffset_new(
+        &allocator, context);
+    connectValueAndAssertSuccess(3.0f, scaleOffset, "source");
+    setAndAssertSuccess(scaleOffset, "scale", 2.0f);
+    setAndAssertSuccess(scaleOffset, "offset", 0.5f);
+
+    scaleOffset->signal.generate(scaleOffset);
+
+    testAssertBlockContainsValueOnly(6.5f, scaleOffset->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.scaleOffset",
+        sig_dsp_ScaleOffset_spec.name);
+}
+
+void test_sig_dsp_Add_spec(void) {
+    struct sig_dsp_BinaryOp* add = sig_dsp_Add_new(&allocator, context);
+    connectValueAndAssertSuccess(6.0f, add, "left");
+    connectValueAndAssertSuccess(3.0f, add, "right");
+
+    add->signal.generate(add);
+
+    testAssertBlockContainsValueOnly(9.0f, add->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.add", sig_dsp_Add_spec.name);
+}
+
+void test_sig_dsp_Sub_spec(void) {
+    struct sig_dsp_BinaryOp* sub = sig_dsp_Sub_new(&allocator, context);
+    connectValueAndAssertSuccess(6.0f, sub, "left");
+    connectValueAndAssertSuccess(3.0f, sub, "right");
+
+    sub->signal.generate(sub);
+
+    testAssertBlockContainsValueOnly(3.0f, sub->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.sub", sig_dsp_Sub_spec.name);
 }
 
 void test_sig_dsp_Mul_spec(void) {
     struct sig_dsp_BinaryOp* mul = sig_dsp_Mul_new(&allocator, context);
-    connectValue(6.0f, mul, "left");
-    connectValue(3.0f, mul, "right");
+    connectValueAndAssertSuccess(6.0f, mul, "left");
+    connectValueAndAssertSuccess(3.0f, mul, "right");
 
     mul->signal.generate(mul);
 
@@ -6769,8 +7131,8 @@ void test_sig_dsp_Mul_spec(void) {
 
 void test_sig_dsp_Div_spec(void) {
     struct sig_dsp_BinaryOp* div = sig_dsp_Div_new(&allocator, context);
-    connectValue(6.0f, div, "left");
-    connectValue(3.0f, div, "right");
+    connectValueAndAssertSuccess(6.0f, div, "left");
+    connectValueAndAssertSuccess(3.0f, div, "right");
 
     div->signal.generate(div);
 
@@ -6780,20 +7142,12 @@ void test_sig_dsp_Div_spec(void) {
 
 void test_sig_dsp_Dust_spec(void) {
     struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
-    setByName(dust, "bipolar", 1.0f);
-    connectValue(audioSettings->sampleRate * 0.5f, dust, "density");
+    setAndAssertSuccess(dust, "bipolar", 1.0f);
+    connectValueAndAssertSuccess(audioSettings->sampleRate * 0.5f, dust,
+        "density");
 
     sig_randf_seed(1);
-    dust->signal.generate(dust);
-
-    float min = 0.0f;
-    float max = 0.0f;
-    for (size_t i = 0; i < audioSettings->blockSize; i++) {
-        min = sig_fminf(min, FLOAT_ARRAY(dust->outputs.main)[i]);
-        max = sig_fmaxf(max, FLOAT_ARRAY(dust->outputs.main)[i]);
-    }
-    TEST_ASSERT_TRUE_MESSAGE(min < 0.0f, "Dust should be bipolar.");
-    TEST_ASSERT_TRUE_MESSAGE(max > 0.0f, "Dust should be bipolar.");
+    generateAndAssertDustRange(dust, -1.0f, 1.0f);
     TEST_ASSERT_EQUAL_STRING("sig.dsp.dust", sig_dsp_Dust_spec.name);
 }
 
@@ -6802,10 +7156,10 @@ void test_sig_dsp_TimedGate_spec(void) {
     struct sig_dsp_TimedGate* gate = sig_dsp_TimedGate_new(&allocator,
         context);
     struct sig_test_Amplifier* trigger = newAmplifier();
-    connectByName(trigger, "main", gate, "trigger");
-    connectValue(8.0f * sampleDuration, gate, "duration");
-    setByName(gate, "bipolar", 1.0f);
-    setByName(gate, "resetOnTrigger", 1.0f);
+    connectAndAssertSuccess(trigger, "main", gate, "trigger");
+    connectValueAndAssertSuccess(8.0f * sampleDuration, gate, "duration");
+    setAndAssertSuccess(gate, "bipolar", 1.0f);
+    setAndAssertSuccess(gate, "resetOnTrigger", 1.0f);
 
     // The second trigger arrives while the gate is open.
     FLOAT_ARRAY(trigger->outputs.main)[0] = -0.5f;
@@ -6912,6 +7266,10 @@ int main(void) {
     RUN_TEST(test_sig_dsp_SineOscillator_phaseWrapsAt2PI);
     RUN_TEST(test_test_sig_dsp_SineOscillator_isOffset);
     RUN_TEST(test_sig_dsp_Dust);
+    RUN_TEST(test_sig_dsp_Dust_unconnectedDensityIsSilent);
+    RUN_TEST(test_sig_dsp_Dust_becomesSilentAtZeroDensity);
+    RUN_TEST(test_sig_dsp_Dust_changesToBipolar);
+    RUN_TEST(test_sig_dsp_Dust_changesToUnipolar);
     RUN_TEST(test_sig_dsp_ClockDetector_square);
     RUN_TEST(test_sig_dsp_ClockDetector_sine);
     RUN_TEST(test_sig_dsp_ClockDetector_slowDown);
@@ -6919,6 +7277,9 @@ int main(void) {
     RUN_TEST(test_sig_dsp_TimedGate_unipolar);
     RUN_TEST(test_sig_dsp_TimedGate_resetOnTrigger);
     RUN_TEST(test_sig_dsp_TimedGate_bipolar);
+    RUN_TEST(test_sig_dsp_TimedGate_unipolarIgnoresNegativeTriggers);
+    RUN_TEST(test_sig_dsp_TimedGate_extendsOpenGateWithoutReset);
+    RUN_TEST(test_sig_dsp_TimedGate_readsDurationAtEachTrigger);
     RUN_TEST(test_sig_dsp_DustGate_destroy_keepsSharedUnity);
     RUN_TEST(test_sig_dsp_DustGate_new_isUnipolar);
     RUN_TEST(test_sig_dsp_List_wrapping);
@@ -7045,6 +7406,24 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Signal_connect);
     RUN_TEST(test_sig_dsp_Signal_connect_rejectsInvalidArguments);
     RUN_TEST(test_sig_dsp_Signal_connect_reportsMissingName);
+    RUN_TEST(test_sig_dsp_Abs);
+    RUN_TEST(test_sig_dsp_Abs_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_Abs_spec);
+    RUN_TEST(test_sig_dsp_Clamp_new_clampsToUnitRange);
+    RUN_TEST(test_sig_dsp_Clamp_changesRange);
+    RUN_TEST(test_sig_dsp_Clamp_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_Clamp_spec);
+    RUN_TEST(test_sig_dsp_ScaleOffset_new_passesSourceThrough);
+    RUN_TEST(test_sig_dsp_ScaleOffset_changesParameters);
+    RUN_TEST(test_sig_dsp_ScaleOffset_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_Add);
+    RUN_TEST(test_sig_dsp_Sub);
+    RUN_TEST(test_sig_dsp_Mul_multipliesEachSample);
+    RUN_TEST(test_sig_dsp_Div);
+    RUN_TEST(test_sig_dsp_BinaryOp_unconnectedInputsAreSilent);
+    RUN_TEST(test_sig_dsp_ScaleOffset_spec);
+    RUN_TEST(test_sig_dsp_Add_spec);
+    RUN_TEST(test_sig_dsp_Sub_spec);
     RUN_TEST(test_sig_dsp_Mul_spec);
     RUN_TEST(test_sig_dsp_Div_spec);
     RUN_TEST(test_sig_dsp_Dust_spec);

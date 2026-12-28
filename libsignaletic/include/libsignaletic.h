@@ -3459,10 +3459,14 @@ struct sig_dsp_Abs {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_Abs.
+ */
+extern const struct sig_spec_Signal sig_dsp_Abs_spec;
+
 struct sig_dsp_Abs* sig_dsp_Abs_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Abs_init(struct sig_dsp_Abs* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Abs_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Abs_generate(void* signal);
 void sig_dsp_Abs_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Abs* self);
@@ -3480,10 +3484,14 @@ struct sig_dsp_Clamp {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_Clamp.
+ */
+extern const struct sig_spec_Signal sig_dsp_Clamp_spec;
+
 struct sig_dsp_Clamp* sig_dsp_Clamp_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Clamp_init(struct sig_dsp_Clamp* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Clamp_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Clamp_generate(void* signal);
 void sig_dsp_Clamp_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Clamp* self);
@@ -3577,10 +3585,14 @@ struct sig_dsp_ScaleOffset {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_ScaleOffset.
+ */
+extern const struct sig_spec_Signal sig_dsp_ScaleOffset_spec;
+
 struct sig_dsp_ScaleOffset* sig_dsp_ScaleOffset_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_ScaleOffset_init(struct sig_dsp_ScaleOffset* self,
-    struct sig_SignalContext* context);
+void sig_dsp_ScaleOffset_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_ScaleOffset_generate(void* signal);
 void sig_dsp_ScaleOffset_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ScaleOffset* self);
@@ -3617,18 +3629,26 @@ struct sig_dsp_BinaryOp* sig_dsp_BinaryOp_new(struct sig_Allocator* allocator,
 void sig_dsp_BinaryOp_init(struct sig_dsp_BinaryOp* self,
     struct sig_SignalContext* context, sig_dsp_generateFn generate);
 
+/**
+ * @brief The specification of sig_dsp_Add, which is a sig_dsp_BinaryOp.
+ */
+extern const struct sig_spec_Signal sig_dsp_Add_spec;
+
 struct sig_dsp_BinaryOp* sig_dsp_Add_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Add_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Add_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Add_generate(void* signal);
 void sig_dsp_Add_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self);
 
+/**
+ * @brief The specification of sig_dsp_Sub, which is a sig_dsp_BinaryOp.
+ */
+extern const struct sig_spec_Signal sig_dsp_Sub_spec;
+
 struct sig_dsp_BinaryOp* sig_dsp_Sub_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Sub_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Sub_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Sub_generate(void* signal);
 void sig_dsp_Sub_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self);

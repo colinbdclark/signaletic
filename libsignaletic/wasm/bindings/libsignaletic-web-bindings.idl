@@ -1174,12 +1174,14 @@ interface Signals {
     void ConstantValue_destroy(sig_Allocator allocator,
         sig_dsp_ConstantValue signal);
 
+    [Const] sig_spec_Signal Abs_spec();
     sig_dsp_Abs Abs_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Abs_init(sig_dsp_Abs signal, sig_SignalContext context);
     void Abs_generate(any signal);
     void Abs_destroy(sig_Allocator allocator, sig_dsp_Abs signal);
 
+    [Const] sig_spec_Signal Clamp_spec();
     sig_dsp_Clamp Clamp_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Clamp_init(sig_dsp_Clamp signal, sig_SignalContext context);
@@ -1194,6 +1196,7 @@ interface Signals {
     void Detent_destroy(sig_Allocator allocator,
         sig_dsp_Detent signal);
 
+    [Const] sig_spec_Signal ScaleOffset_spec();
     sig_dsp_ScaleOffset ScaleOffset_new(sig_Allocator allocator,
         sig_SignalContext context);
     void ScaleOffset_init(sig_dsp_ScaleOffset signal, sig_SignalContext context);
@@ -1207,12 +1210,14 @@ interface Signals {
     void Sine_destroy(sig_Allocator allocator,
         sig_dsp_Sine signal);
 
+    [Const] sig_spec_Signal Add_spec();
     sig_dsp_BinaryOp Add_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Add_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
     void Add_generate(any signal);
     void Add_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
+    [Const] sig_spec_Signal Sub_spec();
     sig_dsp_BinaryOp Sub_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Sub_init(sig_dsp_BinaryOp signal, sig_SignalContext context);

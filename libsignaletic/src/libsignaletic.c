@@ -2600,22 +2600,33 @@ void sig_dsp_ConstantValue_destroy(struct sig_Allocator* allocator,
 };
 
 
+static const struct sig_spec_Port sig_dsp_Abs_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Abs, source, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Abs_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Abs, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Abs_spec = {
+    .name = "sig.dsp.abs",
+    .size = sizeof(struct sig_dsp_Abs),
+    .inputs = sig_dsp_Abs_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Abs_inputs),
+    .outputs = sig_dsp_Abs_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Abs_outputs),
+    .init = sig_dsp_Abs_init,
+    .generate = sig_dsp_Abs_generate
+};
+
 struct sig_dsp_Abs* sig_dsp_Abs_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Abs* self = sig_MALLOC(allocator,
-        struct sig_dsp_Abs);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-    sig_dsp_Abs_init(self, context);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Abs_spec, NULL);
 }
 
-void sig_dsp_Abs_init(struct sig_dsp_Abs* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Abs_generate);
-    sig_CONNECT_TO_SILENCE(self, source, context);
+void sig_dsp_Abs_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_Abs_spec);
 }
 
 void sig_dsp_Abs_generate(void* signal) {
@@ -2631,32 +2642,39 @@ void sig_dsp_Abs_generate(void* signal) {
 
 void sig_dsp_Abs_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Abs* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
 
+
+static const struct sig_spec_Port sig_dsp_Clamp_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Clamp, source, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Clamp, min, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Clamp, max, 1.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Clamp_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Clamp, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Clamp_spec = {
+    .name = "sig.dsp.clamp",
+    .size = sizeof(struct sig_dsp_Clamp),
+    .inputs = sig_dsp_Clamp_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Clamp_inputs),
+    .outputs = sig_dsp_Clamp_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Clamp_outputs),
+    .init = sig_dsp_Clamp_init,
+    .generate = sig_dsp_Clamp_generate
+};
 
 struct sig_dsp_Clamp* sig_dsp_Clamp_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Clamp* self = sig_MALLOC(allocator,
-        struct sig_dsp_Clamp);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-    sig_dsp_Clamp_init(self, context);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Clamp_spec, NULL);
 }
 
-void sig_dsp_Clamp_init(struct sig_dsp_Clamp* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Clamp_generate);
-
-    self->parameters.min = 0.0f;
-    self->parameters.max = 1.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
+void sig_dsp_Clamp_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_Clamp_spec);
 }
 
 void sig_dsp_Clamp_generate(void* signal) {
@@ -2674,9 +2692,7 @@ void sig_dsp_Clamp_generate(void* signal) {
 
 void sig_dsp_Clamp_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Clamp* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 struct sig_dsp_Detent* sig_dsp_Detent_new(
@@ -2717,29 +2733,36 @@ void sig_dsp_Detent_destroy(struct sig_Allocator* allocator,
 }
 
 
+static const struct sig_spec_Port sig_dsp_ScaleOffset_inputs[] = {
+    sig_spec_INPUT(sig_dsp_ScaleOffset, source, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_ScaleOffset, scale, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_ScaleOffset, offset, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_ScaleOffset_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_ScaleOffset, main)
+};
+
+const struct sig_spec_Signal sig_dsp_ScaleOffset_spec = {
+    .name = "sig.dsp.scaleOffset",
+    .size = sizeof(struct sig_dsp_ScaleOffset),
+    .inputs = sig_dsp_ScaleOffset_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_ScaleOffset_inputs),
+    .outputs = sig_dsp_ScaleOffset_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ScaleOffset_outputs),
+    .init = sig_dsp_ScaleOffset_init,
+    .generate = sig_dsp_ScaleOffset_generate
+};
+
 struct sig_dsp_ScaleOffset* sig_dsp_ScaleOffset_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_ScaleOffset* self = sig_MALLOC(allocator,
-        struct sig_dsp_ScaleOffset);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-    sig_dsp_ScaleOffset_init(self, context);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_ScaleOffset_spec,
+        NULL);
 }
 
-void sig_dsp_ScaleOffset_init(struct sig_dsp_ScaleOffset* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_ScaleOffset_generate);
-
-    struct sig_dsp_ScaleOffset_Parameters parameters = {
-        .scale = 1.0,
-        .offset= 0.0f
-    };
-    self->parameters = parameters;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
+void sig_dsp_ScaleOffset_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_ScaleOffset_spec);
 }
 
 void sig_dsp_ScaleOffset_generate(void* signal) {
@@ -2757,9 +2780,7 @@ void sig_dsp_ScaleOffset_generate(void* signal) {
 
 void sig_dsp_ScaleOffset_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ScaleOffset* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -2839,18 +2860,27 @@ static const struct sig_spec_Port sig_dsp_BinaryOp_outputs[] = {
     sig_spec_OUTPUT(sig_dsp_BinaryOp, main)
 };
 
+const struct sig_spec_Signal sig_dsp_Add_spec = {
+    .name = "sig.dsp.add",
+    .size = sizeof(struct sig_dsp_BinaryOp),
+    .inputs = sig_dsp_BinaryOp_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
+    .outputs = sig_dsp_BinaryOp_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
+    .init = sig_dsp_Add_init,
+    .generate = sig_dsp_Add_generate
+};
+
 struct sig_dsp_BinaryOp* sig_dsp_Add_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_dsp_BinaryOp_new(allocator, context, *sig_dsp_Add_generate);
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Add_spec, NULL);
 }
 
-void sig_dsp_Add_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_BinaryOp_init(self, context, *sig_dsp_Add_generate);
+void sig_dsp_Add_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_Add_spec);
 }
 
-// TODO: Unit tests.
 void sig_dsp_Add_generate(void* signal) {
     struct sig_dsp_BinaryOp* self = (struct sig_dsp_BinaryOp*) signal;
 
@@ -2869,18 +2899,27 @@ void sig_dsp_Add_destroy(struct sig_Allocator* allocator,
 }
 
 
+const struct sig_spec_Signal sig_dsp_Sub_spec = {
+    .name = "sig.dsp.sub",
+    .size = sizeof(struct sig_dsp_BinaryOp),
+    .inputs = sig_dsp_BinaryOp_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
+    .outputs = sig_dsp_BinaryOp_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
+    .init = sig_dsp_Sub_init,
+    .generate = sig_dsp_Sub_generate
+};
+
 struct sig_dsp_BinaryOp* sig_dsp_Sub_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_dsp_BinaryOp_new(allocator, context, *sig_dsp_Sub_generate);
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Sub_spec, NULL);
 }
 
-void sig_dsp_Sub_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_BinaryOp_init(self, context, *sig_dsp_Sub_generate);
+void sig_dsp_Sub_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_Sub_spec);
 }
 
-// TODO: Unit tests.
 void sig_dsp_Sub_generate(void* signal) {
     struct sig_dsp_BinaryOp* self = (struct sig_dsp_BinaryOp*) signal;
 
@@ -4600,8 +4639,8 @@ struct sig_dsp_Dust* sig_dsp_Dust_new(
 void sig_dsp_Dust_generate(void* signal) {
     struct sig_dsp_Dust* self = (struct sig_dsp_Dust*) signal;
 
-    const float scaleDiv = self->parameters.bipolar > 0.0f ? 2.0f : 1.0f;
-    const float scaleSub = self->parameters.bipolar > 0.0f ? 1.0f : 0.0f;
+    const float range = self->parameters.bipolar > 0.0f ? 2.0f : 1.0f;
+    const float min = self->parameters.bipolar > 0.0f ? -1.0f : 0.0f;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
     const float* SIG_RESTRICT densityIn = FLOAT_ARRAY(self->inputs.density);
@@ -4616,13 +4655,12 @@ void sig_dsp_Dust_generate(void* signal) {
         if (density != previousDensity) {
             previousDensity = density;
             threshold = density * self->sampleDuration;
-            scale = threshold > 0.0f ?
-                scaleDiv / threshold : 0.0f;
+            scale = threshold > 0.0f ? 1.0f / threshold : 0.0f;
         }
 
         float rand = sig_randf();
         float val = rand < threshold ?
-            rand * scale - scaleSub : 0.0f;
+            rand * (scale * range) + min : 0.0f;
         out[i] = val;
     }
 

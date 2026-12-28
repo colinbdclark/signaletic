@@ -31,13 +31,13 @@ beforeEach(() => {
     status = sig.Status_new(allocator);
 });
 
-// Creates a Signal from a specification, and returns it as an object of the
-// given type.
-function newSignal(spec, type) {
+// Creates a Signal from a specification, and returns it as an instance of the
+// given struct's class.
+function newSignalAndAssertSuccess(spec, struct) {
     const pointer = sig.spec_newSignal(allocator, context, spec, status);
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
 
-    return Module.wrapPointer(pointer, type);
+    return Module.wrapPointer(pointer, struct);
 }
 
 function newBlock(value) {
@@ -48,9 +48,65 @@ function firstSample(block) {
     return Module.HEAPF32[block / Float32Array.BYTES_PER_ELEMENT];
 }
 
+// Generates a block of samples with the function in a Signal's specification.
+function generate(signal) {
+    const signals = sig.List_new(allocator, 1);
+    sig.List_append(signals, signal, status);
+    sig.dsp.evaluateSignals(signals);
+}
+
+const signalCases = [
+    {
+        name: "Abs",
+        structName: "sig_dsp_Abs",
+        inputs: {source: -6},
+        expected: 6
+    },
+    {
+        name: "Clamp",
+        structName: "sig_dsp_Clamp",
+        inputs: {source: 6},
+        expected: 1
+    },
+    {
+        name: "ScaleOffset",
+        structName: "sig_dsp_ScaleOffset",
+        inputs: {source: 6},
+        expected: 6
+    },
+    {
+        name: "Add",
+        structName: "sig_dsp_BinaryOp",
+        inputs: {left: 6, right: 3},
+        expected: 9
+    },
+    {
+        name: "Sub",
+        structName: "sig_dsp_BinaryOp",
+        inputs: {left: 6, right: 3},
+        expected: 3
+    }
+];
+
+for (const {name, structName, inputs, expected} of signalCases) {
+    test(`${name} is created from its specification`, () => {
+        const spec = sig.dsp[`${name}_spec`]();
+        const signal = newSignalAndAssertSuccess(spec, Module[structName]);
+        for (const [inputName, value] of Object.entries(inputs)) {
+            signal.inputs[inputName] = newBlock(value);
+        }
+
+        generate(signal);
+
+        assert.equal(firstSample(signal.outputs.main), expected);
+    });
+}
+
 test("Signals created from specifications are connected by name", () => {
-    const mul = newSignal(sig.dsp.Mul_spec(), Module.sig_dsp_BinaryOp);
-    const div = newSignal(sig.dsp.Div_spec(), Module.sig_dsp_BinaryOp);
+    const mul = newSignalAndAssertSuccess(sig.dsp.Mul_spec(),
+        Module.sig_dsp_BinaryOp);
+    const div = newSignalAndAssertSuccess(sig.dsp.Div_spec(),
+        Module.sig_dsp_BinaryOp);
     mul.inputs.left = newBlock(6);
     mul.inputs.right = newBlock(3);
     div.inputs.right = newBlock(2);
@@ -64,7 +120,7 @@ test("Signals created from specifications are connected by name", () => {
 });
 
 test("a parameter is set by name", () => {
-    const gate = newSignal(sig.dsp.TimedGate_spec(),
+    const gate = newSignalAndAssertSuccess(sig.dsp.TimedGate_spec(),
         Module.sig_dsp_TimedGate);
 
     sig.dsp.Signal_set(gate, "resetOnTrigger", 1, status);
@@ -75,8 +131,9 @@ test("a parameter is set by name", () => {
 });
 
 test("a name that is not in the specification is reported", () => {
-    const dust = newSignal(sig.dsp.Dust_spec(), Module.sig_dsp_Dust);
-    const gate = newSignal(sig.dsp.TimedGate_spec(),
+    const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
+        Module.sig_dsp_Dust);
+    const gate = newSignalAndAssertSuccess(sig.dsp.TimedGate_spec(),
         Module.sig_dsp_TimedGate);
 
     sig.dsp.Signal_set(dust, "missing", 1, status);
@@ -88,7 +145,8 @@ test("a name that is not in the specification is reported", () => {
 });
 
 test("spec_initSignal restores a Signal's defaults", () => {
-    const dust = newSignal(sig.dsp.Dust_spec(), Module.sig_dsp_Dust);
+    const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
+        Module.sig_dsp_Dust);
     dust.parameters.bipolar = 1;
 
     sig.spec_initSignal(dust, context, sig.dsp.Dust_spec());

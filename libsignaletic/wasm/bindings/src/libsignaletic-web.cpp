@@ -92,6 +92,10 @@ public:
         return sig_dsp_ConstantValue_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Abs_spec() {
+        return &sig_dsp_Abs_spec;
+    }
+
     struct sig_dsp_Abs* Abs_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -110,6 +114,10 @@ public:
     void Abs_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Abs* self) {
         return sig_dsp_Abs_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Clamp_spec() {
+        return &sig_dsp_Clamp_spec;
     }
 
     struct sig_dsp_Clamp* Clamp_new(
@@ -149,6 +157,10 @@ public:
     void Detent_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Detent* self) {
         sig_dsp_Detent_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* ScaleOffset_spec() {
+        return &sig_dsp_ScaleOffset_spec;
     }
 
     struct sig_dsp_ScaleOffset* ScaleOffset_new(
@@ -193,6 +205,10 @@ public:
     }
 
 
+    const struct sig_spec_Signal* Add_spec() {
+        return &sig_dsp_Add_spec;
+    }
+
     struct sig_dsp_BinaryOp* Add_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -211,6 +227,10 @@ public:
     void Add_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_BinaryOp* self) {
         return sig_dsp_Add_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Sub_spec() {
+        return &sig_dsp_Sub_spec;
     }
 
     struct sig_dsp_BinaryOp* Sub_new(
