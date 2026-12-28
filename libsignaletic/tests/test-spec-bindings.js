@@ -121,6 +121,60 @@ const signalCases = [
         structName: "sig_dsp_Branch",
         inputs: {off: 2, on: 3, condition: 1},
         expected: 3
+    },
+    {
+        name: "Sine",
+        structName: "sig_dsp_Sine",
+        inputs: {source: Math.PI / 2},
+        expected: 1
+    },
+    {
+        name: "LinearXFade",
+        structName: "sig_dsp_LinearXFade",
+        inputs: {left: 2, right: 4, mix: 0.5},
+        expected: 3.5
+    },
+    {
+        name: "SineWavefolder",
+        structName: "sig_dsp_SineWavefolder",
+        inputs: {source: 0.5, gain: 2, factor: Math.PI},
+        expected: 2.5
+    },
+    {
+        name: "EMA",
+        structName: "sig_dsp_EMA",
+        inputs: {source: 10},
+        expected: 1
+    },
+    {
+        name: "Smooth",
+        structName: "sig_dsp_Smooth",
+        inputs: {source: 0},
+        expected: 0
+    },
+    {
+        name: "ToggleGate",
+        structName: "sig_dsp_ToggleGate",
+        inputs: {trigger: 1},
+        expected: 1
+    },
+    {
+        name: "GatedTimer",
+        structName: "sig_dsp_GatedTimer",
+        inputs: {gate: 1},
+        expected: 1
+    },
+    {
+        name: "TimedTriggerCounter",
+        structName: "sig_dsp_TimedTriggerCounter",
+        inputs: {source: 1},
+        expected: 1
+    },
+    {
+        name: "Accumulate",
+        structName: "sig_dsp_Accumulate",
+        inputs: {source: 0.5},
+        expected: 1.5
     }
 ];
 

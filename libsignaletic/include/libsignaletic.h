@@ -3610,10 +3610,14 @@ struct sig_dsp_Sine {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_Sine.
+ */
+extern const struct sig_spec_Signal sig_dsp_Sine_spec;
+
 struct sig_dsp_Sine* sig_dsp_Sine_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Sine_init(struct sig_dsp_Sine* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Sine_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Sine_generate(void* signal);
 void sig_dsp_Sine_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Sine* self);
@@ -3719,7 +3723,7 @@ struct sig_dsp_Accumulate_Inputs {
 
     /**
      * When a positive trigger is received from this input,
-     * the accumulator will be reset to zero.
+     * the accumulator will be reset to its starting value.
      */
     float_array_ptr reset;
 };
@@ -3745,12 +3749,21 @@ struct sig_dsp_Accumulate {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
     float accumulator;
     float previousReset;
+
+    /**
+     * @brief Whether the accumulator has been set to its starting value.
+     */
+    bool hasStarted;
 };
+
+/**
+ * @brief The specification of sig_dsp_Accumulate.
+ */
+extern const struct sig_spec_Signal sig_dsp_Accumulate_spec;
 
 struct sig_dsp_Accumulate* sig_dsp_Accumulate_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Accumulate_init(struct sig_dsp_Accumulate* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Accumulate_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Accumulate_generate(void* signal);
 void sig_dsp_Accumulate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Accumulate* self);
@@ -3793,10 +3806,14 @@ struct sig_dsp_GatedTimer {
     float prevGate;
 };
 
+/**
+ * @brief The specification of sig_dsp_GatedTimer.
+ */
+extern const struct sig_spec_Signal sig_dsp_GatedTimer_spec;
+
 struct sig_dsp_GatedTimer* sig_dsp_GatedTimer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_GatedTimer_init(struct sig_dsp_GatedTimer* self,
-    struct sig_SignalContext* context);
+void sig_dsp_GatedTimer_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_GatedTimer_generate(void* signal);
 void sig_dsp_GatedTimer_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_GatedTimer* self);
@@ -3841,10 +3858,14 @@ struct sig_dsp_TimedTriggerCounter {
     float previousSource;
 };
 
+/**
+ * @brief The specification of sig_dsp_TimedTriggerCounter.
+ */
+extern const struct sig_spec_Signal sig_dsp_TimedTriggerCounter_spec;
+
 struct sig_dsp_TimedTriggerCounter* sig_dsp_TimedTriggerCounter_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_TimedTriggerCounter_init(
-    struct sig_dsp_TimedTriggerCounter* self,
+void sig_dsp_TimedTriggerCounter_init(void* signal,
     struct sig_SignalContext* context);
 void sig_dsp_TimedTriggerCounter_generate(void* signal);
 void sig_dsp_TimedTriggerCounter_destroy(
@@ -3880,10 +3901,14 @@ struct sig_dsp_ToggleGate {
     float prevTrig;
 };
 
+/**
+ * @brief The specification of sig_dsp_ToggleGate.
+ */
+extern const struct sig_spec_Signal sig_dsp_ToggleGate_spec;
+
 struct sig_dsp_ToggleGate* sig_dsp_ToggleGate_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_ToggleGate_init(struct sig_dsp_ToggleGate* self,
-    struct sig_SignalContext* context);
+void sig_dsp_ToggleGate_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_ToggleGate_generate(void* signal);
 void sig_dsp_ToggleGate_destroy(
     struct sig_Allocator* allocator,
@@ -4596,8 +4621,12 @@ struct sig_dsp_Smooth {
     float previousSample;
 };
 
-void sig_dsp_Smooth_init(struct sig_dsp_Smooth* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_Smooth.
+ */
+extern const struct sig_spec_Signal sig_dsp_Smooth_spec;
+
+void sig_dsp_Smooth_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_Smooth* sig_dsp_Smooth_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_Smooth_generate(void* signal);
@@ -4650,8 +4679,12 @@ struct sig_dsp_EMA {
     float previousSample;
 };
 
-void sig_dsp_EMA_init(struct sig_dsp_EMA* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_EMA.
+ */
+extern const struct sig_spec_Signal sig_dsp_EMA_spec;
+
+void sig_dsp_EMA_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_EMA* sig_dsp_EMA_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_EMA_generate(void* signal);
@@ -6065,10 +6098,14 @@ struct sig_dsp_LinearXFade {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_LinearXFade.
+ */
+extern const struct sig_spec_Signal sig_dsp_LinearXFade_spec;
+
 struct sig_dsp_LinearXFade* sig_dsp_LinearXFade_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_LinearXFade_init(struct sig_dsp_LinearXFade* self,
-    struct sig_SignalContext* context);
+void sig_dsp_LinearXFade_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_LinearXFade_generate(void* signal);
 void sig_dsp_LinearXFade_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_LinearXFade* self);
@@ -6134,9 +6171,14 @@ struct sig_dsp_SineWavefolder {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_SineWavefolder.
+ */
+extern const struct sig_spec_Signal sig_dsp_SineWavefolder_spec;
+
 struct sig_dsp_SineWavefolder* sig_dsp_SineWavefolder_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_SineWavefolder_init(struct sig_dsp_SineWavefolder* self,
+void sig_dsp_SineWavefolder_init(void* signal,
     struct sig_SignalContext* context);
 void sig_dsp_SineWavefolder_generate(void* signal);
 void sig_dsp_SineWavefolder_destroy(struct sig_Allocator* allocator,

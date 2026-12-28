@@ -364,6 +364,7 @@ interface sig_dsp_Accumulate {
     [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
     attribute float accumulator;
     attribute float previousReset;
+    attribute boolean hasStarted;
 };
 
 interface sig_dsp_GatedTimer_Inputs {
@@ -1204,6 +1205,7 @@ interface Signals {
     void ScaleOffset_generate(any signal);
     void ScaleOffset_destroy(sig_Allocator allocator, sig_dsp_ScaleOffset signal);
 
+    [Const] sig_spec_Signal Sine_spec();
     sig_dsp_Sine Sine_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Sine_init(sig_dsp_Sine signal, sig_SignalContext context);
@@ -1246,18 +1248,21 @@ interface Signals {
     void Invert_generate(any signal);
     void Invert_destroy(sig_Allocator allocator, sig_dsp_Invert signal);
 
+    [Const] sig_spec_Signal Accumulate_spec();
     sig_dsp_Accumulate Accumulate_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Accumulate_init(sig_dsp_Accumulate signal, sig_SignalContext context);
     void Accumulate_generate(any signal);
     void Accumulate_destroy(sig_Allocator allocator, sig_dsp_Accumulate signal);
 
+    [Const] sig_spec_Signal GatedTimer_spec();
     sig_dsp_GatedTimer GatedTimer_new(sig_Allocator allocator,
         sig_SignalContext context);
     void GatedTimer_init(sig_dsp_GatedTimer signal, sig_SignalContext context);
     void GatedTimer_generate(any signal);
     void GatedTimer_destroy(sig_Allocator allocator, sig_dsp_GatedTimer signal);
 
+    [Const] sig_spec_Signal TimedTriggerCounter_spec();
     sig_dsp_TimedTriggerCounter TimedTriggerCounter_new(
         sig_Allocator allocator, sig_SignalContext context);
     void TimedTriggerCounter_init(sig_dsp_TimedTriggerCounter signal,
@@ -1266,6 +1271,7 @@ interface Signals {
     void TimedTriggerCounter_destroy(sig_Allocator allocator,
         sig_dsp_TimedTriggerCounter signal);
 
+    [Const] sig_spec_Signal ToggleGate_spec();
     sig_dsp_ToggleGate ToggleGate_new(sig_Allocator allocator,
         sig_SignalContext context);
     void ToggleGate_init(sig_dsp_ToggleGate signal, sig_SignalContext context);
@@ -1366,6 +1372,7 @@ interface Signals {
     void FastLFSineOscillator_destroy(sig_Allocator allocator,
         sig_dsp_FastLFSineOscillator signal);
 
+    [Const] sig_spec_Signal Smooth_spec();
     void Smooth_init(sig_dsp_Smooth signal, sig_SignalContext context);
     sig_dsp_Smooth Smooth_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1378,6 +1385,7 @@ interface Signals {
     void DCBlock_generate(any signal);
     void DCBlock_destroy(sig_Allocator allocator, sig_dsp_DCBlock signal);
 
+    [Const] sig_spec_Signal EMA_spec();
     void EMA_init(sig_dsp_EMA signal, sig_SignalContext context);
     sig_dsp_EMA EMA_new(sig_Allocator allocator, sig_SignalContext context);
     void EMA_generate(any signal);
@@ -1592,6 +1600,7 @@ interface Signals {
     void Chorus_generate(any signal);
     void Chorus_destroy(sig_Allocator allocator, sig_dsp_Chorus signal);
 
+    [Const] sig_spec_Signal LinearXFade_spec();
     sig_dsp_LinearXFade LinearXFade_new(sig_Allocator allocator,
         sig_SignalContext context);
     void LinearXFade_init(sig_dsp_LinearXFade signal,
@@ -1614,6 +1623,7 @@ interface Signals {
     void Calibrator_destroy(sig_Allocator allocator,
         sig_dsp_Calibrator signal);
 
+    [Const] sig_spec_Signal SineWavefolder_spec();
     sig_dsp_SineWavefolder SineWavefolder_new(sig_Allocator allocator,
         sig_SignalContext context);
     void SineWavefolder_init(sig_dsp_SineWavefolder signal,

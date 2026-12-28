@@ -188,6 +188,10 @@ public:
     }
 
 
+    const struct sig_spec_Signal* Sine_spec() {
+        return &sig_dsp_Sine_spec;
+    }
+
     struct sig_dsp_Sine* Sine_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -329,6 +333,10 @@ public:
         return sig_dsp_Invert_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Accumulate_spec() {
+        return &sig_dsp_Accumulate_spec;
+    }
+
     struct sig_dsp_Accumulate* Accumulate_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -347,6 +355,10 @@ public:
     void Accumulate_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Accumulate* self) {
         return sig_dsp_Accumulate_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* GatedTimer_spec() {
+        return &sig_dsp_GatedTimer_spec;
     }
 
     struct sig_dsp_GatedTimer* GatedTimer_new(
@@ -369,6 +381,10 @@ public:
         return sig_dsp_GatedTimer_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* TimedTriggerCounter_spec() {
+        return &sig_dsp_TimedTriggerCounter_spec;
+    }
+
     struct sig_dsp_TimedTriggerCounter* TimedTriggerCounter_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -388,6 +404,10 @@ public:
     void TimedTriggerCounter_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_TimedTriggerCounter* self) {
         return sig_dsp_TimedTriggerCounter_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* ToggleGate_spec() {
+        return &sig_dsp_ToggleGate_spec;
     }
 
     struct sig_dsp_ToggleGate* ToggleGate_new(
@@ -647,6 +667,10 @@ public:
         sig_dsp_FastLFSineOscillator_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Smooth_spec() {
+        return &sig_dsp_Smooth_spec;
+    }
+
     struct sig_dsp_Smooth* Smooth_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
         return sig_dsp_Smooth_new(allocator, context);
@@ -683,6 +707,10 @@ public:
     void DCBlock_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_DCBlock* self) {
         return sig_dsp_DCBlock_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* EMA_spec() {
+        return &sig_dsp_EMA_spec;
     }
 
     struct sig_dsp_EMA* EMA_new(struct sig_Allocator* allocator,
@@ -1356,6 +1384,10 @@ public:
         return sig_dsp_Chorus_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* LinearXFade_spec() {
+        return &sig_dsp_LinearXFade_spec;
+    }
+
     struct sig_dsp_LinearXFade* LinearXFade_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1409,6 +1441,10 @@ public:
     void Calibrator_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Calibrator* self) {
         return sig_dsp_Calibrator_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* SineWavefolder_spec() {
+        return &sig_dsp_SineWavefolder_spec;
     }
 
     struct sig_dsp_SineWavefolder* SineWavefolder_new(

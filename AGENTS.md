@@ -73,6 +73,10 @@ In `_generate` functions and other functions that process a block of samples, co
 
 Implement functionality test-first. Write one test at a time, watch it fail, and make it pass before writing the next. Tests assert observable behaviour, such as a function's return value or the samples a signal writes to its output buffers, and never internal state.
 
+Write expected values as literals that follow from the documented behaviour, such as an output of 0.999 after the 60 dB smoothing time. Do not reproduce the implementation in a test, either by calculating expected values with the same formula or by copying a Signal's internal wiring. A mistake in the implementation could then appear in the test too. If a test needs a calculation, put it in one shared helper.
+
+Name a test helper for everything it does. A helper that acts and then asserts says both, as in `setAndAssertSuccess`.
+
 ### Test procedure
 
 1. Add a test function whose body passes vacuously (e.g. `TEST_ASSERT(true)`) and register it in `main()` with `RUN_TEST`. Build and run the tests as described in [Build and test](#build-and-test), and confirm that the test appears in the output. Unity runs only registered tests, so this step catches a missing `RUN_TEST`.

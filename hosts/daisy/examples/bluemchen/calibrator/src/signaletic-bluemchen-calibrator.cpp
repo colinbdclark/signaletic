@@ -87,11 +87,6 @@ void buildSignalGraph(struct sig_SignalContext* context, struct sig_Status* stat
     encoderAccumulator = sig_dsp_Accumulate_new(&allocator, context);
     sig_List_append(&signals, encoderAccumulator, status);
     encoderAccumulator->parameters.accumulatorStart = 0.0f;
-    // Due to a bug in sig_dsp_Accumulate, we have to manually set
-    // the accumulator state. Signaletic needs dataflow support for
-    // parameters and connections!
-    encoderAccumulator->accumulator =
-        encoderAccumulator->parameters.accumulatorStart;
     encoderAccumulator->parameters.maxValue = 1.0f;
     encoderAccumulator->parameters.wrap = 1.0f;
     encoderAccumulator->inputs.source = encoderIn->outputs.increment;

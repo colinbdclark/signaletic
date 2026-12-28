@@ -7260,6 +7260,541 @@ void test_sig_dsp_Branch_unconnectedOnAndOffAreSilent(void) {
     testAssertBlockContainsValueOnly(0.0f, branch->outputs.main);
 }
 
+void test_sig_dsp_Sine(void) {
+    const float source[4] = {0.0f, sig_PI / 2.0f, -sig_PI / 2.0f, 1.0f};
+    const float expected[4] = {0.0f, 1.0f, -1.0f, 0.84147098f};
+    struct sig_dsp_Sine* sine = sig_dsp_Sine_new(&allocator, context);
+    sine->inputs.source = newPatternBlock(source);
+
+    sine->signal.generate(sine);
+
+    testAssertBlockRepeatsPattern(expected, sine->outputs.main);
+}
+
+void test_sig_dsp_Sine_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Sine* sine = sig_dsp_Sine_new(&allocator, context);
+
+    sine->signal.generate(sine);
+
+    testAssertBlockContainsValueOnly(0.0f, sine->outputs.main);
+}
+
+void test_sig_dsp_LinearXFade(void) {
+    const float left[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+    const float right[4] = {5.0f, 6.0f, 7.0f, 8.0f};
+    const float mix[4] = {-1.0f, 0.0f, 0.5f, 1.0f};
+    const float expected[4] = {1.0f, 4.0f, 6.0f, 8.0f};
+    struct sig_dsp_LinearXFade* fade = sig_dsp_LinearXFade_new(&allocator,
+        context);
+    fade->inputs.left = newPatternBlock(left);
+    fade->inputs.right = newPatternBlock(right);
+    fade->inputs.mix = newPatternBlock(mix);
+
+    fade->signal.generate(fade);
+
+    testAssertBlockRepeatsPattern(expected, fade->outputs.main);
+}
+
+void test_sig_dsp_LinearXFade_clampsMix(void) {
+    const float left[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    const float right[4] = {5.0f, 5.0f, 5.0f, 5.0f};
+    const float mix[4] = {-3.0f, -1.5f, 1.5f, 3.0f};
+    const float expected[4] = {1.0f, 1.0f, 5.0f, 5.0f};
+    struct sig_dsp_LinearXFade* fade = sig_dsp_LinearXFade_new(&allocator,
+        context);
+    fade->inputs.left = newPatternBlock(left);
+    fade->inputs.right = newPatternBlock(right);
+    fade->inputs.mix = newPatternBlock(mix);
+
+    fade->signal.generate(fade);
+
+    testAssertBlockRepeatsPattern(expected, fade->outputs.main);
+}
+
+void test_sig_dsp_LinearXFade_unconnectedMixIsCentered(void) {
+    struct sig_dsp_LinearXFade* fade = sig_dsp_LinearXFade_new(&allocator,
+        context);
+    fade->inputs.left = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        1.0f);
+    fade->inputs.right = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        5.0f);
+
+    fade->signal.generate(fade);
+
+    testAssertBlockContainsValueOnly(3.0f, fade->outputs.main);
+}
+
+void test_sig_dsp_LinearXFade_unconnectedLeftAndRightAreSilent(void) {
+    const float mix[4] = {-1.0f, 0.0f, 0.5f, 1.0f};
+    struct sig_dsp_LinearXFade* fade = sig_dsp_LinearXFade_new(&allocator,
+        context);
+    fade->inputs.mix = newPatternBlock(mix);
+
+    fade->signal.generate(fade);
+
+    testAssertBlockContainsValueOnly(0.0f, fade->outputs.main);
+}
+
+void test_sig_dsp_SineWavefolder(void) {
+    const float source[4] = {-0.5f, 0.25f, 0.5f, 1.0f};
+    const float gain[4] = {1.0f, 2.0f, 0.5f, 1.0f};
+    const float factor[4] = {sig_PI, sig_TWOPI, sig_PI, sig_PI / 2.0f};
+    const float expected[4] = {-1.5f, 2.25f, 1.0f, 2.0f};
+    struct sig_dsp_SineWavefolder* folder = sig_dsp_SineWavefolder_new(
+        &allocator, context);
+    folder->inputs.source = newPatternBlock(source);
+    folder->inputs.gain = newPatternBlock(gain);
+    folder->inputs.factor = newPatternBlock(factor);
+
+    folder->signal.generate(folder);
+
+    testAssertBlockRepeatsPattern(expected, folder->outputs.main);
+}
+
+void test_sig_dsp_SineWavefolder_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_SineWavefolder* folder = sig_dsp_SineWavefolder_new(
+        &allocator, context);
+    folder->inputs.gain = context->unity->outputs.main;
+    folder->inputs.factor = context->unity->outputs.main;
+
+    folder->signal.generate(folder);
+
+    testAssertBlockContainsValueOnly(0.0f, folder->outputs.main);
+}
+
+void test_sig_dsp_SineWavefolder_unconnectedGainDoesNotFold(void) {
+    struct sig_dsp_SineWavefolder* folder = sig_dsp_SineWavefolder_new(
+        &allocator, context);
+    folder->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+    folder->inputs.factor = context->unity->outputs.main;
+
+    folder->signal.generate(folder);
+
+    testAssertBlockContainsValueOnly(0.5f, folder->outputs.main);
+}
+
+void test_sig_dsp_SineWavefolder_unconnectedFactorDoesNotFold(void) {
+    struct sig_dsp_SineWavefolder* folder = sig_dsp_SineWavefolder_new(
+        &allocator, context);
+    folder->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+    folder->inputs.gain = context->unity->outputs.main;
+
+    folder->signal.generate(folder);
+
+    testAssertBlockContainsValueOnly(0.5f, folder->outputs.main);
+}
+
+void test_sig_dsp_EMA_stepResponse(void) {
+    const float expected[4] = {0.1f, 0.19f, 0.271f, 0.3439f};
+    struct sig_dsp_EMA* ema = sig_dsp_EMA_new(&allocator, context);
+    ema->inputs.source = context->unity->outputs.main;
+
+    ema->signal.generate(ema);
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(ema->outputs.main), 4);
+
+    // The second block continues from the end of the first.
+    ema->signal.generate(ema);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.9943f,
+        FLOAT_ARRAY(ema->outputs.main)[0]);
+}
+
+void test_sig_dsp_EMA_changesAlpha(void) {
+    const float source[4] = {-1.0f, 0.5f, 2.0f, -3.0f};
+    struct sig_dsp_EMA* ema = sig_dsp_EMA_new(&allocator, context);
+    ema->inputs.source = newPatternBlock(source);
+    ema->signal.generate(ema);
+
+    // An alpha of 1.0 does not filter.
+    ema->parameters.alpha = 1.0f;
+    ema->signal.generate(ema);
+
+    testAssertBlockRepeatsPattern(source, ema->outputs.main);
+}
+
+void test_sig_dsp_EMA_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_EMA* ema = sig_dsp_EMA_new(&allocator, context);
+
+    ema->signal.generate(ema);
+
+    testAssertBlockContainsValueOnly(0.0f, ema->outputs.main);
+}
+
+// Generates numBlocks blocks and asserts the value of the last sample.
+void generateAndAssertLastSample(float expected, size_t numBlocks,
+    void* signal, float_array_ptr output) {
+    for (size_t i = 0; i < numBlocks; i++) {
+        ((struct sig_dsp_Signal*) signal)->generate(signal);
+    }
+
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, expected,
+        FLOAT_ARRAY(output)[audioSettings->blockSize - 1]);
+}
+
+// The Smooth Signal must be at rest, and numBlocks must be
+// the even number of blocks in its smoothing time.
+void generateAndAssertSmoothStepResponse(struct sig_dsp_Smooth* smooth,
+    size_t numBlocks) {
+    smooth->inputs.source = context->unity->outputs.main;
+
+    // The output is 30 dB from its target after half of the smoothing time,
+    // and 60 dB from it after all of the smoothing time.
+    generateAndAssertLastSample(0.9684f, numBlocks / 2, smooth,
+        smooth->outputs.main);
+    generateAndAssertLastSample(0.999f, numBlocks / 2, smooth,
+        smooth->outputs.main);
+}
+
+void test_sig_dsp_Smooth_stepResponse(void) {
+    struct sig_dsp_Smooth* smooth = sig_dsp_Smooth_new(&allocator, context);
+
+    // The default time is 10 ms, and each block is 1 ms long.
+    generateAndAssertSmoothStepResponse(smooth, 10);
+}
+
+void test_sig_dsp_Smooth_changesTime(void) {
+    struct sig_dsp_Smooth* smooth = sig_dsp_Smooth_new(&allocator, context);
+    smooth->signal.generate(smooth);
+
+    smooth->parameters.time = 0.002f;
+
+    generateAndAssertSmoothStepResponse(smooth, 2);
+}
+
+void test_sig_dsp_Smooth_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Smooth* smooth = sig_dsp_Smooth_new(&allocator, context);
+
+    smooth->signal.generate(smooth);
+
+    testAssertBlockContainsValueOnly(0.0f, smooth->outputs.main);
+}
+
+void test_sig_dsp_ToggleGate(void) {
+    struct sig_dsp_ToggleGate* gate = sig_dsp_ToggleGate_new(&allocator,
+        context);
+    gate->inputs.trigger = sig_AudioBlock_newSilent(&allocator, audioSettings);
+    float* trigger = FLOAT_ARRAY(gate->inputs.trigger);
+    // This trigger is two samples long.
+    trigger[2] = 1.0f;
+    trigger[3] = 1.0f;
+    trigger[6] = 0.5f;
+    // This trigger rises from a negative value.
+    trigger[8] = -1.0f;
+    trigger[9] = 1.0f;
+
+    gate->signal.generate(gate);
+
+    const float expected[12] = {
+        0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f
+    };
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(gate->outputs.main),
+        12);
+}
+
+void test_sig_dsp_ToggleGate_continuesAcrossBlocks(void) {
+    struct sig_dsp_ToggleGate* gate = sig_dsp_ToggleGate_new(&allocator,
+        context);
+    gate->inputs.trigger = context->unity->outputs.main;
+    gate->signal.generate(gate);
+
+    // The trigger is still high, so the gate should stay open.
+    gate->signal.generate(gate);
+
+    testAssertBlockContainsValueOnly(1.0f, gate->outputs.main);
+}
+
+void test_sig_dsp_ToggleGate_unconnectedTriggerIsSilent(void) {
+    struct sig_dsp_ToggleGate* gate = sig_dsp_ToggleGate_new(&allocator,
+        context);
+
+    gate->signal.generate(gate);
+
+    testAssertBlockContainsValueOnly(0.0f, gate->outputs.main);
+}
+
+void generateAndAssertTriggerAt(size_t index, void* signal,
+    float_array_ptr output) {
+    float_array_ptr expected = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    FLOAT_ARRAY(expected)[index] = 1.0f;
+
+    ((struct sig_dsp_Signal*) signal)->generate(signal);
+
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(FLOAT_ARRAY(expected), FLOAT_ARRAY(output),
+        audioSettings->blockSize);
+}
+
+struct sig_dsp_GatedTimer* newGatedTimerWithDuration(float duration) {
+    struct sig_dsp_GatedTimer* timer = sig_dsp_GatedTimer_new(&allocator,
+        context);
+    timer->inputs.gate = sig_AudioBlock_newSilent(&allocator, audioSettings);
+    timer->inputs.duration = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, duration / audioSettings->sampleRate);
+
+    return timer;
+}
+
+void test_sig_dsp_GatedTimer_firesOncePerGate(void) {
+    struct sig_dsp_GatedTimer* timer = newGatedTimerWithDuration(4.0f);
+    sig_fillWithValue(timer->inputs.gate, 10, 1.0f);
+
+    generateAndAssertTriggerAt(3, timer, timer->outputs.main);
+}
+
+void test_sig_dsp_GatedTimer_loops(void) {
+    const float expected[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    struct sig_dsp_GatedTimer* timer = newGatedTimerWithDuration(4.0f);
+    timer->inputs.gate = context->unity->outputs.main;
+    timer->inputs.loop = context->unity->outputs.main;
+
+    timer->signal.generate(timer);
+
+    testAssertBlockRepeatsPattern(expected, timer->outputs.main);
+}
+
+void test_sig_dsp_GatedTimer_resetsWhenGateCloses(void) {
+    struct sig_dsp_GatedTimer* timer = newGatedTimerWithDuration(4.0f);
+    // The first gate closes before the timer has finished.
+    const float gate[12] = {
+        1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f
+    };
+    for (size_t i = 0; i < 12; i++) {
+        FLOAT_ARRAY(timer->inputs.gate)[i] = gate[i];
+    }
+
+    timer->signal.generate(timer);
+
+    const float expected[12] = {
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f
+    };
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(timer->outputs.main),
+        12);
+}
+
+void test_sig_dsp_GatedTimer_continuesAcrossBlocks(void) {
+    struct sig_dsp_GatedTimer* timer = newGatedTimerWithDuration(
+        (float) audioSettings->blockSize + 4.0f);
+    timer->inputs.gate = context->unity->outputs.main;
+
+    timer->signal.generate(timer);
+    testAssertBlockContainsValueOnly(0.0f, timer->outputs.main);
+
+    timer->signal.generate(timer);
+    const float expected[5] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(timer->outputs.main),
+        5);
+}
+
+void test_sig_dsp_GatedTimer_firesForEachOneSampleGate(void) {
+    const float gate[4] = {1.0f, 0.0f, 1.0f, 0.0f};
+    struct sig_dsp_GatedTimer* timer = newGatedTimerWithDuration(1.0f);
+    timer->inputs.gate = newPatternBlock(gate);
+
+    timer->signal.generate(timer);
+
+    testAssertBlockRepeatsPattern(gate, timer->outputs.main);
+}
+
+void test_sig_dsp_GatedTimer_roundsDurationToNearestSample(void) {
+    const float durations[3] = {7.0f, 7.25f, 7.75f};
+    const size_t expectedIndices[3] = {6, 6, 7};
+
+    for (size_t i = 0; i < 3; i++) {
+        struct sig_dsp_GatedTimer* timer = newGatedTimerWithDuration(
+            durations[i]);
+        timer->inputs.gate = context->unity->outputs.main;
+
+        generateAndAssertTriggerAt(expectedIndices[i], timer,
+            timer->outputs.main);
+    }
+}
+
+void test_sig_dsp_GatedTimer_unconnectedGateIsSilent(void) {
+    struct sig_dsp_GatedTimer* timer = sig_dsp_GatedTimer_new(&allocator,
+        context);
+
+    timer->signal.generate(timer);
+
+    testAssertBlockContainsValueOnly(0.0f, timer->outputs.main);
+}
+
+void test_sig_dsp_GatedTimer_unconnectedDurationFiresOncePerGate(void) {
+    const float gate[4] = {1.0f, 1.0f, 1.0f, 0.0f};
+    const float expected[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+    struct sig_dsp_GatedTimer* timer = sig_dsp_GatedTimer_new(&allocator,
+        context);
+    timer->inputs.gate = newPatternBlock(gate);
+
+    timer->signal.generate(timer);
+
+    testAssertBlockRepeatsPattern(expected, timer->outputs.main);
+}
+
+void test_sig_dsp_TimedTriggerCounter_continuesAcrossBlocks(void) {
+    struct sig_dsp_TimedTriggerCounter* counter =
+        sig_dsp_TimedTriggerCounter_new(&allocator, context);
+    counter->inputs.source = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    counter->inputs.duration = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, audioSettings->blockSize / audioSettings->sampleRate);
+    counter->inputs.count = context->unity->outputs.main;
+
+    FLOAT_ARRAY(counter->inputs.source)[4] = 1.0f;
+    counter->signal.generate(counter);
+    testAssertBlockContainsValueOnly(0.0f, counter->outputs.main);
+
+    counter->inputs.source = context->silence->outputs.main;
+    counter->signal.generate(counter);
+    const float expected[5] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected,
+        FLOAT_ARRAY(counter->outputs.main), 5);
+}
+
+void test_sig_dsp_TimedTriggerCounter_countsTriggerRisingFromNegative(void) {
+    struct sig_dsp_TimedTriggerCounter* counter =
+        sig_dsp_TimedTriggerCounter_new(&allocator, context);
+    counter->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, -1.0f);
+    counter->inputs.duration = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 4.0f / audioSettings->sampleRate);
+    counter->inputs.count = context->unity->outputs.main;
+
+    FLOAT_ARRAY(counter->inputs.source)[1] = 1.0f;
+    counter->signal.generate(counter);
+
+    const float expected[6] = {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected,
+        FLOAT_ARRAY(counter->outputs.main), 6);
+}
+
+void test_sig_dsp_TimedTriggerCounter_roundsDurationToNearestSample(void) {
+    const float durations[3] = {7.0f, 7.25f, 7.75f};
+    const size_t expectedIndices[3] = {6, 6, 7};
+
+    for (size_t i = 0; i < 3; i++) {
+        struct sig_dsp_TimedTriggerCounter* counter =
+            sig_dsp_TimedTriggerCounter_new(&allocator, context);
+        counter->inputs.source = sig_AudioBlock_newSilent(&allocator,
+            audioSettings);
+        FLOAT_ARRAY(counter->inputs.source)[0] = 1.0f;
+        counter->inputs.duration = sig_AudioBlock_newWithValue(&allocator,
+            audioSettings, durations[i] / audioSettings->sampleRate);
+        counter->inputs.count = context->unity->outputs.main;
+
+        generateAndAssertTriggerAt(expectedIndices[i], counter,
+            counter->outputs.main);
+    }
+}
+
+void test_sig_dsp_TimedTriggerCounter_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_TimedTriggerCounter* counter =
+        sig_dsp_TimedTriggerCounter_new(&allocator, context);
+
+    counter->signal.generate(counter);
+
+    testAssertBlockContainsValueOnly(0.0f, counter->outputs.main);
+}
+
+void test_sig_dsp_TimedTriggerCounter_unconnectedDurationAndCount(void) {
+    struct sig_dsp_TimedTriggerCounter* counter =
+        sig_dsp_TimedTriggerCounter_new(&allocator, context);
+    counter->inputs.source = context->unity->outputs.main;
+
+    counter->signal.generate(counter);
+
+    // No time is allowed and no triggers are required,
+    // so the counter should fire immediately.
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, FLOAT_ARRAY(counter->outputs.main)[0]);
+}
+
+void test_sig_dsp_Accumulate(void) {
+    // Only the first sample of each block is accumulated.
+    const float source[4] = {0.5f, 10.0f, 10.0f, 10.0f};
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+    accumulate->inputs.source = newPatternBlock(source);
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.5f, accumulate->outputs.main);
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(2.0f, accumulate->outputs.main);
+}
+
+void test_sig_dsp_Accumulate_startsAtAccumulatorStart(void) {
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+    accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+    accumulate->parameters.accumulatorStart = 0.25f;
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(0.75f, accumulate->outputs.main);
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.25f, accumulate->outputs.main);
+}
+
+void test_sig_dsp_Accumulate_resets(void) {
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+    accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+    accumulate->signal.generate(accumulate);
+
+    accumulate->inputs.reset = context->unity->outputs.main;
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
+
+    // The reset input is still high, so the accumulator should not reset again.
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.5f, accumulate->outputs.main);
+}
+
+void test_sig_dsp_Accumulate_wraps(void) {
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+    accumulate->parameters.wrap = 1.0f;
+    accumulate->parameters.maxValue = 2.0f;
+
+    accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.75f);
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.75f, accumulate->outputs.main);
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
+
+    accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, -0.75f);
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(2.0f, accumulate->outputs.main);
+}
+
+void test_sig_dsp_Accumulate_new_wrapsAtOne(void) {
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+    accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.75f);
+    accumulate->parameters.accumulatorStart = 0.0f;
+    accumulate->parameters.wrap = 1.0f;
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(0.75f, accumulate->outputs.main);
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(0.0f, accumulate->outputs.main);
+}
+
+void test_sig_dsp_Accumulate_unconnectedInputsAreSilent(void) {
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+
+    accumulate->signal.generate(accumulate);
+
+    testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
+}
+
 void test_sig_dsp_Abs_spec(void) {
     struct sig_dsp_Abs* abs = sig_dsp_Abs_new(&allocator, context);
     connectValueAndAssertSuccess(-6.0f, abs, "source");
@@ -7418,6 +7953,138 @@ void test_sig_dsp_Branch_spec(void) {
     testAssertBlockContainsValueOnly(3.0f, branch->outputs.main);
 
     TEST_ASSERT_EQUAL_STRING("sig.dsp.branch", sig_dsp_Branch_spec.name);
+}
+
+void test_sig_dsp_Sine_spec(void) {
+    struct sig_dsp_Sine* sine = sig_dsp_Sine_new(&allocator, context);
+    connectValueAndAssertSuccess(sig_PI / 2.0f, sine, "source");
+
+    sine->signal.generate(sine);
+
+    testAssertBlockContainsValueOnly(1.0f, sine->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.sine", sig_dsp_Sine_spec.name);
+}
+
+void test_sig_dsp_LinearXFade_spec(void) {
+    struct sig_dsp_LinearXFade* fade = sig_dsp_LinearXFade_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(2.0f, fade, "left");
+    connectValueAndAssertSuccess(4.0f, fade, "right");
+    connectValueAndAssertSuccess(0.5f, fade, "mix");
+
+    fade->signal.generate(fade);
+
+    testAssertBlockContainsValueOnly(3.5f, fade->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.linearXFade",
+        sig_dsp_LinearXFade_spec.name);
+}
+
+void test_sig_dsp_SineWavefolder_spec(void) {
+    struct sig_dsp_SineWavefolder* folder = sig_dsp_SineWavefolder_new(
+        &allocator, context);
+    connectValueAndAssertSuccess(0.5f, folder, "source");
+    connectValueAndAssertSuccess(2.0f, folder, "gain");
+    connectValueAndAssertSuccess(sig_PI, folder, "factor");
+
+    folder->signal.generate(folder);
+
+    testAssertBlockContainsValueOnly(2.5f, folder->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.sineWavefolder",
+        sig_dsp_SineWavefolder_spec.name);
+}
+
+void test_sig_dsp_EMA_spec(void) {
+    struct sig_dsp_EMA* ema = sig_dsp_EMA_new(&allocator, context);
+    connectValueAndAssertSuccess(4.0f, ema, "source");
+    setAndAssertSuccess(ema, "alpha", 0.5f);
+
+    ema->signal.generate(ema);
+
+    const float expected[4] = {2.0f, 3.0f, 3.5f, 3.75f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(ema->outputs.main), 4);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.ema", sig_dsp_EMA_spec.name);
+}
+
+void test_sig_dsp_Smooth_spec(void) {
+    struct sig_dsp_Smooth* smooth = sig_dsp_Smooth_new(&allocator, context);
+    connectValueAndAssertSuccess(1.0f, smooth, "source");
+    setAndAssertSuccess(smooth, "time", 1.0f / audioSettings->sampleRate);
+
+    smooth->signal.generate(smooth);
+
+    // Each sample is 60 dB closer to the source.
+    const float expected[2] = {0.999f, 0.999999f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(smooth->outputs.main),
+        2);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.smooth", sig_dsp_Smooth_spec.name);
+}
+
+void test_sig_dsp_ToggleGate_spec(void) {
+    struct sig_dsp_ToggleGate* gate = sig_dsp_ToggleGate_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(1.0f, gate, "trigger");
+
+    gate->signal.generate(gate);
+
+    testAssertBlockContainsValueOnly(1.0f, gate->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.toggleGate",
+        sig_dsp_ToggleGate_spec.name);
+}
+
+void test_sig_dsp_GatedTimer_spec(void) {
+    const float expected[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    struct sig_dsp_GatedTimer* timer = sig_dsp_GatedTimer_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(1.0f, timer, "gate");
+    connectValueAndAssertSuccess(4.0f / audioSettings->sampleRate, timer,
+        "duration");
+    connectValueAndAssertSuccess(1.0f, timer, "loop");
+
+    timer->signal.generate(timer);
+
+    testAssertBlockRepeatsPattern(expected, timer->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.gatedTimer",
+        sig_dsp_GatedTimer_spec.name);
+}
+
+void test_sig_dsp_TimedTriggerCounter_spec(void) {
+    struct sig_dsp_TimedTriggerCounter* counter =
+        sig_dsp_TimedTriggerCounter_new(&allocator, context);
+    struct sig_test_Amplifier* source = newAmplifier();
+    connectAndAssertSuccess(source, "main", counter, "source");
+    connectValueAndAssertSuccess(4.0f / audioSettings->sampleRate, counter,
+        "duration");
+    connectValueAndAssertSuccess(1.0f, counter, "count");
+
+    sig_fillWithSilence(source->outputs.main, audioSettings->blockSize);
+    FLOAT_ARRAY(source->outputs.main)[1] = 1.0f;
+    counter->signal.generate(counter);
+
+    const float expected[6] = {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected,
+        FLOAT_ARRAY(counter->outputs.main), 6);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.timedTriggerCounter",
+        sig_dsp_TimedTriggerCounter_spec.name);
+}
+
+void test_sig_dsp_Accumulate_spec(void) {
+    struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(1.0f, accumulate, "source");
+    connectValueAndAssertSuccess(1.0f, accumulate, "reset");
+    setAndAssertSuccess(accumulate, "accumulatorStart", 0.25f);
+    setAndAssertSuccess(accumulate, "wrap", 1.0f);
+    setAndAssertSuccess(accumulate, "maxValue", 2.0f);
+
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(0.25f, accumulate->outputs.main);
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(1.25f, accumulate->outputs.main);
+    accumulate->signal.generate(accumulate);
+    testAssertBlockContainsValueOnly(0.25f, accumulate->outputs.main);
+
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.accumulate",
+        sig_dsp_Accumulate_spec.name);
 }
 
 void test_sig_dsp_Dust_spec(void) {
@@ -7719,6 +8386,44 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Branch);
     RUN_TEST(test_sig_dsp_Branch_unconnectedConditionIsSilent);
     RUN_TEST(test_sig_dsp_Branch_unconnectedOnAndOffAreSilent);
+    RUN_TEST(test_sig_dsp_Sine);
+    RUN_TEST(test_sig_dsp_Sine_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_LinearXFade);
+    RUN_TEST(test_sig_dsp_LinearXFade_clampsMix);
+    RUN_TEST(test_sig_dsp_LinearXFade_unconnectedMixIsCentered);
+    RUN_TEST(test_sig_dsp_LinearXFade_unconnectedLeftAndRightAreSilent);
+    RUN_TEST(test_sig_dsp_SineWavefolder);
+    RUN_TEST(test_sig_dsp_SineWavefolder_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_SineWavefolder_unconnectedGainDoesNotFold);
+    RUN_TEST(test_sig_dsp_SineWavefolder_unconnectedFactorDoesNotFold);
+    RUN_TEST(test_sig_dsp_EMA_stepResponse);
+    RUN_TEST(test_sig_dsp_EMA_changesAlpha);
+    RUN_TEST(test_sig_dsp_EMA_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_Smooth_stepResponse);
+    RUN_TEST(test_sig_dsp_Smooth_changesTime);
+    RUN_TEST(test_sig_dsp_Smooth_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_ToggleGate);
+    RUN_TEST(test_sig_dsp_ToggleGate_continuesAcrossBlocks);
+    RUN_TEST(test_sig_dsp_ToggleGate_unconnectedTriggerIsSilent);
+    RUN_TEST(test_sig_dsp_GatedTimer_firesOncePerGate);
+    RUN_TEST(test_sig_dsp_GatedTimer_loops);
+    RUN_TEST(test_sig_dsp_GatedTimer_resetsWhenGateCloses);
+    RUN_TEST(test_sig_dsp_GatedTimer_continuesAcrossBlocks);
+    RUN_TEST(test_sig_dsp_GatedTimer_firesForEachOneSampleGate);
+    RUN_TEST(test_sig_dsp_GatedTimer_roundsDurationToNearestSample);
+    RUN_TEST(test_sig_dsp_GatedTimer_unconnectedGateIsSilent);
+    RUN_TEST(test_sig_dsp_GatedTimer_unconnectedDurationFiresOncePerGate);
+    RUN_TEST(test_sig_dsp_TimedTriggerCounter_continuesAcrossBlocks);
+    RUN_TEST(test_sig_dsp_TimedTriggerCounter_countsTriggerRisingFromNegative);
+    RUN_TEST(test_sig_dsp_TimedTriggerCounter_roundsDurationToNearestSample);
+    RUN_TEST(test_sig_dsp_TimedTriggerCounter_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_TimedTriggerCounter_unconnectedDurationAndCount);
+    RUN_TEST(test_sig_dsp_Accumulate);
+    RUN_TEST(test_sig_dsp_Accumulate_startsAtAccumulatorStart);
+    RUN_TEST(test_sig_dsp_Accumulate_resets);
+    RUN_TEST(test_sig_dsp_Accumulate_wraps);
+    RUN_TEST(test_sig_dsp_Accumulate_new_wrapsAtOne);
+    RUN_TEST(test_sig_dsp_Accumulate_unconnectedInputsAreSilent);
     RUN_TEST(test_sig_dsp_ScaleOffset_spec);
     RUN_TEST(test_sig_dsp_Add_spec);
     RUN_TEST(test_sig_dsp_Sub_spec);
@@ -7730,6 +8435,15 @@ int main(void) {
     RUN_TEST(test_sig_dsp_LinearToFreq_spec);
     RUN_TEST(test_sig_dsp_Tanh_spec);
     RUN_TEST(test_sig_dsp_Branch_spec);
+    RUN_TEST(test_sig_dsp_Sine_spec);
+    RUN_TEST(test_sig_dsp_LinearXFade_spec);
+    RUN_TEST(test_sig_dsp_SineWavefolder_spec);
+    RUN_TEST(test_sig_dsp_EMA_spec);
+    RUN_TEST(test_sig_dsp_Smooth_spec);
+    RUN_TEST(test_sig_dsp_ToggleGate_spec);
+    RUN_TEST(test_sig_dsp_GatedTimer_spec);
+    RUN_TEST(test_sig_dsp_TimedTriggerCounter_spec);
+    RUN_TEST(test_sig_dsp_Accumulate_spec);
     RUN_TEST(test_sig_dsp_Dust_spec);
     RUN_TEST(test_sig_dsp_TimedGate_spec);
 
