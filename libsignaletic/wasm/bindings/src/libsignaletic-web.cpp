@@ -690,6 +690,10 @@ public:
         return sig_dsp_Smooth_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* DCBlock_spec() {
+        return &sig_dsp_DCBlock_spec;
+    }
+
     struct sig_dsp_DCBlock* DCBlock_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
         return sig_dsp_DCBlock_new(allocator, context);
@@ -777,6 +781,10 @@ public:
     void Tanh_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Tanh* self) {
         return sig_dsp_Tanh_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* SoftClip_spec() {
+        return &sig_dsp_SoftClip_spec;
     }
 
     struct sig_dsp_SoftClip* SoftClip_new(struct sig_Allocator* allocator,
@@ -919,6 +927,10 @@ public:
         return sig_dsp_DustGate_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* ClockSource_spec() {
+        return &sig_dsp_ClockSource_spec;
+    }
+
     void ClockSource_init(struct sig_dsp_ClockSource* self,
         struct sig_SignalContext* context) {
         sig_dsp_ClockSource_init(self, context);
@@ -952,6 +964,10 @@ public:
         sig_dsp_ClockDetector_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
+    const struct sig_spec_Signal* ClockDetector_spec() {
+        return &sig_dsp_ClockDetector_spec;
+    }
+
     struct sig_dsp_ClockDetector* ClockDetector_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -970,6 +986,10 @@ public:
     void ClockDetector_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_ClockDetector* self) {
         return sig_dsp_ClockDetector_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* ClockPhasor_spec() {
+        return &sig_dsp_ClockPhasor_spec;
     }
 
     void ClockPhasor_init(struct sig_dsp_ClockPhasor* self,
@@ -1423,6 +1443,10 @@ public:
         return sig_dsp_Calibrator_fitValueToCalibrationData(x, nodes, numNodes);
     }
 
+    const struct sig_spec_Signal* Calibrator_spec() {
+        return &sig_dsp_Calibrator_spec;
+    }
+
     struct sig_dsp_Calibrator* Calibrator_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1467,6 +1491,10 @@ public:
         return sig_dsp_SineWavefolder_destroy(allocator, self);
     }
 
+
+    const struct sig_spec_Signal* NoiseGate_spec() {
+        return &sig_dsp_NoiseGate_spec;
+    }
 
     struct sig_dsp_NoiseGate* NoiseGate_new(
         struct sig_Allocator* allocator,

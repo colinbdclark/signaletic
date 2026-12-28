@@ -1379,6 +1379,7 @@ interface Signals {
     void Smooth_generate(any signal);
     void Smooth_destroy(sig_Allocator allocator, sig_dsp_Smooth signal);
 
+    [Const] sig_spec_Signal DCBlock_spec();
     void DCBlock_init(sig_dsp_DCBlock signal, sig_SignalContext context);
     sig_dsp_DCBlock DCBlock_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1397,6 +1398,7 @@ interface Signals {
     void Tanh_generate(any signal);
     void Tanh_destroy(sig_Allocator allocator, sig_dsp_Tanh signal);
 
+    [Const] sig_spec_Signal SoftClip_spec();
     void SoftClip_init(sig_dsp_SoftClip signal, sig_SignalContext context);
     sig_dsp_SoftClip SoftClip_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1440,6 +1442,7 @@ interface Signals {
     void DustGate_generate(any signal);
     void DustGate_destroy(sig_Allocator allocator, sig_dsp_DustGate signal);
 
+    [Const] sig_spec_Signal ClockSource_spec();
     void ClockSource_init(sig_dsp_ClockSource signal,
         sig_SignalContext context);
     sig_dsp_ClockSource ClockSource_new(sig_Allocator allocator,
@@ -1452,6 +1455,7 @@ interface Signals {
         sig_AudioSettings audioSettings, sig_dsp_ClockDetector_Outputs outputs);
     void ClockDetector_Outputs_destroyAudioBlocks(sig_Allocator allocator,
         sig_dsp_ClockDetector_Outputs outputs);
+    [Const] sig_spec_Signal ClockDetector_spec();
     void ClockDetector_init(sig_dsp_ClockDetector signal,
         sig_SignalContext context);
     sig_dsp_ClockDetector ClockDetector_new(sig_Allocator allocator,
@@ -1460,6 +1464,7 @@ interface Signals {
     void ClockDetector_destroy(sig_Allocator allocator,
         sig_dsp_ClockDetector signal);
 
+    [Const] sig_spec_Signal ClockPhasor_spec();
     void ClockPhasor_init(sig_dsp_ClockPhasor signal,
         sig_SignalContext context);
     sig_dsp_ClockPhasor ClockPhasor_new(sig_Allocator allocator,
@@ -1615,6 +1620,7 @@ interface Signals {
         sig_dsp_Calibrator_Node nodes, unsigned long numNodes);
     float Calibrator_fitValueToCalibrationData(float x,
         sig_dsp_Calibrator_Node nodes, unsigned long numNodes);
+    [Const] sig_spec_Signal Calibrator_spec();
     sig_dsp_Calibrator Calibrator_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Calibrator_init(sig_dsp_Calibrator signal,
@@ -1632,6 +1638,7 @@ interface Signals {
     void SineWavefolder_destroy(sig_Allocator allocator,
         sig_dsp_SineWavefolder signal);
 
+    [Const] sig_spec_Signal NoiseGate_spec();
     sig_dsp_NoiseGate NoiseGate_new(
         sig_Allocator allocator, sig_SignalContext context);
     void NoiseGate_init(sig_dsp_NoiseGate signal,

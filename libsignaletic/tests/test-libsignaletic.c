@@ -7795,6 +7795,517 @@ void test_sig_dsp_Accumulate_unconnectedInputsAreSilent(void) {
     testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
 }
 
+void test_sig_dsp_DCBlock_stepResponse(void) {
+    struct sig_dsp_DCBlock* dcBlock = sig_dsp_DCBlock_new(&allocator, context);
+    dcBlock->inputs.source = context->unity->outputs.main;
+
+    // At the default frequency of 2 Hz,
+    // the output falls to 37 percent of the source in 80 ms.
+    generateAndAssertLastSample(0.366f, 80, dcBlock, dcBlock->outputs.main);
+}
+
+void test_sig_dsp_DCBlock_changesFrequency(void) {
+    struct sig_dsp_DCBlock* dcBlock = sig_dsp_DCBlock_new(&allocator, context);
+    dcBlock->signal.generate(dcBlock);
+
+    dcBlock->inputs.source = context->unity->outputs.main;
+    dcBlock->parameters.frequency = 20.0f;
+
+    // The output falls ten times faster than it does at 2 Hz.
+    generateAndAssertLastSample(0.3664f, 8, dcBlock, dcBlock->outputs.main);
+}
+
+void test_sig_dsp_DCBlock_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_DCBlock* dcBlock = sig_dsp_DCBlock_new(&allocator, context);
+
+    dcBlock->signal.generate(dcBlock);
+
+    testAssertBlockContainsValueOnly(0.0f, dcBlock->outputs.main);
+}
+
+void test_sig_dsp_NoiseGate(void) {
+    const float source[4] = {0.5f, 0.25f, 0.75f, 1.0f};
+    const float threshold[4] = {0.5f, 0.5f, 0.25f, 2.0f};
+    const float expected[4] = {0.5f, 0.0f, 0.75f, 0.0f};
+    struct sig_dsp_NoiseGate* noiseGate = sig_dsp_NoiseGate_new(&allocator,
+        context);
+    noiseGate->inputs.source = newPatternBlock(source);
+    noiseGate->inputs.threshold = newPatternBlock(threshold);
+
+    noiseGate->signal.generate(noiseGate);
+
+    testAssertBlockRepeatsPattern(expected, noiseGate->outputs.main);
+}
+
+void test_sig_dsp_NoiseGate_comparesMagnitude(void) {
+    const float source[4] = {0.5f, -0.5f, 0.25f, -0.25f};
+    const float expected[4] = {0.5f, -0.5f, 0.0f, 0.0f};
+    struct sig_dsp_NoiseGate* noiseGate = sig_dsp_NoiseGate_new(&allocator,
+        context);
+    noiseGate->inputs.source = newPatternBlock(source);
+    noiseGate->inputs.threshold = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.4f);
+
+    noiseGate->signal.generate(noiseGate);
+
+    testAssertBlockRepeatsPattern(expected, noiseGate->outputs.main);
+}
+
+void test_sig_dsp_NoiseGate_changesScaleAndOffset(void) {
+    const float source[4] = {0.5f, 0.25f, 0.75f, 1.0f};
+    const float expected[4] = {2.0f, 0.0f, 2.5f, 3.0f};
+    struct sig_dsp_NoiseGate* noiseGate = sig_dsp_NoiseGate_new(&allocator,
+        context);
+    noiseGate->inputs.source = newPatternBlock(source);
+    noiseGate->inputs.threshold = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+    noiseGate->signal.generate(noiseGate);
+
+    noiseGate->parameters.scale = 2.0f;
+    noiseGate->parameters.offset = 1.0f;
+    noiseGate->signal.generate(noiseGate);
+
+    testAssertBlockRepeatsPattern(expected, noiseGate->outputs.main);
+}
+
+void test_sig_dsp_NoiseGate_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_NoiseGate* noiseGate = sig_dsp_NoiseGate_new(&allocator,
+        context);
+
+    noiseGate->signal.generate(noiseGate);
+
+    testAssertBlockContainsValueOnly(0.0f, noiseGate->outputs.main);
+}
+
+void test_sig_dsp_SoftClip_new_compressesAboveDefaultThreshold(void) {
+    const float source[4] = {0.8f, 0.9f, -0.8f, -0.9f};
+    struct sig_dsp_SoftClip* softClip = sig_dsp_SoftClip_new(&allocator,
+        context);
+    softClip->inputs.source = newPatternBlock(source);
+
+    softClip->signal.generate(softClip);
+
+    float* out = FLOAT_ARRAY(softClip->outputs.main);
+    TEST_ASSERT_EQUAL_FLOAT(0.8f, out[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0005f, 0.8932f, out[1]);
+    TEST_ASSERT_EQUAL_FLOAT(-0.8f, out[2]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0005f, -0.8932f, out[3]);
+}
+
+void test_sig_dsp_SoftClip_changesThreshold(void) {
+    struct sig_dsp_SoftClip* softClip = sig_dsp_SoftClip_new(&allocator,
+        context);
+    softClip->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.75f);
+    softClip->signal.generate(softClip);
+    testAssertBlockContainsValueOnly(0.75f, softClip->outputs.main);
+
+    softClip->parameters.threshold = 0.5f;
+    softClip->signal.generate(softClip);
+
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.731f,
+        FLOAT_ARRAY(softClip->outputs.main)[0]);
+}
+
+void test_sig_dsp_SoftClip_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_SoftClip* softClip = sig_dsp_SoftClip_new(&allocator,
+        context);
+
+    softClip->signal.generate(softClip);
+
+    testAssertBlockContainsValueOnly(0.0f, softClip->outputs.main);
+}
+
+// Creates a block with a one-sample pulse at the start of each period.
+float_array_ptr newPulseBlock(size_t period, float value) {
+    float_array_ptr block = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    for (size_t i = 0; i < audioSettings->blockSize; i += period) {
+        FLOAT_ARRAY(block)[i] = value;
+    }
+
+    return block;
+}
+
+void test_sig_dsp_ClockDetector_detectsFromSecondPulse(void) {
+    struct sig_dsp_ClockDetector* detector = sig_dsp_ClockDetector_new(
+        &allocator, context);
+    detector->inputs.source = newPulseBlock(24, 1.0f);
+
+    detector->signal.generate(detector);
+
+    testAssertBufferContainsValueOnly(&allocator, 0.0f,
+        detector->outputs.main, 24);
+    testAssertBufferContainsValueOnly(&allocator, 0.0f,
+        detector->outputs.bpm, 24);
+    testAssertBufferContainsValueOnly(&allocator, 2000.0f,
+        &FLOAT_ARRAY(detector->outputs.main)[24], 24);
+    testAssertBufferContainsValueOnly(&allocator, 120000.0f,
+        &FLOAT_ARRAY(detector->outputs.bpm)[24], 24);
+}
+
+void test_sig_dsp_ClockDetector_new_ignoresPulsesBelowThreshold(void) {
+    struct sig_dsp_ClockDetector* detector = sig_dsp_ClockDetector_new(
+        &allocator, context);
+
+    detector->inputs.source = newPulseBlock(24, 0.039f);
+    detector->signal.generate(detector);
+    testAssertBlockContainsValueOnly(0.0f, detector->outputs.main);
+
+    detector->inputs.source = newPulseBlock(24, 0.04f);
+    generateAndAssertLastSample(2000.0f, 1, detector, detector->outputs.main);
+}
+
+void test_sig_dsp_ClockDetector_changesThreshold(void) {
+    struct sig_dsp_ClockDetector* detector = sig_dsp_ClockDetector_new(
+        &allocator, context);
+    detector->inputs.source = newPulseBlock(24, 0.03f);
+    detector->signal.generate(detector);
+
+    detector->parameters.threshold = 0.02f;
+
+    generateAndAssertLastSample(2000.0f, 1, detector, detector->outputs.main);
+}
+
+void test_sig_dsp_ClockDetector_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_ClockDetector* detector = sig_dsp_ClockDetector_new(
+        &allocator, context);
+
+    detector->signal.generate(detector);
+
+    testAssertBlockContainsValueOnly(0.0f, detector->outputs.main);
+    testAssertBlockContainsValueOnly(0.0f, detector->outputs.bpm);
+}
+
+void generateAndAssertPulses(size_t expectedNumPulses,
+    size_t expectedNumHighSamples, void* signal, float_array_ptr output) {
+    ((struct sig_dsp_Signal*) signal)->generate(signal);
+
+    const size_t blockSize = audioSettings->blockSize;
+    size_t numPulses = 0;
+    size_t numHighSamples = 0;
+    float previous = FLOAT_ARRAY(output)[blockSize - 1];
+    for (size_t i = 0; i < blockSize; i++) {
+        float sample = FLOAT_ARRAY(output)[i];
+        TEST_ASSERT_TRUE(sample == 0.0f || sample == 1.0f);
+        numPulses += sample > previous ? 1 : 0;
+        numHighSamples += sample > 0.0f ? 1 : 0;
+        previous = sample;
+    }
+
+    TEST_ASSERT_EQUAL_size_t(expectedNumPulses, numPulses);
+    TEST_ASSERT_EQUAL_size_t(expectedNumHighSamples, numHighSamples);
+}
+
+struct sig_dsp_ClockSource* newTappedClockSource(const size_t* taps,
+    size_t numTaps) {
+    struct sig_dsp_ClockSource* clock = sig_dsp_ClockSource_new(&allocator,
+        context);
+    clock->inputs.tap = sig_AudioBlock_newSilent(&allocator, audioSettings);
+    for (size_t i = 0; i < numTaps; i++) {
+        FLOAT_ARRAY(clock->inputs.tap)[taps[i]] = 1.0f;
+    }
+
+    clock->signal.generate(clock);
+    clock->inputs.tap = context->silence->outputs.main;
+
+    return clock;
+}
+
+void test_sig_dsp_ClockSource_outputsPulses(void) {
+    const float pulse[4] = {0.5f, 2.0f, 0.0f, -1.0f};
+    const float expected[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+    struct sig_dsp_ClockSource* clock = sig_dsp_ClockSource_new(&allocator,
+        context);
+    clock->inputs.pulse = newPatternBlock(pulse);
+
+    clock->signal.generate(clock);
+
+    testAssertBlockRepeatsPattern(expected, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_outputsTappedTempo(void) {
+    const size_t taps[2] = {0, 8};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 2);
+
+    // There is a pulse every eight samples,
+    // and each is a quarter of that length.
+    generateAndAssertPulses(6, 12, clock, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_tappedPulsesStartOnBeat(void) {
+    const size_t taps[2] = {0, 8};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 2);
+
+    // The first pulse starts with the second tap.
+    const float expected[24] = {
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f
+    };
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(clock->outputs.main),
+        24);
+}
+
+void test_sig_dsp_ClockSource_oneTapIsSilent(void) {
+    const size_t taps[1] = {0};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 1);
+    testAssertBlockContainsValueOnly(0.0f, clock->outputs.main);
+
+    clock->signal.generate(clock);
+
+    testAssertBlockContainsValueOnly(0.0f, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_averagesThirdTap(void) {
+    // The taps are 10 and then 14 samples apart.
+    const size_t taps[3] = {0, 10, 24};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 3);
+
+    // There is a pulse every 12 samples.
+    generateAndAssertPulses(4, 12, clock, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_thirdTapDoesNotRepeatPulse(void) {
+    const size_t taps[2] = {0, 39};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 2);
+    float_array_ptr tap = sig_AudioBlock_newSilent(&allocator, audioSettings);
+    clock->inputs.tap = tap;
+
+    // The third tap comes just after a pulse has ended, and slows the tempo.
+    FLOAT_ARRAY(tap)[40] = 1.0f;
+    clock->signal.generate(clock);
+
+    float_array_ptr expected = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    sig_fillWithValue(&FLOAT_ARRAY(expected)[30], 9, 1.0f);
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(FLOAT_ARRAY(expected),
+        FLOAT_ARRAY(clock->outputs.main), audioSettings->blockSize);
+}
+
+void test_sig_dsp_ClockSource_ignoresLateThirdTap(void) {
+    // The third tap comes more than one and a half beats after the second.
+    const size_t taps[3] = {0, 8, 32};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 3);
+
+    generateAndAssertPulses(6, 12, clock, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_pulseReplacesTappedTempo(void) {
+    const size_t taps[2] = {0, 8};
+    struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 2);
+
+    clock->inputs.pulse = newPulseBlock(audioSettings->blockSize, 1.0f);
+
+    generateAndAssertTriggerAt(0, clock, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_new_ignoresPulsesBelowThreshold(void) {
+    struct sig_dsp_ClockSource* clock = sig_dsp_ClockSource_new(&allocator,
+        context);
+
+    clock->inputs.pulse = newPulseBlock(24, 0.039f);
+    clock->signal.generate(clock);
+    testAssertBlockContainsValueOnly(0.0f, clock->outputs.main);
+
+    clock->inputs.pulse = newPulseBlock(24, 0.04f);
+    generateAndAssertPulses(2, 2, clock, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_changesThreshold(void) {
+    struct sig_dsp_ClockSource* clock = sig_dsp_ClockSource_new(&allocator,
+        context);
+    clock->inputs.pulse = newPulseBlock(24, 0.03f);
+    clock->signal.generate(clock);
+
+    clock->parameters.threshold = 0.02f;
+
+    generateAndAssertPulses(2, 2, clock, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockSource_unconnectedInputsAreSilent(void) {
+    struct sig_dsp_ClockSource* clock = sig_dsp_ClockSource_new(&allocator,
+        context);
+
+    clock->signal.generate(clock);
+
+    testAssertBlockContainsValueOnly(0.0f, clock->outputs.main);
+}
+
+void test_sig_dsp_ClockPhasor_new_ignoresPulsesBelowThreshold(void) {
+    struct sig_dsp_ClockPhasor* phasor = sig_dsp_ClockPhasor_new(&allocator,
+        context);
+
+    phasor->inputs.pulse = newPulseBlock(8, 0.039f);
+    phasor->signal.generate(phasor);
+    testAssertBlockContainsValueOnly(0.0f, phasor->outputs.main);
+
+    // The block ends seven eighths of the way through a cycle.
+    phasor->inputs.pulse = newPulseBlock(8, 0.04f);
+    generateAndAssertLastSample(0.875f, 1, phasor, phasor->outputs.main);
+}
+
+void test_sig_dsp_ClockPhasor_changesThreshold(void) {
+    struct sig_dsp_ClockPhasor* phasor = sig_dsp_ClockPhasor_new(&allocator,
+        context);
+    phasor->inputs.pulse = newPulseBlock(8, 0.03f);
+    phasor->signal.generate(phasor);
+
+    phasor->parameters.threshold = 0.02f;
+
+    generateAndAssertLastSample(0.875f, 1, phasor, phasor->outputs.main);
+}
+
+void test_sig_dsp_ClockPhasor_unconnectedPulseIsSilent(void) {
+    struct sig_dsp_ClockPhasor* phasor = sig_dsp_ClockPhasor_new(&allocator,
+        context);
+
+    phasor->signal.generate(phasor);
+
+    testAssertBlockContainsValueOnly(0.0f, phasor->outputs.main);
+}
+
+void test_sig_dsp_Calibrator_new_doesNotChangeSource(void) {
+    const float source[4] = {-0.5f, 0.5f, 3.25f, 5.0f};
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    calibrator->inputs.source = newPatternBlock(source);
+
+    calibrator->signal.generate(calibrator);
+
+    testAssertBlockRepeatsPattern(source, calibrator->outputs.main);
+}
+
+// Records a block of the source, and then closes the gate.
+void recordCalibrationBlock(struct sig_dsp_Calibrator* calibrator,
+    float_array_ptr source) {
+    calibrator->inputs.source = source;
+    calibrator->inputs.gate = context->unity->outputs.main;
+    calibrator->signal.generate(calibrator);
+    calibrator->inputs.gate = context->silence->outputs.main;
+    calibrator->signal.generate(calibrator);
+}
+
+// Records the values for 0, 1, 2, 3, 4, and 4.75 volts.
+void recordCalibration(struct sig_dsp_Calibrator* calibrator,
+    const float values[6]) {
+    for (size_t i = 0; i < 6; i++) {
+        recordCalibrationBlock(calibrator, sig_AudioBlock_newWithValue(
+            &allocator, audioSettings, values[i]));
+    }
+}
+
+void generateAndAssertCalibratedValues(const float expected[4],
+    struct sig_dsp_Calibrator* calibrator, const float source[4]) {
+    calibrator->inputs.source = newPatternBlock(source);
+    calibrator->signal.generate(calibrator);
+
+    for (size_t i = 0; i < 4; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(0.0001f, expected[i],
+            FLOAT_ARRAY(calibrator->outputs.main)[i]);
+    }
+}
+
+void recordAndAssertCalibration(struct sig_dsp_Calibrator* calibrator) {
+    const float recorded[6] = {0.1f, 1.2f, 2.0f, 2.9f, 4.1f, 4.9f};
+    recordCalibration(calibrator, recorded);
+
+    // Two of these values are halfway between recorded values.
+    const float source[4] = {0.1f, 0.65f, 2.45f, 4.9f};
+    const float expected[4] = {0.0f, 0.5f, 2.5f, 4.75f};
+    generateAndAssertCalibratedValues(expected, calibrator, source);
+}
+
+void test_sig_dsp_Calibrator_calibratesSource(void) {
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+
+    recordAndAssertCalibration(calibrator);
+}
+
+void test_sig_dsp_Calibrator_replacesPreviousCalibration(void) {
+    // Some of these values are lower than the new ones, and some are higher.
+    const float previous[6] = {-1.0f, 0.0f, 1.0f, 4.0f, 5.0f, 5.75f};
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    recordCalibration(calibrator, previous);
+
+    recordAndAssertCalibration(calibrator);
+}
+
+void test_sig_dsp_Calibrator_ignoresHighestAndLowestValues(void) {
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    float_array_ptr source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.1f);
+    FLOAT_ARRAY(source)[10] = -3.0f;
+    FLOAT_ARRAY(source)[20] = 5.0f;
+
+    recordCalibrationBlock(calibrator, source);
+
+    // The other values were all 0.1, which is now 0 volts.
+    generateAndAssertLastSample(0.0f, 1, calibrator,
+        calibrator->outputs.main);
+}
+
+void test_sig_dsp_Calibrator_averagesShortRecordings(void) {
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    calibrator->inputs.source = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    calibrator->inputs.gate = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    float* source = FLOAT_ARRAY(calibrator->inputs.source);
+    float* gate = FLOAT_ARRAY(calibrator->inputs.gate);
+    // The recording for 0 volts is one sample long.
+    source[0] = 0.1f;
+    gate[0] = 1.0f;
+    // The recording for 1 volt is two samples long, and averages 1.2.
+    source[2] = 1.1f;
+    source[3] = 1.3f;
+    gate[2] = 1.0f;
+    gate[3] = 1.0f;
+    calibrator->signal.generate(calibrator);
+    calibrator->inputs.gate = context->silence->outputs.main;
+
+    const float recorded[4] = {0.1f, 0.65f, 1.2f, 1.2f};
+    const float expected[4] = {0.0f, 0.5f, 1.0f, 1.0f};
+    generateAndAssertCalibratedValues(expected, calibrator, recorded);
+}
+
+void test_sig_dsp_Calibrator_offsetsSourceOutsideRecordedRange(void) {
+    const float recorded[6] = {0.1f, 1.2f, 2.0f, 2.9f, 4.1f, 4.9f};
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    recordCalibration(calibrator, recorded);
+
+    // 0 volts was recorded as 0.1, and 4.75 volts as 4.9.
+    const float source[4] = {-0.4f, 0.05f, 5.0f, 5.9f};
+    const float expected[4] = {-0.5f, -0.05f, 4.85f, 5.75f};
+    generateAndAssertCalibratedValues(expected, calibrator, source);
+}
+
+void test_sig_dsp_Calibrator_offsetsSourceOutsideEqualReadings(void) {
+    // The first two readings are equal, and so are the last two.
+    const float recorded[6] = {1.0f, 1.0f, 2.0f, 3.0f, 4.0f, 4.0f};
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    recordCalibration(calibrator, recorded);
+
+    const float source[4] = {0.9f, 1.5f, 3.5f, 4.5f};
+    const float expected[4] = {-0.1f, 1.5f, 3.5f, 5.25f};
+    generateAndAssertCalibratedValues(expected, calibrator, source);
+}
+
+void test_sig_dsp_Calibrator_unconnectedSourceIsSilent(void) {
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+
+    calibrator->signal.generate(calibrator);
+
+    testAssertBlockContainsValueOnly(0.0f, calibrator->outputs.main);
+}
+
 void test_sig_dsp_Abs_spec(void) {
     struct sig_dsp_Abs* abs = sig_dsp_Abs_new(&allocator, context);
     connectValueAndAssertSuccess(-6.0f, abs, "source");
@@ -8085,6 +8596,117 @@ void test_sig_dsp_Accumulate_spec(void) {
 
     TEST_ASSERT_EQUAL_STRING("sig.dsp.accumulate",
         sig_dsp_Accumulate_spec.name);
+}
+
+void test_sig_dsp_DCBlock_spec(void) {
+    struct sig_dsp_DCBlock* dcBlock = sig_dsp_DCBlock_new(&allocator, context);
+    connectValueAndAssertSuccess(1.0f, dcBlock, "source");
+    setAndAssertSuccess(dcBlock, "frequency", 3819.7186f);
+
+    dcBlock->signal.generate(dcBlock);
+
+    // At this frequency, each sample is half of the previous one.
+    const float expected[3] = {1.0f, 0.5f, 0.25f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected,
+        FLOAT_ARRAY(dcBlock->outputs.main), 3);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.dcBlock", sig_dsp_DCBlock_spec.name);
+}
+
+void test_sig_dsp_NoiseGate_spec(void) {
+    struct sig_dsp_NoiseGate* noiseGate = sig_dsp_NoiseGate_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(0.5f, noiseGate, "source");
+    connectValueAndAssertSuccess(0.25f, noiseGate, "threshold");
+    setAndAssertSuccess(noiseGate, "scale", 3.0f);
+    setAndAssertSuccess(noiseGate, "offset", 1.0f);
+
+    noiseGate->signal.generate(noiseGate);
+    testAssertBlockContainsValueOnly(2.5f, noiseGate->outputs.main);
+
+    connectValueAndAssertSuccess(0.75f, noiseGate, "threshold");
+    noiseGate->signal.generate(noiseGate);
+    testAssertBlockContainsValueOnly(0.0f, noiseGate->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.noiseGate",
+        sig_dsp_NoiseGate_spec.name);
+}
+
+void test_sig_dsp_SoftClip_spec(void) {
+    struct sig_dsp_SoftClip* softClip = sig_dsp_SoftClip_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(0.9f, softClip, "source");
+    setAndAssertSuccess(softClip, "threshold", 0.95f);
+
+    softClip->signal.generate(softClip);
+
+    testAssertBlockContainsValueOnly(0.9f, softClip->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.softClip", sig_dsp_SoftClip_spec.name);
+}
+
+void test_sig_dsp_ClockDetector_spec(void) {
+    struct sig_dsp_ClockDetector* detector = sig_dsp_ClockDetector_new(
+        &allocator, context);
+    struct sig_test_Amplifier* source = newAmplifier();
+    source->outputs.main = newPulseBlock(24, 0.03f);
+    struct sig_test_Amplifier* reader = newAmplifier();
+    connectAndAssertSuccess(source, "main", detector, "source");
+    setAndAssertSuccess(detector, "threshold", 0.02f);
+    connectAndAssertSuccess(detector, "bpm", reader, "source");
+    connectAndAssertSuccess(detector, "main", reader, "gain");
+
+    generateAndAssertLastSample(2000.0f, 1, detector, reader->inputs.gain);
+
+    TEST_ASSERT_EQUAL_FLOAT(120000.0f,
+        FLOAT_ARRAY(reader->inputs.source)[audioSettings->blockSize - 1]);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.clockDetector",
+        sig_dsp_ClockDetector_spec.name);
+}
+
+void test_sig_dsp_ClockSource_spec(void) {
+    struct sig_dsp_ClockSource* clock = sig_dsp_ClockSource_new(&allocator,
+        context);
+    struct sig_test_Amplifier* tap = newAmplifier();
+    tap->outputs.main = newPulseBlock(8, 0.03f);
+    connectAndAssertSuccess(tap, "main", clock, "tap");
+    setAndAssertSuccess(clock, "threshold", 0.02f);
+
+    clock->signal.generate(clock);
+    generateAndAssertPulses(6, 12, clock, clock->outputs.main);
+
+    connectValueAndAssertSuccess(0.03f, clock, "pulse");
+    clock->signal.generate(clock);
+    testAssertBlockContainsValueOnly(1.0f, clock->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.clockSource",
+        sig_dsp_ClockSource_spec.name);
+}
+
+void test_sig_dsp_ClockPhasor_spec(void) {
+    struct sig_dsp_ClockPhasor* phasor = sig_dsp_ClockPhasor_new(&allocator,
+        context);
+    struct sig_test_Amplifier* pulse = newAmplifier();
+    pulse->outputs.main = newPulseBlock(8, 0.03f);
+    connectAndAssertSuccess(pulse, "main", phasor, "pulse");
+    setAndAssertSuccess(phasor, "threshold", 0.02f);
+
+    generateAndAssertLastSample(0.875f, 1, phasor, phasor->outputs.main);
+
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.clockPhasor",
+        sig_dsp_ClockPhasor_spec.name);
+}
+
+void test_sig_dsp_Calibrator_spec(void) {
+    struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(0.1f, calibrator, "source");
+    connectValueAndAssertSuccess(1.0f, calibrator, "gate");
+    calibrator->signal.generate(calibrator);
+    connectValueAndAssertSuccess(0.0f, calibrator, "gate");
+
+    // The recorded value of 0.1 is now 0 volts.
+    generateAndAssertLastSample(0.0f, 1, calibrator,
+        calibrator->outputs.main);
+
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.calibrator",
+        sig_dsp_Calibrator_spec.name);
 }
 
 void test_sig_dsp_Dust_spec(void) {
@@ -8424,6 +9046,42 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Accumulate_wraps);
     RUN_TEST(test_sig_dsp_Accumulate_new_wrapsAtOne);
     RUN_TEST(test_sig_dsp_Accumulate_unconnectedInputsAreSilent);
+    RUN_TEST(test_sig_dsp_DCBlock_stepResponse);
+    RUN_TEST(test_sig_dsp_DCBlock_changesFrequency);
+    RUN_TEST(test_sig_dsp_DCBlock_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_NoiseGate);
+    RUN_TEST(test_sig_dsp_NoiseGate_comparesMagnitude);
+    RUN_TEST(test_sig_dsp_NoiseGate_changesScaleAndOffset);
+    RUN_TEST(test_sig_dsp_NoiseGate_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_SoftClip_new_compressesAboveDefaultThreshold);
+    RUN_TEST(test_sig_dsp_SoftClip_changesThreshold);
+    RUN_TEST(test_sig_dsp_SoftClip_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_ClockDetector_detectsFromSecondPulse);
+    RUN_TEST(test_sig_dsp_ClockDetector_new_ignoresPulsesBelowThreshold);
+    RUN_TEST(test_sig_dsp_ClockDetector_changesThreshold);
+    RUN_TEST(test_sig_dsp_ClockDetector_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_ClockSource_outputsPulses);
+    RUN_TEST(test_sig_dsp_ClockSource_outputsTappedTempo);
+    RUN_TEST(test_sig_dsp_ClockSource_tappedPulsesStartOnBeat);
+    RUN_TEST(test_sig_dsp_ClockSource_oneTapIsSilent);
+    RUN_TEST(test_sig_dsp_ClockSource_averagesThirdTap);
+    RUN_TEST(test_sig_dsp_ClockSource_thirdTapDoesNotRepeatPulse);
+    RUN_TEST(test_sig_dsp_ClockSource_ignoresLateThirdTap);
+    RUN_TEST(test_sig_dsp_ClockSource_pulseReplacesTappedTempo);
+    RUN_TEST(test_sig_dsp_ClockSource_new_ignoresPulsesBelowThreshold);
+    RUN_TEST(test_sig_dsp_ClockSource_changesThreshold);
+    RUN_TEST(test_sig_dsp_ClockSource_unconnectedInputsAreSilent);
+    RUN_TEST(test_sig_dsp_ClockPhasor_new_ignoresPulsesBelowThreshold);
+    RUN_TEST(test_sig_dsp_ClockPhasor_changesThreshold);
+    RUN_TEST(test_sig_dsp_ClockPhasor_unconnectedPulseIsSilent);
+    RUN_TEST(test_sig_dsp_Calibrator_new_doesNotChangeSource);
+    RUN_TEST(test_sig_dsp_Calibrator_calibratesSource);
+    RUN_TEST(test_sig_dsp_Calibrator_replacesPreviousCalibration);
+    RUN_TEST(test_sig_dsp_Calibrator_ignoresHighestAndLowestValues);
+    RUN_TEST(test_sig_dsp_Calibrator_averagesShortRecordings);
+    RUN_TEST(test_sig_dsp_Calibrator_offsetsSourceOutsideRecordedRange);
+    RUN_TEST(test_sig_dsp_Calibrator_offsetsSourceOutsideEqualReadings);
+    RUN_TEST(test_sig_dsp_Calibrator_unconnectedSourceIsSilent);
     RUN_TEST(test_sig_dsp_ScaleOffset_spec);
     RUN_TEST(test_sig_dsp_Add_spec);
     RUN_TEST(test_sig_dsp_Sub_spec);
@@ -8444,6 +9102,13 @@ int main(void) {
     RUN_TEST(test_sig_dsp_GatedTimer_spec);
     RUN_TEST(test_sig_dsp_TimedTriggerCounter_spec);
     RUN_TEST(test_sig_dsp_Accumulate_spec);
+    RUN_TEST(test_sig_dsp_DCBlock_spec);
+    RUN_TEST(test_sig_dsp_NoiseGate_spec);
+    RUN_TEST(test_sig_dsp_SoftClip_spec);
+    RUN_TEST(test_sig_dsp_ClockDetector_spec);
+    RUN_TEST(test_sig_dsp_ClockSource_spec);
+    RUN_TEST(test_sig_dsp_ClockPhasor_spec);
+    RUN_TEST(test_sig_dsp_Calibrator_spec);
     RUN_TEST(test_sig_dsp_Dust_spec);
     RUN_TEST(test_sig_dsp_TimedGate_spec);
 

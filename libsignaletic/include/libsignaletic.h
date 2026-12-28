@@ -4653,8 +4653,12 @@ struct sig_dsp_DCBlock {
     float previousFrequency;
 };
 
-void sig_dsp_DCBlock_init(struct sig_dsp_DCBlock* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_DCBlock.
+ */
+extern const struct sig_spec_Signal sig_dsp_DCBlock_spec;
+
+void sig_dsp_DCBlock_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_DCBlock* sig_dsp_DCBlock_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_DCBlock_generate(void* signal);
@@ -4785,8 +4789,12 @@ struct sig_dsp_SoftClip {
     struct sig_Oversampler* oversampler;
 };
 
-void sig_dsp_SoftClip_init(struct sig_dsp_SoftClip* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_SoftClip.
+ */
+extern const struct sig_spec_Signal sig_dsp_SoftClip_spec;
+
+void sig_dsp_SoftClip_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
@@ -5133,9 +5141,10 @@ struct sig_dsp_ClockSource_Inputs {
  * 1. A consistent pulsed clock signal
  * 2. A tapped tempo
  *
- * When two pulses are received at the tap tempo input,
- * this signal will output a latched occuring at the detected frequency.
- * Howerver, whenever  a clock pulse is received,
+ * When two taps are received at the tap tempo input,
+ * this signal will output a latched clock at the detected tempo.
+ * The first pulse starts with the second tap.
+ * However, whenever a clock pulse is received,
  * it will always take precedence over the tapped tempo.
  *
  * Inputs:
@@ -5157,9 +5166,12 @@ struct sig_dsp_ClockSource {
     uint32_t latchedTapSamplesRemaining;
 };
 
-void sig_dsp_ClockSource_init(
-    struct sig_dsp_ClockSource* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_ClockSource.
+ */
+extern const struct sig_spec_Signal sig_dsp_ClockSource_spec;
+
+void sig_dsp_ClockSource_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_ClockSource* sig_dsp_ClockSource_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_ClockSource_generate(void* signal);
@@ -5222,8 +5234,12 @@ struct sig_dsp_ClockDetector {
     uint32_t pulseDurSamples;
 };
 
-void sig_dsp_ClockDetector_init(
-    struct sig_dsp_ClockDetector* self,
+/**
+ * @brief The specification of sig_dsp_ClockDetector.
+ */
+extern const struct sig_spec_Signal sig_dsp_ClockDetector_spec;
+
+void sig_dsp_ClockDetector_init(void* signal,
     struct sig_SignalContext* context);
 struct sig_dsp_ClockDetector* sig_dsp_ClockDetector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
@@ -5279,20 +5295,24 @@ struct sig_dsp_ClockPhasor {
 };
 
 /**
+ * @brief The specification of sig_dsp_ClockPhasor.
+ */
+extern const struct sig_spec_Signal sig_dsp_ClockPhasor_spec;
+
+/**
  * @brief Initialises a clock phasor Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_ClockPhasor_init(struct sig_dsp_ClockPhasor* self,
-    struct sig_SignalContext* context);
+void sig_dsp_ClockPhasor_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises a clock phasor Signal.
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal
+ * @return the new Signal, or NULL if an allocation fails
  */
 struct sig_dsp_ClockPhasor* sig_dsp_ClockPhasor_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
@@ -6137,6 +6157,17 @@ void sig_dsp_Calibrator_Node_init(struct sig_dsp_Calibrator_Node* nodes,
 size_t sig_dsp_Calibrator_locateIntervalForValue(float x,
     struct sig_dsp_Calibrator_Node* nodes, size_t numNodes);
 
+/**
+ * @brief Calibrates a value by interpolating between the nearest readings.
+ *
+ * Outside the range of the readings, the value is offset by the difference
+ * between the nearest reading and its target.
+ *
+ * @param x the value to calibrate
+ * @param nodes the readings and their targets
+ * @param numNodes the number of nodes
+ * @return the calibrated value
+ */
 float sig_dsp_Calibrator_fitValueToCalibrationData(float x,
     struct sig_dsp_Calibrator_Node* nodes, size_t numNodes);
 
@@ -6150,10 +6181,14 @@ struct sig_dsp_Calibrator {
     size_t stage;
 };
 
+/**
+ * @brief The specification of sig_dsp_Calibrator.
+ */
+extern const struct sig_spec_Signal sig_dsp_Calibrator_spec;
+
 struct sig_dsp_Calibrator* sig_dsp_Calibrator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Calibrator_init(struct sig_dsp_Calibrator* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Calibrator_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Calibrator_generate(void* signal);
 void sig_dsp_Calibrator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Calibrator* self);
@@ -6190,6 +6225,9 @@ struct sig_dsp_NoiseGate_Inputs {
     float_array_ptr threshold;
 };
 
+/**
+ * @brief Silences a signal below a threshold.
+ */
 struct sig_dsp_NoiseGate {
     struct sig_dsp_Signal signal;
     struct sig_dsp_NoiseGate_Inputs inputs;
@@ -6197,10 +6235,14 @@ struct sig_dsp_NoiseGate {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_NoiseGate.
+ */
+extern const struct sig_spec_Signal sig_dsp_NoiseGate_spec;
+
 struct sig_dsp_NoiseGate* sig_dsp_NoiseGate_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_NoiseGate_init(struct sig_dsp_NoiseGate* self,
-    struct sig_SignalContext* context);
+void sig_dsp_NoiseGate_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_NoiseGate_generate(void* signal);
 void sig_dsp_NoiseGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_NoiseGate* self);

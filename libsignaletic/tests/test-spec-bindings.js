@@ -44,8 +44,24 @@ function newBlock(value) {
     return sig.AudioBlock_newWithValue(allocator, audioSettings, value);
 }
 
+// Creates a block with a one-sample pulse at the start of each period.
+function newPulseBlock(period) {
+    const block = newBlock(0);
+    const start = block / Float32Array.BYTES_PER_ELEMENT;
+    for (let i = 0; i < audioSettings.blockSize; i += period) {
+        Module.HEAPF32[start + i] = 1;
+    }
+
+    return block;
+}
+
 function firstSample(block) {
     return Module.HEAPF32[block / Float32Array.BYTES_PER_ELEMENT];
+}
+
+function lastSample(block) {
+    return Module.HEAPF32[block / Float32Array.BYTES_PER_ELEMENT +
+        audioSettings.blockSize - 1];
 }
 
 // Generates a block of samples with the function in a Signal's specification.
@@ -175,6 +191,36 @@ const signalCases = [
         structName: "sig_dsp_Accumulate",
         inputs: {source: 0.5},
         expected: 1.5
+    },
+    {
+        name: "DCBlock",
+        structName: "sig_dsp_DCBlock",
+        inputs: {source: 6},
+        expected: 6
+    },
+    {
+        name: "NoiseGate",
+        structName: "sig_dsp_NoiseGate",
+        inputs: {source: 6, threshold: 3},
+        expected: 6
+    },
+    {
+        name: "SoftClip",
+        structName: "sig_dsp_SoftClip",
+        inputs: {source: 0.5},
+        expected: 0.5
+    },
+    {
+        name: "ClockSource",
+        structName: "sig_dsp_ClockSource",
+        inputs: {pulse: 0.5},
+        expected: 1
+    },
+    {
+        name: "Calibrator",
+        structName: "sig_dsp_Calibrator",
+        inputs: {source: 2.5},
+        expected: 2.5
     }
 ];
 
@@ -191,6 +237,28 @@ for (const {name, structName, inputs, expected} of signalCases) {
         assert.equal(firstSample(signal.outputs.main), expected);
     });
 }
+
+test("ClockDetector is created from its specification", () => {
+    const detector = newSignalAndAssertSuccess(sig.dsp.ClockDetector_spec(),
+        Module.sig_dsp_ClockDetector);
+    detector.inputs.source = newPulseBlock(24);
+
+    generate(detector);
+
+    assert.equal(lastSample(detector.outputs.main), 2000);
+    assert.equal(lastSample(detector.outputs.bpm), 120000);
+});
+
+test("ClockPhasor is created from its specification", () => {
+    const phasor = newSignalAndAssertSuccess(sig.dsp.ClockPhasor_spec(),
+        Module.sig_dsp_ClockPhasor);
+    phasor.inputs.pulse = newPulseBlock(8);
+
+    generate(phasor);
+
+    // The block ends seven eighths of the way through a cycle.
+    assert.equal(lastSample(phasor.outputs.main), 0.875);
+});
 
 test("Signals created from specifications are connected by name", () => {
     const mul = newSignalAndAssertSuccess(sig.dsp.Mul_spec(),

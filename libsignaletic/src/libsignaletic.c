@@ -4198,27 +4198,39 @@ void sig_dsp_Smooth_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_DCBlock_init(struct sig_dsp_DCBlock* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_DCBlock_generate);
+static const struct sig_spec_Port sig_dsp_DCBlock_inputs[] = {
+    sig_spec_INPUT(sig_dsp_DCBlock, source, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_DCBlock, frequency, 2.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_DCBlock_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_DCBlock, main)
+};
+
+const struct sig_spec_Signal sig_dsp_DCBlock_spec = {
+    .name = "sig.dsp.dcBlock",
+    .size = sizeof(struct sig_dsp_DCBlock),
+    .inputs = sig_dsp_DCBlock_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_DCBlock_inputs),
+    .outputs = sig_dsp_DCBlock_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_DCBlock_outputs),
+    .init = sig_dsp_DCBlock_init,
+    .generate = sig_dsp_DCBlock_generate
+};
+
+void sig_dsp_DCBlock_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_DCBlock* self = (struct sig_dsp_DCBlock*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_DCBlock_spec);
+
     self->previousFrequency = 0.0f;
-    self->parameters.frequency = 2.0f;
     sig_filter_DCBlock_init(&self->state, self->parameters.frequency,
         context->audioSettings->sampleRate);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
 }
 
 struct sig_dsp_DCBlock* sig_dsp_DCBlock_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_DCBlock* self = sig_MALLOC(allocator,
-        struct sig_dsp_DCBlock);
-    sig_dsp_DCBlock_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_DCBlock_spec, NULL);
 }
 
 void sig_dsp_DCBlock_generate(void* signal) {
@@ -4245,9 +4257,7 @@ void sig_dsp_DCBlock_generate(void* signal) {
 
 void sig_dsp_DCBlock_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DCBlock* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -4434,50 +4444,49 @@ void sig_dsp_Tanh_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_SoftClip_init(struct sig_dsp_SoftClip* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_SoftClip_generate);
+static const struct sig_spec_Port sig_dsp_SoftClip_inputs[] = {
+    sig_spec_INPUT(sig_dsp_SoftClip, source, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_SoftClip, threshold, 0.8f)
+};
 
-    self->parameters.threshold = 0.8f;
+static const struct sig_spec_Port sig_dsp_SoftClip_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_SoftClip, main)
+};
+
+const struct sig_spec_Signal sig_dsp_SoftClip_spec = {
+    .name = "sig.dsp.softClip",
+    .size = sizeof(struct sig_dsp_SoftClip),
+    .inputs = sig_dsp_SoftClip_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_SoftClip_inputs),
+    .outputs = sig_dsp_SoftClip_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SoftClip_outputs),
+    .init = sig_dsp_SoftClip_init,
+    .generate = sig_dsp_SoftClip_generate
+};
+
+void sig_dsp_SoftClip_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_SoftClip* self = (struct sig_dsp_SoftClip*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_SoftClip_spec);
+
     self->oversampler = NULL;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
 }
 
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_SoftClip* self = sig_MALLOC(allocator,
-        struct sig_dsp_SoftClip);
-    sig_dsp_SoftClip_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_SoftClip_spec, NULL);
 }
 
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_newOversampled(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     const struct sig_OversamplingDesign* design, uint8_t factor,
     struct sig_Status* status) {
-    struct sig_dsp_SoftClip* self = sig_MALLOC(allocator,
-        struct sig_dsp_SoftClip);
+    struct sig_dsp_SoftClip* self = sig_spec_newSignal(allocator, context,
+        &sig_dsp_SoftClip_spec, status);
     if (self == NULL) {
-        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
     }
 
-    sig_dsp_SoftClip_init(self, context);
-    self->outputs.main = sig_AudioBlock_new(allocator,
-        context->audioSettings);
-    if (self->outputs.main == NULL) {
-        sig_dsp_Signal_destroy(allocator, self);
-        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
-        return NULL;
-    }
-
-    sig_fillWithSilence(self->outputs.main,
-        context->audioSettings->blockSize);
     self->oversampler = sig_Oversampler_new(allocator, design, factor,
         context->audioSettings->blockSize, status);
     if (self->oversampler == NULL) {
@@ -4530,9 +4539,7 @@ void sig_dsp_SoftClip_destroy(struct sig_Allocator* allocator,
         sig_Oversampler_destroy(allocator, self->oversampler);
     }
 
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -4938,41 +4945,50 @@ void sig_dsp_DustGate_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_ClockSource_init(struct sig_dsp_ClockSource* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_ClockSource_generate);
+static const struct sig_spec_Port sig_dsp_ClockSource_inputs[] = {
+    sig_spec_INPUT(sig_dsp_ClockSource, pulse, 0.0f),
+    sig_spec_INPUT(sig_dsp_ClockSource, tap, 0.0f),
+    // 0.2V, assuming 10Vpp.
+    sig_spec_PARAMETER(sig_dsp_ClockSource, threshold, 0.04f)
+};
 
-    struct sig_dsp_Clock_Parameters params = {
-        .threshold = 0.04f, // 0.2V, assuming 10Vpp
-    };
-    self->parameters = params;
+static const struct sig_spec_Port sig_dsp_ClockSource_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_ClockSource, main)
+};
+
+const struct sig_spec_Signal sig_dsp_ClockSource_spec = {
+    .name = "sig.dsp.clockSource",
+    .size = sizeof(struct sig_dsp_ClockSource),
+    .inputs = sig_dsp_ClockSource_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_ClockSource_inputs),
+    .outputs = sig_dsp_ClockSource_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ClockSource_outputs),
+    .init = sig_dsp_ClockSource_init,
+    .generate = sig_dsp_ClockSource_generate
+};
+
+void sig_dsp_ClockSource_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_ClockSource* self = (struct sig_dsp_ClockSource*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_ClockSource_spec);
 
     self->previousTapValue = 0.0f;
     self->tapCount = 0;
     self->tempoDurationSamples = 0;
+    self->numHighSamples = 0;
     self->samplesSinceLastTap = 0;
     self->isLatching = false;
     self->latchedTapSamplesRemaining = 0;
-
-    sig_CONNECT_TO_SILENCE(self, pulse, context);
-    sig_CONNECT_TO_SILENCE(self, tap, context);
 }
 
 struct sig_dsp_ClockSource* sig_dsp_ClockSource_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_ClockSource* self = sig_MALLOC(allocator,
-        struct sig_dsp_ClockSource);
-    sig_dsp_ClockSource_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_ClockSource_spec,
+        NULL);
 }
 
-static inline void updateTempo(struct sig_dsp_ClockSource* self,
-    uint32_t tempoDuration) {
-    self->tempoDurationSamples = tempoDuration;
+static inline void startBeat(struct sig_dsp_ClockSource* self) {
+    self->latchedTapSamplesRemaining = self->tempoDurationSamples;
     self->numHighSamples = (uint32_t) (
         (float) self->tempoDurationSamples * 0.25f);
 }
@@ -4981,8 +4997,8 @@ static inline void handleTap(struct sig_dsp_ClockSource* self) {
     self->tapCount++;
     if (self->tapCount == 2) {
         // Two taps is enough to output a tempo clock.
-        updateTempo(self, self->samplesSinceLastTap);
-        self->latchedTapSamplesRemaining = self->tempoDurationSamples;
+        self->tempoDurationSamples = self->samplesSinceLastTap;
+        startBeat(self);
         self->isLatching = true;
     } else if (self->tapCount > 2) {
         // The second duration should be averaged with the first,
@@ -4997,7 +5013,7 @@ static inline void handleTap(struct sig_dsp_ClockSource* self) {
             float prevTempoDuration = self->tempoDurationSamples;
             uint32_t averagedTempoDuration = (uint32_t) (
                 (float) (prevTempoDuration + self->samplesSinceLastTap) / 2.0f);
-            updateTempo(self, averagedTempoDuration);
+            self->tempoDurationSamples = averagedTempoDuration;
 
             // Recalculate the tap duration.
             if (self->tempoDurationSamples < prevTempoDuration) {
@@ -5049,14 +5065,15 @@ void sig_dsp_ClockSource_generate(void* signal) {
             }
 
             if (self->isLatching) {
-                if (self->latchedTapSamplesRemaining <= self->numHighSamples) {
+                if (self->latchedTapSamplesRemaining >
+                    self->tempoDurationSamples - self->numHighSamples) {
+                    // The beat has just started.
                     sample = 1.0f;
                 }
 
                 self->latchedTapSamplesRemaining--;
                 if (self->latchedTapSamplesRemaining <= 0) {
-                    self->latchedTapSamplesRemaining =
-                        self->tempoDurationSamples;
+                    startBeat(self);
                 }
             }
         }
@@ -5068,10 +5085,7 @@ void sig_dsp_ClockSource_generate(void* signal) {
 
 void sig_dsp_ClockSource_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ClockSource* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
-    self = NULL;
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -5091,15 +5105,33 @@ void sig_dsp_ClockDetector_Outputs_destroyAudioBlocks(
     sig_AudioBlock_destroy(allocator, outputs->bpm);
 }
 
-void sig_dsp_ClockDetector_init(struct sig_dsp_ClockDetector* self,
+static const struct sig_spec_Port sig_dsp_ClockDetector_inputs[] = {
+    sig_spec_INPUT(sig_dsp_ClockDetector, source, 0.0f),
+    // 0.2V, assuming 10Vpp.
+    sig_spec_PARAMETER(sig_dsp_ClockDetector, threshold, 0.04f)
+};
+
+static const struct sig_spec_Port sig_dsp_ClockDetector_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_ClockDetector, main),
+    sig_spec_OUTPUT(sig_dsp_ClockDetector, bpm)
+};
+
+const struct sig_spec_Signal sig_dsp_ClockDetector_spec = {
+    .name = "sig.dsp.clockDetector",
+    .size = sizeof(struct sig_dsp_ClockDetector),
+    .inputs = sig_dsp_ClockDetector_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_ClockDetector_inputs),
+    .outputs = sig_dsp_ClockDetector_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ClockDetector_outputs),
+    .init = sig_dsp_ClockDetector_init,
+    .generate = sig_dsp_ClockDetector_generate
+};
+
+void sig_dsp_ClockDetector_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_ClockDetector_generate);
+    struct sig_dsp_ClockDetector* self = (struct sig_dsp_ClockDetector*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_ClockDetector_spec);
 
-    struct sig_dsp_Clock_Parameters params = {
-        .threshold = 0.04f // 0.2V, assuming 10Vpp
-    };
-
-    self->parameters = params;
     self->previousTrigger = 0.0f;
     self->isRisingEdge = false;
     self->numPulsesDetected = 0;
@@ -5107,19 +5139,12 @@ void sig_dsp_ClockDetector_init(struct sig_dsp_ClockDetector* self,
         self->signal.audioSettings->sampleRate;
     self->clockFreq = 0.0f;
     self->pulseDurSamples = 0;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
 }
 
 struct sig_dsp_ClockDetector* sig_dsp_ClockDetector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_ClockDetector* self = sig_MALLOC(allocator,
-        struct sig_dsp_ClockDetector);
-    sig_dsp_ClockDetector_init(self, context);
-    sig_dsp_ClockDetector_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_ClockDetector_spec,
+        NULL);
 }
 
 static inline float sig_dsp_ClockDetector_calcClockFreq(
@@ -5193,33 +5218,41 @@ void sig_dsp_ClockDetector_generate(void* signal) {
 
 void sig_dsp_ClockDetector_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ClockDetector* self) {
-    sig_dsp_ClockDetector_Outputs_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
+
+static const struct sig_spec_Port sig_dsp_ClockPhasor_inputs[] = {
+    sig_spec_INPUT(sig_dsp_ClockPhasor, pulse, 0.0f),
+    // 0.2V, assuming 10Vpp.
+    sig_spec_PARAMETER(sig_dsp_ClockPhasor, threshold, 0.04f)
+};
+
+static const struct sig_spec_Port sig_dsp_ClockPhasor_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_ClockPhasor, main)
+};
+
+const struct sig_spec_Signal sig_dsp_ClockPhasor_spec = {
+    .name = "sig.dsp.clockPhasor",
+    .size = sizeof(struct sig_dsp_ClockPhasor),
+    .inputs = sig_dsp_ClockPhasor_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_ClockPhasor_inputs),
+    .outputs = sig_dsp_ClockPhasor_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ClockPhasor_outputs),
+    .init = sig_dsp_ClockPhasor_init,
+    .generate = sig_dsp_ClockPhasor_generate
+};
 
 struct sig_dsp_ClockPhasor* sig_dsp_ClockPhasor_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_ClockPhasor* self = sig_MALLOC(allocator,
-        struct sig_dsp_ClockPhasor);
-    sig_dsp_ClockPhasor_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_ClockPhasor_spec,
+        NULL);
 }
 
-void sig_dsp_ClockPhasor_init(struct sig_dsp_ClockPhasor* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_ClockPhasor_generate);
+void sig_dsp_ClockPhasor_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_ClockPhasor* self = (struct sig_dsp_ClockPhasor*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_ClockPhasor_spec);
 
-    struct sig_dsp_Clock_Parameters params = {
-        .threshold = 0.04f // 0.2V, assuming 10Vpp
-    };
-    self->parameters = params;
     sig_osc_ClockPhasor_init(&self->state);
-
-    sig_CONNECT_TO_SILENCE(self, pulse, context);
 }
 
 void sig_dsp_ClockPhasor_generate(void* signal) {
@@ -5240,9 +5273,7 @@ void sig_dsp_ClockPhasor_generate(void* signal) {
 
 void sig_dsp_ClockPhasor_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ClockPhasor* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -6545,16 +6576,31 @@ void sig_dsp_LinearXFade_destroy(struct sig_Allocator* allocator,
 }
 
 
+static const struct sig_spec_Port sig_dsp_Calibrator_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Calibrator, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Calibrator, gate, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Calibrator_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Calibrator, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Calibrator_spec = {
+    .name = "sig.dsp.calibrator",
+    .size = sizeof(struct sig_dsp_Calibrator),
+    .inputs = sig_dsp_Calibrator_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Calibrator_inputs),
+    .outputs = sig_dsp_Calibrator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Calibrator_outputs),
+    .init = sig_dsp_Calibrator_init,
+    .generate = sig_dsp_Calibrator_generate
+};
+
 struct sig_dsp_Calibrator* sig_dsp_Calibrator_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Calibrator* self = sig_MALLOC(allocator,
-        struct sig_dsp_Calibrator);
-    sig_dsp_Calibrator_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Calibrator_spec,
+        NULL);
 }
 
 extern inline void sig_dsp_Calibrator_Node_init(
@@ -6571,9 +6617,10 @@ extern inline void sig_dsp_Calibrator_Node_init(
     }
 }
 
-void sig_dsp_Calibrator_init(struct sig_dsp_Calibrator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Calibrator_generate);
+void sig_dsp_Calibrator_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Calibrator* self = (struct sig_dsp_Calibrator*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Calibrator_spec);
+
     self->previousGate = 0.0f;
     self->stage = 0;
 
@@ -6581,9 +6628,6 @@ void sig_dsp_Calibrator_init(struct sig_dsp_Calibrator* self,
         sig_dsp_Calibrator_TARGET_VALUES;
     sig_dsp_Calibrator_Node_init(self->nodes,
         targetValues, sig_dsp_Calibrator_NUM_STAGES);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, gate, context);
 }
 
 extern inline size_t sig_dsp_Calibrator_locateIntervalForValue(
@@ -6610,6 +6654,18 @@ extern inline float sig_dsp_Calibrator_fitValueToCalibrationData(
         // readings sampled at 0.0, 1.0, 2.0, 3.0, 4.0 and 4.75V.
         // The ADC tops out slightly before 5 volts,
         // So 4.75V is 9 semitones above the fourth octave.
+
+        // Outside the range of the readings, apply a fixed offset.
+        // The slope between two readings is unreliable if they are nearly equal.
+        struct sig_dsp_Calibrator_Node first = nodes[0];
+        if (x <= first.avg) {
+            return first.target + (x - first.avg);
+        }
+
+        struct sig_dsp_Calibrator_Node last = nodes[numNodes - 1];
+        if (x >= last.avg) {
+            return last.target + (x - last.avg);
+        }
 
         // Find the segment in which the current value is located.
         size_t intervalEndIdx = sig_dsp_Calibrator_locateIntervalForValue(x,
@@ -6646,15 +6702,27 @@ void sig_dsp_Calibrator_generate(void* signal) {
         if (gate <= 0.0f && self->previousGate > 0.0f) {
             // Gate is low; recording has just stopped.
             // Calculate offset by discarding the highest and lowest values,
-            // and then averaging the rest.
-            node->sum -= node->min;
-            node->sum -= node->max;
-            node->avg = node->sum /
-                (node->numSamplesRecorded - 2);
+            // and then averaging the rest. If there are no others,
+            // average all of the values.
+            size_t numSamplesAveraged = node->numSamplesRecorded;
+            if (numSamplesAveraged > 2) {
+                node->sum -= node->min;
+                node->sum -= node->max;
+                numSamplesAveraged -= 2;
+            }
+            node->avg = node->sum / numSamplesAveraged;
             node->diff = -(node->target - node->avg);
             self->stage = (stage + 1) % sig_dsp_Calibrator_NUM_STAGES;
         } else if (gate > 0.0f) {
             // Gate is high; we're recording.
+            if (self->previousGate <= 0.0f) {
+                // Recording has just started. Discard the last one.
+                node->numSamplesRecorded = 0;
+                node->min = INFINITY;
+                node->max = -INFINITY;
+                node->sum = 0.0f;
+            }
+
             node->sum += source;
             node->numSamplesRecorded++;
 
@@ -6677,9 +6745,7 @@ void sig_dsp_Calibrator_generate(void* signal) {
 
 void sig_dsp_Calibrator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Calibrator* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_SineWavefolder_inputs[] = {
@@ -6735,30 +6801,37 @@ void sig_dsp_SineWavefolder_destroy(struct sig_Allocator* allocator,
 }
 
 
+static const struct sig_spec_Port sig_dsp_NoiseGate_inputs[] = {
+    sig_spec_INPUT(sig_dsp_NoiseGate, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_NoiseGate, threshold, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_NoiseGate, scale, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_NoiseGate, offset, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_NoiseGate_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_NoiseGate, main)
+};
+
+const struct sig_spec_Signal sig_dsp_NoiseGate_spec = {
+    .name = "sig.dsp.noiseGate",
+    .size = sizeof(struct sig_dsp_NoiseGate),
+    .inputs = sig_dsp_NoiseGate_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_NoiseGate_inputs),
+    .outputs = sig_dsp_NoiseGate_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_NoiseGate_outputs),
+    .init = sig_dsp_NoiseGate_init,
+    .generate = sig_dsp_NoiseGate_generate
+};
+
 struct sig_dsp_NoiseGate* sig_dsp_NoiseGate_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_NoiseGate* self = sig_MALLOC(allocator,
-        struct sig_dsp_NoiseGate);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-    sig_dsp_NoiseGate_init(self, context);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_NoiseGate_spec,
+        NULL);
 }
 
-void sig_dsp_NoiseGate_init(struct sig_dsp_NoiseGate* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_NoiseGate_generate);
-
-    struct sig_dsp_ScaleOffset_Parameters parameters = {
-        .scale = 1.0,
-        .offset= 0.0f
-    };
-    self->parameters = parameters;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, threshold, context);
+void sig_dsp_NoiseGate_init(void* signal, struct sig_SignalContext* context) {
+    sig_spec_initSignal(signal, context, &sig_dsp_NoiseGate_spec);
 }
 
 void sig_dsp_NoiseGate_generate(void* signal) {
@@ -6773,14 +6846,13 @@ void sig_dsp_NoiseGate_generate(void* signal) {
     for (size_t i = 0; i < blockSize; i++) {
         float source = in[i];
 
-        float sample = source >= threshold[i] ? source * scale + offset : 0.0f;
+        float sample = fabsf(source) >= threshold[i] ?
+            source * scale + offset : 0.0f;
         out[i] = sample;
     }
 }
 
 void sig_dsp_NoiseGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_NoiseGate* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
