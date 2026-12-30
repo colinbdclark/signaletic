@@ -6118,25 +6118,37 @@ void sig_dsp_SVFLowPass_destroy(struct sig_Allocator* allocator,
 }
 
 
+static const struct sig_spec_Port sig_dsp_Delay_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Delay, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Delay, delayTime, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Delay_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Delay, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Delay_spec = {
+    .name = "sig.dsp.delay",
+    .size = sizeof(struct sig_dsp_Delay),
+    .inputs = sig_dsp_Delay_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Delay_inputs),
+    .outputs = sig_dsp_Delay_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Delay_outputs),
+    .init = sig_dsp_Delay_init,
+    .generate = sig_dsp_Delay_generate
+};
+
 struct sig_dsp_Delay* sig_dsp_Delay_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Delay* self = sig_MALLOC(allocator, struct sig_dsp_Delay);
-    // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-    sig_dsp_Delay_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Delay_spec, NULL);
 }
 
-void sig_dsp_Delay_init(struct sig_dsp_Delay* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Delay_generate);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, delayTime, context);
+void sig_dsp_Delay_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Delay_spec);
+    // TODO: Improve buffer management throughout Signaletic.
+    self->delayLine = context->oneSampleDelayLine;
 }
 
 extern inline void sig_dsp_Delay_read(struct sig_dsp_Delay* self,
@@ -6173,31 +6185,32 @@ void sig_dsp_Delay_generate(void* signal) {
 void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Delay* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
+
+const struct sig_spec_Signal sig_dsp_DelayTap_spec = {
+    .name = "sig.dsp.delayTap",
+    .size = sizeof(struct sig_dsp_Delay),
+    .inputs = sig_dsp_Delay_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Delay_inputs),
+    .outputs = sig_dsp_Delay_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Delay_outputs),
+    .init = sig_dsp_DelayTap_init,
+    .generate = sig_dsp_DelayTap_generate
+};
 
 struct sig_dsp_Delay* sig_dsp_DelayTap_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    // TODO: Resolve duplication with sig_dsp_Delay
-    struct sig_dsp_Delay* self = sig_MALLOC(allocator, struct sig_dsp_Delay);
-    // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-
-    sig_dsp_DelayTap_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_DelayTap_spec, NULL);
 }
 
-void sig_dsp_DelayTap_init(struct sig_dsp_Delay* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Delay_init(self, context);
-    sig_dsp_Signal_init(self, context, *sig_dsp_DelayTap_generate);
+void sig_dsp_DelayTap_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_DelayTap_spec);
+    // TODO: Improve buffer management throughout Signaletic.
+    self->delayLine = context->oneSampleDelayLine;
 }
 
 void sig_dsp_DelayTap_generate(void* signal) {
@@ -6235,26 +6248,37 @@ void sig_dsp_DelayTap_destroy(struct sig_Allocator* allocator,
 }
 
 
+static const struct sig_spec_Port sig_dsp_DelayWrite_inputs[] = {
+    sig_spec_INPUT(sig_dsp_DelayWrite, source, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_DelayWrite_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_DelayWrite, main)
+};
+
+const struct sig_spec_Signal sig_dsp_DelayWrite_spec = {
+    .name = "sig.dsp.delayWrite",
+    .size = sizeof(struct sig_dsp_DelayWrite),
+    .inputs = sig_dsp_DelayWrite_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_DelayWrite_inputs),
+    .outputs = sig_dsp_DelayWrite_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_DelayWrite_outputs),
+    .init = sig_dsp_DelayWrite_init,
+    .generate = sig_dsp_DelayWrite_generate
+};
+
 struct sig_dsp_DelayWrite* sig_dsp_DelayWrite_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_DelayWrite* self = sig_MALLOC(allocator,
-        struct sig_dsp_DelayWrite);
-    // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-
-    sig_dsp_DelayWrite_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_DelayWrite_spec,
+        NULL);
 }
 
-void sig_dsp_DelayWrite_init(struct sig_dsp_DelayWrite* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_DelayWrite_generate);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
+void sig_dsp_DelayWrite_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_DelayWrite* self = (struct sig_dsp_DelayWrite*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_DelayWrite_spec);
+    // TODO: Improve buffer management throughout Signaletic.
+    self->delayLine = context->oneSampleDelayLine;
 }
 
 void sig_dsp_DelayWrite_generate(void* signal) {
@@ -6272,36 +6296,45 @@ void sig_dsp_DelayWrite_generate(void* signal) {
 void sig_dsp_DelayWrite_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DelayWrite* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
 // TODO: Resolve duplication with sig_dsp_Delay
+static const struct sig_spec_Port sig_dsp_Comb_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Comb, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Comb, delayTime, 0.0f),
+    sig_spec_INPUT(sig_dsp_Comb, feedbackGain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Comb, lpfCoefficient, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Comb_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Comb, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Comb_spec = {
+    .name = "sig.dsp.comb",
+    .size = sizeof(struct sig_dsp_Comb),
+    .inputs = sig_dsp_Comb_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Comb_inputs),
+    .outputs = sig_dsp_Comb_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Comb_outputs),
+    .init = sig_dsp_Comb_init,
+    .generate = sig_dsp_Comb_generate
+};
+
 struct sig_dsp_Comb* sig_dsp_Comb_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Comb* self = sig_MALLOC(allocator, struct sig_dsp_Comb);
-     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-
-    sig_dsp_Comb_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Comb_spec, NULL);
 }
 
-void sig_dsp_Comb_init(struct sig_dsp_Comb* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Comb_generate);
+void sig_dsp_Comb_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Comb_spec);
+    // TODO: Improve buffer management throughout Signaletic.
+    self->delayLine = context->oneSampleDelayLine;
     self->previousSample = 0.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, delayTime, context);
-    sig_CONNECT_TO_SILENCE(self, feedbackGain, context);
-    sig_CONNECT_TO_SILENCE(self, lpfCoefficient, context);
 }
 
 void sig_dsp_Comb_generate(void* signal) {
@@ -6343,35 +6376,43 @@ void sig_dsp_Comb_generate(void* signal) {
 void sig_dsp_Comb_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Comb* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
 // TODO: Resolve duplication with sig_dsp_Delay and Comb
+static const struct sig_spec_Port sig_dsp_Allpass_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Allpass, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Allpass, delayTime, 0.0f),
+    sig_spec_INPUT(sig_dsp_Allpass, g, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Allpass_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Allpass, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Allpass_spec = {
+    .name = "sig.dsp.allpass",
+    .size = sizeof(struct sig_dsp_Allpass),
+    .inputs = sig_dsp_Allpass_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Allpass_inputs),
+    .outputs = sig_dsp_Allpass_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Allpass_outputs),
+    .init = sig_dsp_Allpass_init,
+    .generate = sig_dsp_Allpass_generate
+};
+
 struct sig_dsp_Allpass* sig_dsp_Allpass_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Allpass* self = sig_MALLOC(allocator,
-        struct sig_dsp_Allpass);
-     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-
-    sig_dsp_Allpass_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Allpass_spec, NULL);
 }
 
-void sig_dsp_Allpass_init(struct sig_dsp_Allpass* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Allpass_generate);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, delayTime, context);
-    sig_CONNECT_TO_SILENCE(self, g, context);
+void sig_dsp_Allpass_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Allpass_spec);
+    // TODO: Improve buffer management throughout Signaletic.
+    self->delayLine = context->oneSampleDelayLine;
 }
 
 void sig_dsp_Allpass_generate(void* signal) {
@@ -6406,9 +6447,7 @@ void sig_dsp_Allpass_generate(void* signal) {
 void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Allpass* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 

@@ -1,3 +1,6 @@
+#ifndef SIGNALETIC_MULTI_TAP_DELAY_H
+#define SIGNALETIC_MULTI_TAP_DELAY_H
+
 #include <libsignaletic.h>
 
 struct sig_dsp_MultiTapDelay_Inputs {
@@ -83,3 +86,5 @@ void sig_dsp_MultiTapDelay_destroy(struct sig_Allocator* allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, self);
 }
+
+#endif

@@ -5993,15 +5993,24 @@ struct sig_dsp_Delay {
     struct sig_DelayLine* delayLine;
 };
 
+/**
+ * @brief The specification of sig_dsp_Delay.
+ */
+extern const struct sig_spec_Signal sig_dsp_Delay_spec;
+
 struct sig_dsp_Delay* sig_dsp_Delay_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Delay_init(struct sig_dsp_Delay* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Delay_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Delay_read(struct sig_dsp_Delay* self, float source,
     size_t i);
 void sig_dsp_Delay_generate(void* signal);
 void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Delay* self);
+
+/**
+ * @brief The specification of sig_dsp_DelayTap, which is a sig_dsp_Delay.
+ */
+extern const struct sig_spec_Signal sig_dsp_DelayTap_spec;
 
 /**
  * @brief Creates a Delay that reads from a line without writing to it.
@@ -6016,8 +6025,7 @@ void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
  */
 struct sig_dsp_Delay* sig_dsp_DelayTap_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_DelayTap_init(struct sig_dsp_Delay* self,
-    struct sig_SignalContext* context);
+void sig_dsp_DelayTap_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_DelayTap_generate(void* signal);
 void sig_dsp_DelayTap_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Delay* self);
@@ -6034,10 +6042,14 @@ struct sig_dsp_DelayWrite {
     struct sig_DelayLine* delayLine;
 };
 
+/**
+ * @brief The specification of sig_dsp_DelayWrite.
+ */
+extern const struct sig_spec_Signal sig_dsp_DelayWrite_spec;
+
 struct sig_dsp_DelayWrite* sig_dsp_DelayWrite_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_DelayWrite_init(struct sig_dsp_DelayWrite* self,
-    struct sig_SignalContext* context);
+void sig_dsp_DelayWrite_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_DelayWrite_generate(void* signal);
 void sig_dsp_DelayWrite_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DelayWrite* self);
@@ -6065,10 +6077,14 @@ struct sig_dsp_Comb {
     float previousSample;
 };
 
+/**
+ * @brief The specification of sig_dsp_Comb.
+ */
+extern const struct sig_spec_Signal sig_dsp_Comb_spec;
+
 struct sig_dsp_Comb* sig_dsp_Comb_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Comb_init(struct sig_dsp_Comb* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Comb_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Comb_generate(void* signal);
 void sig_dsp_Comb_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Comb* self);
@@ -6089,10 +6105,14 @@ struct sig_dsp_Allpass {
     struct sig_DelayLine* delayLine;
 };
 
+/**
+ * @brief The specification of sig_dsp_Allpass.
+ */
+extern const struct sig_spec_Signal sig_dsp_Allpass_spec;
+
 struct sig_dsp_Allpass* sig_dsp_Allpass_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Allpass_init(struct sig_dsp_Allpass* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Allpass_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Allpass_generate(void* signal);
 void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Allpass* self);

@@ -1,19 +1,37 @@
+#ifndef SIGNALETIC_FEEDBACK_GAIN_H
+#define SIGNALETIC_FEEDBACK_GAIN_H
+
 #include <libsignaletic.h>
 
 struct sig_dsp_FeedbackGain_Inputs {
+    /**
+     * @brief The delay time of the feedback loop in seconds.
+     */
     float_array_ptr delayTime;
+
+    /**
+     * @brief The 60 dB decay time in seconds.
+     */
     float_array_ptr decayTime;
 };
 
 struct sig_dsp_FeedbackGain_Parameters {
+    /**
+     * @brief The maximum delay time, in seconds.
+     */
     float maxDelayTime;
+
+    /**
+     * @brief The maximum feedback gain.
+     */
     float maxGain;
 };
 
 /**
- * @brief Calculates the feedback gain required for the specified 60 dB decay time.
+ * @brief Calculates the feedback gain required for the specified 60 dB decay
+ * time.
  *
- * Both inputs are in seconds and are read once per block.
+ * Both inputs are read once per block.
  */
 struct sig_dsp_FeedbackGain {
     struct sig_dsp_Signal signal;
@@ -27,10 +45,37 @@ struct sig_dsp_FeedbackGain {
  */
 extern const struct sig_spec_Signal sig_dsp_FeedbackGain_spec;
 
+/**
+ * @brief Creates a FeedbackGain Signal.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal
+ */
 struct sig_dsp_FeedbackGain* sig_dsp_FeedbackGain_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
+
+/**
+ * @brief Initialises a FeedbackGain Signal.
+ *
+ * @param signal the Signal to initialise
+ * @param context the signal context
+ */
 void sig_dsp_FeedbackGain_init(void* signal, struct sig_SignalContext* context);
+
+/**
+ * @brief Generates a block of samples.
+ *
+ * @param signal the FeedbackGain Signal
+ */
 void sig_dsp_FeedbackGain_generate(void* signal);
+
+/**
+ * @brief Frees a FeedbackGain Signal.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
 void sig_dsp_FeedbackGain_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_FeedbackGain* self);
 
@@ -84,3 +129,5 @@ void sig_dsp_FeedbackGain_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_FeedbackGain* self) {
     sig_spec_destroySignal(allocator, self);
 }
+
+#endif

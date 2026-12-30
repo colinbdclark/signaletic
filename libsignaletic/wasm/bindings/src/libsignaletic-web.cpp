@@ -1279,6 +1279,10 @@ public:
         return sig_dsp_SVFLowPass_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Delay_spec() {
+        return &sig_dsp_Delay_spec;
+    }
+
     struct sig_dsp_Delay* Delay_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1304,6 +1308,10 @@ public:
         return sig_dsp_Delay_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* DelayTap_spec() {
+        return &sig_dsp_DelayTap_spec;
+    }
+
     struct sig_dsp_Delay* DelayTap_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1322,6 +1330,10 @@ public:
     void DelayTap_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Delay* self) {
         return sig_dsp_DelayTap_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* DelayWrite_spec() {
+        return &sig_dsp_DelayWrite_spec;
     }
 
     struct sig_dsp_DelayWrite* DelayWrite_new(
@@ -1344,6 +1356,10 @@ public:
         return sig_dsp_DelayWrite_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Comb_spec() {
+        return &sig_dsp_Comb_spec;
+    }
+
     struct sig_dsp_Comb* Comb_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1362,6 +1378,10 @@ public:
     void Comb_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Comb* self) {
         return sig_dsp_Comb_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Allpass_spec() {
+        return &sig_dsp_Allpass_spec;
     }
 
     struct sig_dsp_Allpass* Allpass_new(

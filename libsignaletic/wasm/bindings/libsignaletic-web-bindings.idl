@@ -1570,29 +1570,34 @@ interface Signals {
     void SVFLowPass_destroy(sig_Allocator allocator,
         sig_dsp_SVFLowPass signal);
 
+    [Const] sig_spec_Signal Delay_spec();
     sig_dsp_Delay Delay_new(sig_Allocator allocator, sig_SignalContext context);
     void Delay_init(sig_dsp_Delay signal, sig_SignalContext context);
     void Delay_read(sig_dsp_Delay signal, float source, unsigned long i);
     void Delay_generate(any signal);
     void Delay_destroy(sig_Allocator allocator, sig_dsp_Delay signal);
 
+    [Const] sig_spec_Signal DelayTap_spec();
     sig_dsp_Delay DelayTap_new(sig_Allocator allocator,
         sig_SignalContext context);
     void DelayTap_init(sig_dsp_Delay signal, sig_SignalContext context);
     void DelayTap_generate(any signal);
     void DelayTap_destroy(sig_Allocator allocator, sig_dsp_Delay signal);
 
+    [Const] sig_spec_Signal DelayWrite_spec();
     sig_dsp_DelayWrite DelayWrite_new(sig_Allocator allocator,
         sig_SignalContext context);
     void DelayWrite_init(sig_dsp_DelayWrite signal, sig_SignalContext context);
     void DelayWrite_generate(any signal);
     void DelayWrite_destroy(sig_Allocator allocator, sig_dsp_DelayWrite signal);
 
+    [Const] sig_spec_Signal Comb_spec();
     sig_dsp_Comb Comb_new(sig_Allocator allocator, sig_SignalContext context);
     void Comb_init(sig_dsp_Comb signal, sig_SignalContext context);
     void Comb_generate(any signal);
     void Comb_destroy(sig_Allocator allocator, sig_dsp_Comb signal);
 
+    [Const] sig_spec_Signal Allpass_spec();
     sig_dsp_Allpass Allpass_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Allpass_init(sig_dsp_Allpass signal, sig_SignalContext context);

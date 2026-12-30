@@ -8564,6 +8564,98 @@ void test_sig_dsp_Comb_filterKeepsLevelOfConstantSource(void) {
         FLOAT_ARRAY(comb->outputs.main)[0]);
 }
 
+void test_sig_dsp_Delay_spec(void) {
+    struct sig_dsp_Delay* delay = sig_dsp_Delay_new(&allocator, context);
+    connectValueAndAssertSuccess(6.0f, delay, "source");
+
+    delay->signal.generate(delay);
+    testAssertBlockContainsValueOnly(6.0f, delay->outputs.main);
+
+    delay->delayLine = sig_DelayLine_new(&allocator, 64);
+    connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, delay,
+        "delayTime");
+    delay->signal.generate(delay);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f,
+        FLOAT_ARRAY(delay->outputs.main)[9]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 6.0f,
+        FLOAT_ARRAY(delay->outputs.main)[10]);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.delay", sig_dsp_Delay_spec.name);
+}
+
+void test_sig_dsp_DelayTap_spec(void) {
+    struct sig_dsp_Delay* delayTap = sig_dsp_DelayTap_new(&allocator, context);
+    connectValueAndAssertSuccess(6.0f, delayTap, "source");
+
+    delayTap->signal.generate(delayTap);
+    testAssertBlockContainsValueOnly(6.0f, delayTap->outputs.main);
+
+    delayTap->delayLine = sig_DelayLine_new(&allocator, 96);
+    connectValueAndAssertSuccess(48.0f / audioSettings->sampleRate, delayTap,
+        "delayTime");
+    delayTap->signal.generate(delayTap);
+    testAssertBlockContainsValueOnly(0.0f, delayTap->outputs.main);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.delayTap", sig_dsp_DelayTap_spec.name);
+}
+
+void test_sig_dsp_DelayWrite_spec(void) {
+    struct sig_dsp_DelayWrite* delayWrite = sig_dsp_DelayWrite_new(&allocator,
+        context);
+    delayWrite->delayLine = sig_DelayLine_new(&allocator, 96);
+    connectValueAndAssertSuccess(6.0f, delayWrite, "source");
+
+    delayWrite->signal.generate(delayWrite);
+
+    // The delay line contains one block.
+    TEST_ASSERT_EQUAL_FLOAT(6.0f,
+        sig_DelayLine_readAt(delayWrite->delayLine, 48));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f,
+        sig_DelayLine_readAt(delayWrite->delayLine, 49));
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.delayWrite",
+        sig_dsp_DelayWrite_spec.name);
+}
+
+void test_sig_dsp_Comb_spec(void) {
+    struct sig_dsp_Comb* comb = sig_dsp_Comb_new(&allocator, context);
+    comb->delayLine = sig_DelayLine_new(&allocator, 64);
+    connectValueAndAssertSuccess(1.0f, comb, "source");
+    connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, comb,
+        "delayTime");
+    connectValueAndAssertSuccess(0.5f, comb, "feedbackGain");
+    connectValueAndAssertSuccess(0.5f, comb, "lpfCoefficient");
+
+    comb->signal.generate(comb);
+
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, FLOAT_ARRAY(comb->outputs.main)[9]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f,
+        FLOAT_ARRAY(comb->outputs.main)[10]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.25f,
+        FLOAT_ARRAY(comb->outputs.main)[20]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.375f,
+        FLOAT_ARRAY(comb->outputs.main)[21]);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.comb", sig_dsp_Comb_spec.name);
+}
+
+void test_sig_dsp_Allpass_spec(void) {
+    struct sig_dsp_Allpass* allpass = sig_dsp_Allpass_new(&allocator, context);
+    connectValueAndAssertSuccess(1.0f, allpass, "source");
+
+    allpass->signal.generate(allpass);
+    testAssertBlockContainsValueOnly(1.0f, allpass->outputs.main);
+
+    allpass->delayLine = sig_DelayLine_new(&allocator, 64);
+    connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, allpass,
+        "delayTime");
+    connectValueAndAssertSuccess(0.5f, allpass, "g");
+    allpass->signal.generate(allpass);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -0.5f,
+        FLOAT_ARRAY(allpass->outputs.main)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.25f,
+        FLOAT_ARRAY(allpass->outputs.main)[10]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.625f,
+        FLOAT_ARRAY(allpass->outputs.main)[20]);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.allpass", sig_dsp_Allpass_spec.name);
+}
+
 void test_sig_dsp_ScaleOffset_spec(void) {
     struct sig_dsp_ScaleOffset* scaleOffset = sig_dsp_ScaleOffset_new(
         &allocator, context);
@@ -9329,6 +9421,11 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Comb_impulseResponse);
     RUN_TEST(test_sig_dsp_Comb_filtersOnlyFeedback);
     RUN_TEST(test_sig_dsp_Comb_filterKeepsLevelOfConstantSource);
+    RUN_TEST(test_sig_dsp_Delay_spec);
+    RUN_TEST(test_sig_dsp_DelayTap_spec);
+    RUN_TEST(test_sig_dsp_DelayWrite_spec);
+    RUN_TEST(test_sig_dsp_Comb_spec);
+    RUN_TEST(test_sig_dsp_Allpass_spec);
     RUN_TEST(test_sig_dsp_ScaleOffset_spec);
     RUN_TEST(test_sig_dsp_Add_spec);
     RUN_TEST(test_sig_dsp_Sub_spec);

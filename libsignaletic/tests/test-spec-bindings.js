@@ -221,6 +221,24 @@ const signalCases = [
         structName: "sig_dsp_Calibrator",
         inputs: {source: 2.5},
         expected: 2.5
+    },
+    {
+        name: "Delay",
+        structName: "sig_dsp_Delay",
+        inputs: {source: 6},
+        expected: 6
+    },
+    {
+        name: "DelayTap",
+        structName: "sig_dsp_Delay",
+        inputs: {source: 6},
+        expected: 6
+    },
+    {
+        name: "Allpass",
+        structName: "sig_dsp_Allpass",
+        inputs: {source: 6},
+        expected: 6
     }
 ];
 
@@ -258,6 +276,30 @@ test("ClockPhasor is created from its specification", () => {
 
     // The block ends seven eighths of the way through a cycle.
     assert.equal(lastSample(phasor.outputs.main), 0.875);
+});
+
+test("DelayWrite is created from its specification", () => {
+    const delayWrite = newSignalAndAssertSuccess(sig.dsp.DelayWrite_spec(),
+        Module.sig_dsp_DelayWrite);
+    delayWrite.delayLine = sig.DelayLine_new(allocator, 4);
+    delayWrite.inputs.source = newBlock(6);
+
+    generate(delayWrite);
+
+    assert.equal(sig.DelayLine_readAt(delayWrite.delayLine, 1), 6);
+});
+
+test("Comb is created from its specification", () => {
+    const comb = newSignalAndAssertSuccess(sig.dsp.Comb_spec(),
+        Module.sig_dsp_Comb);
+    comb.delayLine = sig.DelayLine_new(allocator, 4);
+    comb.inputs.source = newBlock(6);
+    comb.inputs.delayTime = newBlock(2 / audioSettings.sampleRate);
+
+    generate(comb);
+
+    assert.equal(firstSample(comb.outputs.main), 0);
+    assert.equal(lastSample(comb.outputs.main), 6);
 });
 
 test("Signals created from specifications are connected by name", () => {

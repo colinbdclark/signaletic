@@ -95,55 +95,13 @@
             "type": "shell"
         },
         {
-            "label": "Debug Build Bluemchen 1962a Reverb",
-            "dependsOn": [
-                "Build libdaisy"
-            ],
-            "command": "make clean;DEBUG=1 make",
-            "options": {
-                "cwd": "${workspaceFolder}/hosts/daisy/examples/bluemchen/reverb/1962a"
-            },
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "type": "shell"
-        },
-        {
-            "label": "Debug Build Bluemchen 1962b Reverb",
-            "dependsOn": [
-                "Build libdaisy"
-            ],
-            "command": "make clean;DEBUG=1 make",
-            "options": {
-                "cwd": "${workspaceFolder}/hosts/daisy/examples/bluemchen/reverb/1962b"
-            },
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "type": "shell"
-        },
-        {
-            "label": "Debug Build Bluemchen 1962c Reverb",
-            "dependsOn": [
-                "Build libdaisy"
-            ],
-            "command": "make clean;DEBUG=1 make",
-            "options": {
-                "cwd": "${workspaceFolder}/hosts/daisy/examples/bluemchen/reverb/1962c"
-            },
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "type": "shell"
-        },
-        {
-            "label": "Debug Build Bluemchen Moorer Reverb",
+            "label": "Debug Build Bluemchen Historical Reverbs",
             "dependsOn": [
                 "Build libdaisy"
             ],
             "command": "make clean;DEBUG=1 OPT=-Og make",
             "options": {
-                "cwd": "${workspaceFolder}/hosts/daisy/examples/bluemchen/reverb/moorer"
+                "cwd": "${workspaceFolder}/hosts/daisy/examples/bluemchen/historical-reverbs"
             },
             "problemMatcher": [
                 "$gcc"
