@@ -4,7 +4,7 @@
 FixedCapStr<20> displayStr;
 
 #define SAMPLERATE 96000
-#define MAX_DELAY_LINE_LENGTH SAMPLERATE * 1 // 1 second.
+#define MAX_DELAY_LINE_LENGTH SAMPLERATE * 2 // 2 seconds.
 #define DELAY_LINE_HEAP_SIZE 63*1024*1024 // Grab nearly the whole SDRAM.
 #define HEAP_SIZE 1024 * 256 // 256KB
 #define MAX_NUM_SIGNALS 32
@@ -129,22 +129,23 @@ void buildSignalGraph(struct sig_SignalContext* context,
     // Both seem to come from the CLM source code:
     // https://github.com/radiganm/clm/blob/master/jcrev.ins
     // My best guess is that the delay times specified in the JOS link
-    // above are at 44.1KHz, whereas those documented at the link below
-    // are at 12.8KHz:
+    // above are at 44.1KHz. Those documented at the link below are from
+    // John Chowning's 1972 version, which is at 25KHz:
     // https://ccrma.stanford.edu/~jos/pasp/Schroeder_Reverberators.html
+    // https://www.saildart.org/SECT[JC1,MUS]
     // Node     Delay Time      G
-    // ap1      0.02383 sec     0.7
-    // ap2      0.00764 sec     0.7
-    // ap3      0.00256 sec     0.7
+    // ap1      0.02383 sec     -0.7
+    // ap2      0.00764 sec     -0.7
+    // ap3      0.00256 sec     -0.7
     // c1       0.10882 sec     0.742
     // c2       0.11336 sec     0.733
     // c3       0.12243 sec     0.715
     // c4       0.13154 sec     0.697
-    // d1       0.013   sec     -
-    // d2       0.011   sec     -
-    // d3       0.15    sec     - (not used)
-    // d4       0.017   sec     - (not used)
-    // (First JOS link has d1-d4 delay times as 0.046, 0.057, 0.041, 0.054)
+    // d1       0.046   sec     -
+    // d2       0.057   sec     -
+    // d3       0.041   sec     - (not used)
+    // d4       0.054   sec     - (not used)
+    // (The CLM source has d1-d4 delay times as 0.013, 0.011, 0.015, 0.017)
 
     audioIn = sig_host_AudioIn_new(&allocator, context);
     audioIn->hardware = &host.device.hardware;
@@ -165,10 +166,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
     feedbackGainScaleKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, feedbackGainScaleKnob, status);
     feedbackGainScaleKnob->parameters.control = sig_host_KNOB_2;
-    feedbackGainScaleKnob->parameters.scale = 1.349f;
+    // The gain of the first comb, 0.742 * g, must be less than 1.
+    feedbackGainScaleKnob->parameters.scale = 1.329f;
     feedbackGainScaleKnob->parameters.offset = 0.001f;
 
-    apGain = sig_dsp_ConstantValue_new(&allocator, context, 0.7f);
+    apGain = sig_dsp_ConstantValue_new(&allocator, context, -0.7f);
     apScaledGain = sig_dsp_Mul_new(&allocator, context);
     sig_List_append(&signals, apScaledGain, status);
     apScaledGain->inputs.left = apGain->outputs.main;
@@ -347,9 +349,9 @@ int main(void) {
     allocator.impl->init(&allocator);
 
     struct sig_AudioSettings audioSettings = {
-        .sampleRate = 48000,
+        .sampleRate = SAMPLERATE,
         .numChannels = 2,
-        .blockSize = 48
+        .blockSize = 96
     };
 
     struct sig_Status status;

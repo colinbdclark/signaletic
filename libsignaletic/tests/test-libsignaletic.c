@@ -1983,6 +1983,66 @@ void test_sig_DelayLine_linearComb_feedback(void) {
     sig_DelayLine_destroy(&allocator, delayLine);
 }
 
+void test_sig_DelayLine_cubicReadAt_interpolatesSamples(void) {
+    struct sig_DelayLine* delayLine = sig_DelayLine_new(&allocator, 8);
+    sig_DelayLine_write(delayLine, 1.0f);
+    sig_DelayLine_write(delayLine, 0.0f);
+    sig_DelayLine_write(delayLine, 0.0f);
+
+    TEST_ASSERT_EQUAL_FLOAT(-0.0625f, sig_DelayLine_cubicReadAt(delayLine,
+        1.5f));
+    TEST_ASSERT_EQUAL_FLOAT(0.5625f, sig_DelayLine_cubicReadAt(delayLine,
+        2.5f));
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, sig_DelayLine_cubicReadAt(delayLine, 3.0f));
+    TEST_ASSERT_EQUAL_FLOAT(0.5625f, sig_DelayLine_cubicReadAt(delayLine,
+        3.5f));
+    TEST_ASSERT_EQUAL_FLOAT(-0.0625f, sig_DelayLine_cubicReadAt(delayLine,
+        4.5f));
+}
+
+struct sig_DelayLine* newFullDelayLine(float oldest, float newest) {
+    struct sig_DelayLine* delayLine = sig_DelayLine_new(&allocator, 8);
+    sig_DelayLine_write(delayLine, oldest);
+    for (size_t i = 0; i < 6; i++) {
+        sig_DelayLine_write(delayLine, 1.0f);
+    }
+    sig_DelayLine_write(delayLine, newest);
+
+    return delayLine;
+}
+
+void test_sig_DelayLine_cubicReadAt_doesNotReadOldestForShortDelays(void) {
+    struct sig_DelayLine* delayLine = newFullDelayLine(100.0f, 3.0f);
+
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, sig_DelayLine_cubicReadAt(delayLine, 1.5f));
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, sig_DelayLine_cubicReadAt(delayLine, 0.5f));
+}
+
+void test_sig_DelayLine_cubicReadAt_doesNotReadNewestForLongDelays(void) {
+    struct sig_DelayLine* delayLine = newFullDelayLine(1.0f, 100.0f);
+
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, sig_DelayLine_cubicReadAt(delayLine, 7.5f));
+}
+
+void test_sig_DelayLine_linearReadAt_doesNotReadOldestForShortDelays(void) {
+    struct sig_DelayLine* delayLine = newFullDelayLine(100.0f, 3.0f);
+
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, sig_DelayLine_linearReadAt(delayLine, 0.5f));
+}
+
+void test_sig_DelayLine_allpassReadAt_doesNotReadOldestForShortDelays(void) {
+    struct sig_DelayLine* delayLine = newFullDelayLine(100.0f, 3.0f);
+
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, sig_DelayLine_allpassReadAt(delayLine, 0.5f,
+        1.0f));
+}
+
+void test_sig_DelayLine_readAt_doesNotReadOldestWithoutDelay(void) {
+    struct sig_DelayLine* delayLine = newFullDelayLine(100.0f, 3.0f);
+
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, sig_DelayLine_readAt(delayLine, 0));
+}
+
 void test_sig_dsp_Value(void) {
     struct sig_dsp_Value* value = sig_dsp_Value_new(&allocator, context);
     value->parameters.value = 123.45f;
@@ -8334,6 +8394,176 @@ void test_sig_dsp_Clamp_spec(void) {
     TEST_ASSERT_EQUAL_STRING("sig.dsp.clamp", sig_dsp_Clamp_spec.name);
 }
 
+float_array_ptr newRampBlock(float start) {
+    float_array_ptr block = sig_AudioBlock_new(&allocator, audioSettings);
+    for (size_t i = 0; i < audioSettings->blockSize; i++) {
+        FLOAT_ARRAY(block)[i] = start + (float) i;
+    }
+
+    return block;
+}
+
+struct sig_dsp_Delay* newDelayTap(size_t delayLineLength, float delay) {
+    struct sig_dsp_Delay* delayTap = sig_dsp_DelayTap_new(&allocator, context);
+    delayTap->delayLine = sig_DelayLine_new(&allocator, delayLineLength);
+    delayTap->inputs.source = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 5.0f);
+    delayTap->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, delay / audioSettings->sampleRate);
+
+    return delayTap;
+}
+
+void test_sig_dsp_DelayTap_outputsSourceWithoutDelay(void) {
+    struct sig_dsp_Delay* delayTap = newDelayTap(96, 0.0f);
+
+    delayTap->signal.generate(delayTap);
+
+    testAssertBlockContainsValueOnly(5.0f, delayTap->outputs.main);
+}
+
+void test_sig_dsp_DelayTap_doesNotWriteToDelayLine(void) {
+    struct sig_dsp_Delay* delayTap = newDelayTap(96, 48.0f);
+
+    delayTap->signal.generate(delayTap);
+    delayTap->signal.generate(delayTap);
+
+    testAssertBlockContainsValueOnly(0.0f, delayTap->outputs.main);
+}
+
+void generateDelayTapOfRamp(struct sig_dsp_Delay* delayTap, size_t numBlocks) {
+    struct sig_dsp_DelayWrite* delayWrite = sig_dsp_DelayWrite_new(&allocator,
+        context);
+    delayWrite->delayLine = delayTap->delayLine;
+
+    for (size_t i = 0; i < numBlocks; i++) {
+        delayWrite->inputs.source = newRampBlock(
+            (float) (i * audioSettings->blockSize) + 1.0f);
+        delayTap->signal.generate(delayTap);
+        delayWrite->signal.generate(delayWrite);
+    }
+}
+
+void testAssertBlockIsRamp(float start, float_array_ptr actual) {
+    for (size_t i = 0; i < audioSettings->blockSize; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, start + (float) i,
+            FLOAT_ARRAY(actual)[i]);
+    }
+}
+
+void test_sig_dsp_DelayTap_delaysWholeBlock(void) {
+    struct sig_dsp_Delay* delayTap = newDelayTap(192, 96.0f);
+
+    generateDelayTapOfRamp(delayTap, 3);
+
+    testAssertBlockIsRamp(1.0f, delayTap->outputs.main);
+}
+
+void test_sig_dsp_DelayTap_limitsDelayToDelayLine(void) {
+    struct sig_dsp_Delay* delayTap = newDelayTap(96, 960.0f);
+
+    generateDelayTapOfRamp(delayTap, 3);
+
+    // The longest delay is one sample shorter than the delay line.
+    testAssertBlockIsRamp(2.0f, delayTap->outputs.main);
+}
+
+void test_sig_dsp_DelayTap_repeatsNewestSampleForShortDelays(void) {
+    struct sig_dsp_Delay* delayTap = newDelayTap(192, 1.0f);
+
+    generateDelayTapOfRamp(delayTap, 2);
+
+    // The first block's last sample is the newest in the second block.
+    testAssertBlockContainsValueOnly(48.0f, delayTap->outputs.main);
+}
+
+void generateAndAssertAllpassImpulseResponse(float g,
+    const float expected[4]) {
+    struct sig_dsp_Allpass* allpass = sig_dsp_Allpass_new(&allocator, context);
+    allpass->delayLine = sig_DelayLine_new(&allocator, 64);
+    allpass->inputs.source = newPulseBlock(audioSettings->blockSize, 1.0f);
+    allpass->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f / audioSettings->sampleRate);
+    allpass->inputs.g = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        g);
+
+    allpass->signal.generate(allpass);
+
+    for (size_t i = 0; i < 4; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(0.0001f, expected[i],
+            FLOAT_ARRAY(allpass->outputs.main)[i * 10]);
+    }
+}
+
+void test_sig_dsp_Allpass_impulseResponse(void) {
+    const float expected[4] = {-0.7f, 0.51f, 0.357f, 0.2499f};
+    generateAndAssertAllpassImpulseResponse(0.7f, expected);
+}
+
+void test_sig_dsp_Allpass_impulseResponseWithNegativeGain(void) {
+    const float expected[4] = {0.7f, 0.51f, -0.357f, 0.2499f};
+    generateAndAssertAllpassImpulseResponse(-0.7f, expected);
+}
+
+void test_sig_dsp_Allpass_outputsSourceWithoutGain(void) {
+    const float expected[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+    generateAndAssertAllpassImpulseResponse(0.0f, expected);
+}
+
+struct sig_dsp_Comb* newComb(float feedbackGain, float lpfCoefficient) {
+    struct sig_dsp_Comb* comb = sig_dsp_Comb_new(&allocator, context);
+    comb->delayLine = sig_DelayLine_new(&allocator, 64);
+    comb->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f / audioSettings->sampleRate);
+    comb->inputs.feedbackGain = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, feedbackGain);
+    comb->inputs.lpfCoefficient = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, lpfCoefficient);
+
+    return comb;
+}
+
+void generateAndAssertCombImpulseResponse(struct sig_dsp_Comb* comb,
+    const float expected[25]) {
+    comb->inputs.source = newPulseBlock(audioSettings->blockSize, 1.0f);
+
+    comb->signal.generate(comb);
+
+    for (size_t i = 0; i < 25; i++) {
+        TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.0001f, expected[i],
+            FLOAT_ARRAY(comb->outputs.main)[i],
+            "The impulse response should have the expected echoes.");
+    }
+}
+
+void test_sig_dsp_Comb_impulseResponse(void) {
+    const float expected[25] = {[10] = 1.0f, [20] = 0.5f};
+    generateAndAssertCombImpulseResponse(newComb(0.5f, 0.0f), expected);
+}
+
+void test_sig_dsp_Comb_filtersOnlyFeedback(void) {
+    // The first echo is unfiltered, and the filter smears the second.
+    const float expected[25] = {
+        [10] = 1.0f,
+        [20] = 0.4f, [21] = 0.2f, [22] = 0.1f, [23] = 0.05f, [24] = 0.025f
+    };
+    generateAndAssertCombImpulseResponse(newComb(0.8f, 0.5f), expected);
+}
+
+void test_sig_dsp_Comb_filterKeepsLevelOfConstantSource(void) {
+    struct sig_dsp_Comb* comb = newComb(0.5f, 0.5f);
+    comb->inputs.source = context->unity->outputs.main;
+
+    for (size_t i = 0; i < 20; i++) {
+        comb->signal.generate(comb);
+    }
+
+    // A feedback gain of 0.5 doubles a constant source, as it does with no
+    // filter: 1 + 0.5 + 0.25 + ...
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.0f,
+        FLOAT_ARRAY(comb->outputs.main)[0]);
+}
+
 void test_sig_dsp_ScaleOffset_spec(void) {
     struct sig_dsp_ScaleOffset* scaleOffset = sig_dsp_ScaleOffset_new(
         &allocator, context);
@@ -8827,6 +9057,12 @@ int main(void) {
     RUN_TEST(test_sig_linearXFade);
     RUN_TEST(test_sig_DelayLine_linearComb_fractionalDelay);
     RUN_TEST(test_sig_DelayLine_linearComb_feedback);
+    RUN_TEST(test_sig_DelayLine_cubicReadAt_interpolatesSamples);
+    RUN_TEST(test_sig_DelayLine_cubicReadAt_doesNotReadOldestForShortDelays);
+    RUN_TEST(test_sig_DelayLine_cubicReadAt_doesNotReadNewestForLongDelays);
+    RUN_TEST(test_sig_DelayLine_linearReadAt_doesNotReadOldestForShortDelays);
+    RUN_TEST(test_sig_DelayLine_allpassReadAt_doesNotReadOldestForShortDelays);
+    RUN_TEST(test_sig_DelayLine_readAt_doesNotReadOldestWithoutDelay);
     RUN_TEST(test_sig_dsp_Value);
     RUN_TEST(test_sig_dsp_ConstantValue);
     RUN_TEST(test_sig_dsp_TimedTriggerCounter);
@@ -9082,6 +9318,17 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Calibrator_offsetsSourceOutsideRecordedRange);
     RUN_TEST(test_sig_dsp_Calibrator_offsetsSourceOutsideEqualReadings);
     RUN_TEST(test_sig_dsp_Calibrator_unconnectedSourceIsSilent);
+    RUN_TEST(test_sig_dsp_DelayTap_outputsSourceWithoutDelay);
+    RUN_TEST(test_sig_dsp_DelayTap_doesNotWriteToDelayLine);
+    RUN_TEST(test_sig_dsp_DelayTap_delaysWholeBlock);
+    RUN_TEST(test_sig_dsp_DelayTap_limitsDelayToDelayLine);
+    RUN_TEST(test_sig_dsp_DelayTap_repeatsNewestSampleForShortDelays);
+    RUN_TEST(test_sig_dsp_Allpass_impulseResponse);
+    RUN_TEST(test_sig_dsp_Allpass_impulseResponseWithNegativeGain);
+    RUN_TEST(test_sig_dsp_Allpass_outputsSourceWithoutGain);
+    RUN_TEST(test_sig_dsp_Comb_impulseResponse);
+    RUN_TEST(test_sig_dsp_Comb_filtersOnlyFeedback);
+    RUN_TEST(test_sig_dsp_Comb_filterKeepsLevelOfConstantSource);
     RUN_TEST(test_sig_dsp_ScaleOffset_spec);
     RUN_TEST(test_sig_dsp_Add_spec);
     RUN_TEST(test_sig_dsp_Sub_spec);

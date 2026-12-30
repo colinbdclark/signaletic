@@ -12,7 +12,7 @@
 
 FixedCapStr<20> displayStr;
 
-#define SAMPLERATE 48000
+#define SAMPLERATE 96000
 #define MAX_DELAY_LINE_LENGTH SAMPLERATE * 1 // 1 second.
 #define DELAY_LINE_HEAP_SIZE 63*1024*1024 // Grab nearly the whole SDRAM.
 #define HEAP_SIZE 1024 * 256 // 256KB
@@ -130,10 +130,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, audioIn, status);
     audioIn->parameters.channel = sig_host_AUDIO_IN_1;
 
-    // Allpass parameters are from Shroeder,
-    // Natural Sounding Artificial Reverberation, 1962.
-    // Outer delay line delayTime = 30 ms, g = 0.893
-    // Inner all pass parameters match the 1962a algorithm.
+    // Outer delay line parameters are from Schroeder,
+    // Natural Sounding Artificial Reverberation, 1962:
+    // delayTime = 30 ms, g = 0.893
+    // Inner all pass parameters are from Schroeder and Logan,
+    // 'Colorless' Artificial Reverberation, 1961,
+    // and match the 1962a algorithm.
     outerDL = sig_DelayLine_new(&delayLineAllocator, MAX_DELAY_LINE_LENGTH);
     delayTap = sig_dsp_DelayTap_new(&allocator, context);
     sig_List_append(&signals, delayTap, status);
@@ -249,10 +251,10 @@ int main(void) {
     struct sig_AudioSettings audioSettings = {
         .sampleRate = SAMPLERATE,
         .numChannels = 2,
-        .blockSize = 1  // This graph must run at a block size of one because it
-                        // uses DelayWrite to create a nested delay line around
-                        // a series all pass reverb.
-                        // TODO: Add support for mixed rates.
+        .blockSize = 64 // A block must be shorter than the outer delay time,
+                        // (which can be as low as 1 ms) because
+                        // the outer delay line is part of a feedback loop
+                        // around the series all pass reverb.
     };
 
     struct sig_Status status;

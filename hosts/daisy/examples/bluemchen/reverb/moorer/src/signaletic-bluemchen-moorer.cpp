@@ -4,7 +4,7 @@
 
 FixedCapStr<20> displayStr;
 
-#define SAMPLERATE 48000
+#define SAMPLERATE 96000
 #define MAX_DELAY_LINE_LENGTH SAMPLERATE // One second
 #define DELAY_LINE_HEAP_SIZE 63*1024*1024 // Grab nearly the whole SDRAM.
 #define HEAP_SIZE 1024 * 256 // 256KB
@@ -66,7 +66,6 @@ DaisyHost<kxmx::bluemchen::BluemchenDevice> host;
 struct sig_host_AudioIn* audioIn;
 struct sig_host_FilteredCVIn* delayTimeScaleKnob;
 struct sig_host_FilteredCVIn* combGainKnob;
-struct sig_dsp_ConstantValue* one;
 
 struct sig_DelayLine* earlyEchoDL;
 struct sig_dsp_MultiTapDelay* earlyEchoes;
@@ -79,48 +78,36 @@ struct sig_DelayLine* dl1;
 struct sig_dsp_ConstantValue* c1DelayTime;
 struct sig_dsp_BinaryOp* c1ScaledDelayTime;
 struct sig_dsp_ConstantValue* c1LPFGain;
-struct sig_dsp_BinaryOp* oneMinusC1G1;
-struct sig_dsp_BinaryOp* c1G2;
 struct sig_dsp_Comb* c1;
 
 struct sig_DelayLine* dl2;
 struct sig_dsp_ConstantValue* c2DelayTime;
 struct sig_dsp_BinaryOp* c2ScaledDelayTime;
 struct sig_dsp_ConstantValue* c2LPFGain;
-struct sig_dsp_BinaryOp* oneMinusC2G1;
-struct sig_dsp_BinaryOp* c2G2;
 struct sig_dsp_Comb* c2;
 
 struct sig_DelayLine* dl3;
 struct sig_dsp_ConstantValue* c3DelayTime;
 struct sig_dsp_BinaryOp* c3ScaledDelayTime;
 struct sig_dsp_ConstantValue* c3LPFGain;
-struct sig_dsp_BinaryOp* oneMinusC3G1;
-struct sig_dsp_BinaryOp* c3G2;
 struct sig_dsp_Comb* c3;
 
 struct sig_DelayLine* dl4;
 struct sig_dsp_ConstantValue* c4DelayTime;
 struct sig_dsp_BinaryOp* c4ScaledDelayTime;
 struct sig_dsp_ConstantValue* c4LPFGain;
-struct sig_dsp_BinaryOp* oneMinusC4G1;
-struct sig_dsp_BinaryOp* c4G2;
 struct sig_dsp_Comb* c4;
 
 struct sig_DelayLine* dl5;
 struct sig_dsp_ConstantValue* c5DelayTime;
 struct sig_dsp_BinaryOp* c5ScaledDelayTime;
 struct sig_dsp_ConstantValue* c5LPFGain;
-struct sig_dsp_BinaryOp* oneMinusC5G1;
-struct sig_dsp_BinaryOp* c5G2;
 struct sig_dsp_Comb* c5;
 
 struct sig_DelayLine* dl6;
 struct sig_dsp_ConstantValue* c6DelayTime;
 struct sig_dsp_BinaryOp* c6ScaledDelayTime;
 struct sig_dsp_ConstantValue* c6LPFGain;
-struct sig_dsp_BinaryOp* oneMinusC6G1;
-struct sig_dsp_BinaryOp* c6G2;
 struct sig_dsp_Comb* c6;
 
 // TODO: Oof, need multichannel inputs.
@@ -138,6 +125,7 @@ struct sig_dsp_ConstantValue* apDelayTime;
 struct sig_dsp_ConstantValue* apGain;
 struct sig_dsp_Allpass* ap;
 
+struct sig_dsp_ConstantValue* reverberatorGain;
 struct sig_dsp_BinaryOp* reverberatorMixScale;
 struct sig_dsp_BinaryOp* earlyEchoesReverberatorMix;
 struct sig_host_AudioOut* leftOut;
@@ -170,9 +158,10 @@ void buildSignalGraph(struct sig_SignalContext* context,
     // Parameters are from Moorer (1979) "About This Reverberation Business."
     // Unit     Delay Time      g1      g2
     // Six parallel comb filters:
-    // The gain (g1) values listed here are interpolated to 48KHz from
-    // Moorer's tables, which listed values at 25 and 50 KHz.
-    // c1       0.05            0.44    "all the g2 terms set to a constant
+    // Moorer's tables list gain (g1) values at 25 and 50 KHz. The values here
+    // are g1^(50/96) of those at 50 KHz, which gives the low pass filters
+    // the same time constant at 96 KHz.
+    // c1       0.05            0.67    "all the g2 terms set to a constant
     //                                  number g times (1 - g1)...
     //                                  each comb will have a different value
     //                                  of g1, but should have all the same
@@ -181,13 +170,16 @@ void buildSignalGraph(struct sig_SignalContext* context,
     //                                  For example, values around 0.83 seem to
     //                                  give a reverberation time of about
     //                                  2.0 seconds with these delays."
-    // c2       0.056           0.46
-    // c3       0.061           0.48
-    // c4       0.068           0.50
-    // c5       0.072           0.51
-    // c6       0.078           0.53
+    // c2       0.056           0.68
+    // c3       0.061           0.70
+    // c4       0.068           0.71
+    // c5       0.072           0.72
+    // c6       0.078           0.73
     // One all pass:
     // ap       0.006           0.7
+    //
+    // The low pass filter in sig_dsp_Comb includes the (1 - g1) factor,
+    // so each comb's feedback gain is g.
 
     /** Controls **/
     delayTimeScaleKnob = sig_host_FilteredCVIn_new(&allocator, context);
@@ -202,7 +194,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     combGainKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, combGainKnob, status);
     combGainKnob->parameters.control = sig_host_KNOB_2;
-    combGainKnob->parameters.scale = 1.6999f;
+    combGainKnob->parameters.scale = 0.989f; // g must be less than 1.
     combGainKnob->parameters.offset = 0.001f;
 
     audioIn = sig_host_AudioIn_new(&allocator, context);
@@ -224,28 +216,18 @@ void buildSignalGraph(struct sig_SignalContext* context,
     earlyEchoes->parameters.scale = 0.125f; // TODO: Is this scaling needed?
 
     /** Comb Filters **/
-    one = sig_dsp_ConstantValue_new(&allocator, context, 1.0f);
-
     dl1 = sig_DelayLine_new(&delayLineAllocator, MAX_DELAY_LINE_LENGTH);
     c1DelayTime = sig_dsp_ConstantValue_new(&allocator, context, 0.05f);
     c1ScaledDelayTime = sig_dsp_Mul_new(&allocator, context);
     sig_List_append(&signals, c1ScaledDelayTime, status);
     c1ScaledDelayTime->inputs.left = c1DelayTime->outputs.main;
     c1ScaledDelayTime->inputs.right = delayTimeScaleKnob->outputs.main;
-    c1LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.44f);
-    oneMinusC1G1 = sig_dsp_Sub_new(&allocator, context);
-    sig_List_append(&signals, oneMinusC1G1, status);
-    oneMinusC1G1->inputs.left = one->outputs.main;
-    oneMinusC1G1->inputs.right = c1LPFGain->outputs.main;
-    c1G2 = sig_dsp_Mul_new(&allocator, context);
-    sig_List_append(&signals, c1G2, status);
-    c1G2->inputs.left = combGainKnob->outputs.main;
-    c1G2->inputs.right = oneMinusC1G1->outputs.main;
+    c1LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.67f);
     c1 = sig_dsp_Comb_new(&allocator, context);
     sig_List_append(&signals, c1, status);
     c1->delayLine = dl1;
     c1->inputs.source = earlyEchoes->outputs.main;
-    c1->inputs.feedbackGain = c1G2->outputs.main;
+    c1->inputs.feedbackGain = combGainKnob->outputs.main;
     c1->inputs.delayTime = c1ScaledDelayTime->outputs.main;
     c1->inputs.lpfCoefficient = c1LPFGain->outputs.main;
 
@@ -255,20 +237,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, c2ScaledDelayTime, status);
     c2ScaledDelayTime->inputs.left = c2DelayTime->outputs.main;
     c2ScaledDelayTime->inputs.right = delayTimeScaleKnob->outputs.main;
-    c2LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.46f);
-    oneMinusC2G1 = sig_dsp_Sub_new(&allocator, context);
-    sig_List_append(&signals, oneMinusC2G1, status);
-    oneMinusC2G1->inputs.left = one->outputs.main;
-    oneMinusC2G1->inputs.right = c2LPFGain->outputs.main;
-    c2G2 = sig_dsp_Mul_new(&allocator, context);
-    sig_List_append(&signals, c2G2, status);
-    c2G2->inputs.left = combGainKnob->outputs.main;
-    c2G2->inputs.right = oneMinusC2G1->outputs.main;
+    c2LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.68f);
     c2 = sig_dsp_Comb_new(&allocator, context);
     sig_List_append(&signals, c2, status);
     c2->delayLine = dl2;
     c2->inputs.source = earlyEchoes->outputs.main;
-    c2->inputs.feedbackGain = c2G2->outputs.main;
+    c2->inputs.feedbackGain = combGainKnob->outputs.main;
     c2->inputs.delayTime = c2ScaledDelayTime->outputs.main;
     c2->inputs.lpfCoefficient = c2LPFGain->outputs.main;
 
@@ -278,20 +252,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, c3ScaledDelayTime, status);
     c3ScaledDelayTime->inputs.left = c3DelayTime->outputs.main;
     c3ScaledDelayTime->inputs.right = delayTimeScaleKnob->outputs.main;
-    c3LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.48f);
-    oneMinusC3G1 = sig_dsp_Sub_new(&allocator, context);
-    sig_List_append(&signals, oneMinusC3G1, status);
-    oneMinusC3G1->inputs.left = one->outputs.main;
-    oneMinusC3G1->inputs.right = c3LPFGain->outputs.main;
-    c3G2 = sig_dsp_Mul_new(&allocator, context);
-    sig_List_append(&signals, c3G2, status);
-    c3G2->inputs.left = combGainKnob->outputs.main;
-    c3G2->inputs.right = oneMinusC3G1->outputs.main;
+    c3LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.70f);
     c3 = sig_dsp_Comb_new(&allocator, context);
     sig_List_append(&signals, c3, status);
     c3->delayLine = dl3;
     c3->inputs.source = earlyEchoes->outputs.main;
-    c3->inputs.feedbackGain = c3G2->outputs.main;
+    c3->inputs.feedbackGain = combGainKnob->outputs.main;
     c3->inputs.delayTime = c3ScaledDelayTime->outputs.main;
     c3->inputs.lpfCoefficient = c3LPFGain->outputs.main;
 
@@ -301,20 +267,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, c4ScaledDelayTime, status);
     c4ScaledDelayTime->inputs.left = c4DelayTime->outputs.main;
     c4ScaledDelayTime->inputs.right = delayTimeScaleKnob->outputs.main;
-    c4LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.50f);
-    oneMinusC4G1 = sig_dsp_Sub_new(&allocator, context);
-    sig_List_append(&signals, oneMinusC4G1, status);
-    oneMinusC4G1->inputs.left = one->outputs.main;
-    oneMinusC4G1->inputs.right = c4LPFGain->outputs.main;
-    c4G2 = sig_dsp_Mul_new(&allocator, context);
-    sig_List_append(&signals, c4G2, status);
-    c4G2->inputs.left = combGainKnob->outputs.main;
-    c4G2->inputs.right = oneMinusC4G1->outputs.main;
+    c4LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.71f);
     c4 = sig_dsp_Comb_new(&allocator, context);
     sig_List_append(&signals, c4, status);
     c4->delayLine = dl4;
     c4->inputs.source = earlyEchoes->outputs.main;
-    c4->inputs.feedbackGain = c4G2->outputs.main;
+    c4->inputs.feedbackGain = combGainKnob->outputs.main;
     c4->inputs.delayTime = c4ScaledDelayTime->outputs.main;
     c4->inputs.lpfCoefficient = c4LPFGain->outputs.main;
 
@@ -324,20 +282,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, c5ScaledDelayTime, status);
     c5ScaledDelayTime->inputs.left = c5DelayTime->outputs.main;
     c5ScaledDelayTime->inputs.right = delayTimeScaleKnob->outputs.main;
-    c5LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.51f);
-    oneMinusC5G1 = sig_dsp_Sub_new(&allocator, context);
-    sig_List_append(&signals, oneMinusC5G1, status);
-    oneMinusC5G1->inputs.left = one->outputs.main;
-    oneMinusC5G1->inputs.right = c5LPFGain->outputs.main;
-    c5G2 = sig_dsp_Mul_new(&allocator, context);
-    sig_List_append(&signals, c5G2, status);
-    c5G2->inputs.left = combGainKnob->outputs.main;
-    c5G2->inputs.right = oneMinusC5G1->outputs.main;
+    c5LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.72f);
     c5 = sig_dsp_Comb_new(&allocator, context);
     sig_List_append(&signals, c5, status);
     c5->delayLine = dl5;
     c5->inputs.source = earlyEchoes->outputs.main;
-    c5->inputs.feedbackGain = c5G2->outputs.main;
+    c5->inputs.feedbackGain = combGainKnob->outputs.main;
     c5->inputs.delayTime = c5ScaledDelayTime->outputs.main;
     c5->inputs.lpfCoefficient = c5LPFGain->outputs.main;
 
@@ -347,20 +297,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     sig_List_append(&signals, c6ScaledDelayTime, status);
     c6ScaledDelayTime->inputs.left = c6DelayTime->outputs.main;
     c6ScaledDelayTime->inputs.right = delayTimeScaleKnob->outputs.main;
-    c6LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.53f);
-    oneMinusC6G1 = sig_dsp_Sub_new(&allocator, context);
-    sig_List_append(&signals, oneMinusC6G1, status);
-    oneMinusC6G1->inputs.left = one->outputs.main;
-    oneMinusC6G1->inputs.right = c6LPFGain->outputs.main;
-    c6G2 = sig_dsp_Mul_new(&allocator, context);
-    sig_List_append(&signals, c6G2, status);
-    c6G2->inputs.left = combGainKnob->outputs.main;
-    c6G2->inputs.right = oneMinusC6G1->outputs.main;
+    c6LPFGain = sig_dsp_ConstantValue_new(&allocator, context, 0.73f);
     c6 = sig_dsp_Comb_new(&allocator, context);
     sig_List_append(&signals, c6, status);
     c6->delayLine = dl6;
     c6->inputs.source = earlyEchoes->outputs.main;
-    c6->inputs.feedbackGain = c6G2->outputs.main;
+    c6->inputs.feedbackGain = combGainKnob->outputs.main;
     c6->inputs.delayTime = c6ScaledDelayTime->outputs.main;
     c6->inputs.lpfCoefficient = c6LPFGain->outputs.main;
 
@@ -400,7 +342,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     // because I think it sounds better tuned as is (Moorer has a comment about
     // needing to keep the delay time of the all pass short but
     // not too short on p19).
-    apDelayTime = sig_dsp_ConstantValue_new(&allocator, context, 0.005f);
+    apDelayTime = sig_dsp_ConstantValue_new(&allocator, context, 0.006f);
     apGain = sig_dsp_ConstantValue_new(&allocator, context, 0.7f);
     dl7 = sig_DelayLine_new(&delayLineAllocator, MAX_DELAY_LINE_LENGTH);
     ap = sig_dsp_Allpass_new(&allocator, context);
@@ -410,16 +352,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     ap->inputs.delayTime = apDelayTime->outputs.main;
     ap->inputs.g = apGain->outputs.main;
 
+    // Moorer says "the delays D1 and D2 are set such that the first echo from
+    // the reverberator coincides with the end of the last echo from the early
+    // response." The last early echo is at 0.0797 and the shortest comb delay
+    // is 0.05, so D1 is zero and D2 is the difference between them.
     reverberatorDelayTime = sig_dsp_ConstantValue_new(&allocator, context,
-        0.0247); // FIXME: This has to be responsive to delay time scale.
-                 // Moorer says "the delays D1 and D2 are set such that the
-                 // first echo from the reverberator [0.055] coincides
-                 // with the end of the last echo from the early
-                 // response [0.0797]. This means either
-                 // D1 [the early echo delay] or D2 [the reverberator delay]
-                 // will be zero, depending on whether the total delay of
-                 // the early echo is longer or
-                 // shorter than the shortest delay in the reverberator."
+        0.0297f);
     reverberatorDelayTimeScale = sig_dsp_Mul_new(&allocator, context);
     sig_List_append(&signals, reverberatorDelayTimeScale, status);
     reverberatorDelayTimeScale->inputs.left =
@@ -434,10 +372,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
     reverberatorDelay->inputs.delayTime =
         reverberatorDelayTimeScale->outputs.main;
 
+    reverberatorGain = sig_dsp_ConstantValue_new(&allocator, context, 0.83f);
     reverberatorMixScale = sig_dsp_Mul_new(&allocator, context);
     sig_List_append(&signals, reverberatorMixScale, status);
     reverberatorMixScale->inputs.left = reverberatorDelay->outputs.main;
-    reverberatorMixScale->inputs.right = combGainKnob->outputs.main;
+    reverberatorMixScale->inputs.right = reverberatorGain->outputs.main;
 
     earlyEchoesReverberatorMix = sig_dsp_Add_new(&allocator, context);
     sig_List_append(&signals, earlyEchoesReverberatorMix, status);
@@ -466,7 +405,7 @@ int main(void) {
     struct sig_AudioSettings audioSettings = {
         .sampleRate = SAMPLERATE,
         .numChannels = 2,
-        .blockSize = 2
+        .blockSize = 96
     };
 
     struct sig_Status status;

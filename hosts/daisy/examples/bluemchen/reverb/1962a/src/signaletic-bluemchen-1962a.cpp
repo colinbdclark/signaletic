@@ -3,7 +3,7 @@
 
 FixedCapStr<20> displayStr;
 
-#define SAMPLERATE 48000
+#define SAMPLERATE 96000
 #define MAX_DELAY_LINE_LENGTH SAMPLERATE * 1 // 1 second.
 #define DELAY_LINE_HEAP_SIZE 63*1024*1024 // Grab nearly the whole SDRAM.
 #define HEAP_SIZE 1024 * 256 // 256KB
@@ -208,7 +208,7 @@ int main(void) {
     struct sig_AudioSettings audioSettings = {
         .sampleRate = SAMPLERATE,
         .numChannels = 2,
-        .blockSize = 48
+        .blockSize = 96
     };
 
     struct sig_Status status;

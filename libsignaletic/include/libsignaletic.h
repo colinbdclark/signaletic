@@ -2683,6 +2683,9 @@ void sig_DelayLine_init(struct sig_DelayLine* self);
  * @brief Reads from the delay line without interpolation.
  * This function does not support fractional delay times.
  *
+ * The newest sample is at position 1. Position 0 also reads the newest
+ * sample.
+ *
  * @param self the delay line to read from
  * @param readPos the position (in samples) at which to read from the delay
  * @return float the output of the delay line
@@ -2692,6 +2695,9 @@ inline float sig_DelayLine_readAt(struct sig_DelayLine* self, size_t readPos);
 /**
  * @brief Reads from the delay line using linear interpolation.
  * This function supports fractional delay times.
+ *
+ * The newest sample is at position 1. Positions below 1 read the newest
+ * sample.
  *
  * @param self the delay line to read from
  * @param readPos the position (in samples) at which to read from the delay
@@ -2703,6 +2709,9 @@ inline float sig_DelayLine_linearReadAt(struct sig_DelayLine* self, float readPo
  * @brief Reads from the delay line using cubic interpolation.
  * This function supports fractional delay times.
  *
+ * The newest sample is at position 1, and the oldest is at the length of the
+ * delay line. Positions below 1 read the newest sample.
+ *
  * @param self the delay line to read from
  * @param readPos the position (in samples) at which to read from the delay
  * @return float the output of the delay line
@@ -2712,6 +2721,9 @@ inline float sig_DelayLine_cubicReadAt(struct sig_DelayLine* self, float readPos
 /**
  * @brief Reads from the delay line using allpass interpolation.
  * This function supports fractional delay times.
+ *
+ * The newest sample is at position 1. Positions below 1 are treated as
+ * position 1.
  *
  * @param self the delay line to read from
  * @param readPos the position (in samples) to read from the delay at
@@ -5991,6 +6003,17 @@ void sig_dsp_Delay_generate(void* signal);
 void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Delay* self);
 
+/**
+ * @brief Creates a Delay that reads from a line without writing to it.
+ *
+ * A DelayTap must be generated before the DelayWrite Signal writes into
+ * the same delay line. If the delay time is shorter than a block, DelayTap
+ * will repeat the newest sample in the delay line.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal
+ */
 struct sig_dsp_Delay* sig_dsp_DelayTap_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_DelayTap_init(struct sig_dsp_Delay* self,
@@ -6027,6 +6050,12 @@ struct sig_dsp_Comb_Inputs {
     float_array_ptr lpfCoefficient;
 };
 
+/**
+ * @brief A feedback comb filter with a one-pole low-pass filter in the
+ * feedback path.
+ *
+ * The output is the delayed signal prior to it being low-pass filtered.
+ */
 struct sig_dsp_Comb {
     struct sig_dsp_Signal signal;
     struct sig_dsp_Comb_Inputs inputs;
@@ -6986,7 +7015,8 @@ inline float sig_AdditiveWavetableBank_readLinearAtPhase(
 
 inline float sig_DelayLine_readAt(
     struct sig_DelayLine* self, size_t readPos) {
-    size_t idx = (self->writeIdx + readPos) % self->buffer->length;
+    size_t clampedPos = readPos > 0 ? readPos : 1;
+    size_t idx = (self->writeIdx + clampedPos) % self->buffer->length;
     return FLOAT_ARRAY(self->buffer->samples)[idx];
 }
 
@@ -6994,8 +7024,9 @@ inline float sig_DelayLine_linearReadAt(
     struct sig_DelayLine* self, float readPos) {
     size_t maxDelayLength = self->buffer->length;
     float* delayLineSamples = FLOAT_ARRAY(self->buffer->samples);
-    int32_t integ = (int32_t) readPos;
-    float frac = readPos - (float) integ;
+    float clampedPos = sig_fmaxf(readPos, 1.0f);
+    int32_t integ = (int32_t) clampedPos;
+    float frac = clampedPos - (float) integ;
     float a = delayLineSamples[(self->writeIdx + integ) % maxDelayLength];
     float b = delayLineSamples[(self->writeIdx + integ + 1) % maxDelayLength];
 
@@ -7007,13 +7038,17 @@ inline float sig_DelayLine_cubicReadAt(
     size_t maxDelayLength = self->buffer->length;
     float* delayLineSamples = FLOAT_ARRAY(self->buffer->samples);
 
-    int32_t integ = (int32_t) readPos;
-    float frac = readPos - (float) integ;
-    int32_t t = (int32_t) (self->writeIdx + integ + maxDelayLength);
-    float xm1 = delayLineSamples[(t - 1) % maxDelayLength];
-    float x0 = delayLineSamples[t % maxDelayLength];
-    float x1 = delayLineSamples[(t + 1) % maxDelayLength];
-    float x2 = delayLineSamples[(t + 2) % maxDelayLength];
+    // The delay line is circular, so don't interpolate
+    // past the newest or oldest sample.
+    float clampedPos = sig_fmaxf(readPos, 1.0f);
+    size_t integ = (size_t) clampedPos;
+    float frac = clampedPos - (float) integ;
+    size_t newer = integ > 1 ? integ - 1 : 1;
+    size_t older = integ + 2 < maxDelayLength ? integ + 2 : maxDelayLength;
+    float xm1 = delayLineSamples[(self->writeIdx + newer) % maxDelayLength];
+    float x0 = delayLineSamples[(self->writeIdx + integ) % maxDelayLength];
+    float x1 = delayLineSamples[(self->writeIdx + integ + 1) % maxDelayLength];
+    float x2 = delayLineSamples[(self->writeIdx + older) % maxDelayLength];
     float c = (x1 - xm1) * 0.5f;
     float v = x0 - x1;
     float w = c + v;
@@ -7028,8 +7063,9 @@ inline float sig_DelayLine_allpassReadAt(
     float previousSample) {
     size_t maxDelayLength = self->buffer->length;
     float* delayLineSamples = FLOAT_ARRAY(self->buffer->samples);
-    int32_t integ = (int32_t) readPos;
-    float frac = readPos - (float) integ;
+    float clampedPos = sig_fmaxf(readPos, 1.0f);
+    int32_t integ = (int32_t) clampedPos;
+    float frac = clampedPos - (float) integ;
     float invFrac = 1.0f - frac;
     float a = delayLineSamples[(self->writeIdx + integ) % maxDelayLength];
     float b = delayLineSamples[(self->writeIdx + integ + 1) % maxDelayLength];
@@ -7114,7 +7150,6 @@ inline void sig_DelayLine_write(struct sig_DelayLine* self,
 inline float sig_DelayLine_calcFeedbackGain(float delayTime,
     float decayTime) {
     // Convert 60dB time in secs to feedback gain (g) coefficient
-    // (also why is the equation in Dodge and Jerse wrong?)
     if (delayTime <= 0.0f || decayTime <= 0.0f) {
         return 0.0f;
     }

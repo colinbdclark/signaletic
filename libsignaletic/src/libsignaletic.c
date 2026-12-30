@@ -6182,14 +6182,12 @@ void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
 struct sig_dsp_Delay* sig_dsp_DelayTap_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    // TODO: Copy-pasted from sig_dsp_Delay but we have a different
-    // initialization function we need to call here. Seems like it's time to
-    // decompose Signals into more function pointers!
+    // TODO: Resolve duplication with sig_dsp_Delay
     struct sig_dsp_Delay* self = sig_MALLOC(allocator, struct sig_dsp_Delay);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
 
-    sig_dsp_Delay_init(self, context);
+    sig_dsp_DelayTap_init(self, context);
     sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
@@ -6206,18 +6204,27 @@ void sig_dsp_DelayTap_generate(void* signal) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
 
     const size_t blockSize = self->signal.audioSettings->blockSize;
+    const float maxDelayLength = (float) self->delayLine->buffer->length;
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
     const float* SIG_RESTRICT delayTime = FLOAT_ARRAY(self->inputs.delayTime);
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
     const float sampleRate = self->signal.audioSettings->sampleRate;
 
     for (size_t i = 0; i < blockSize; i++) {
-        float source = in[i];
-        out[i] = sig_DelayLine_cubicReadAtTime(
-            self->delayLine,
-            source,
-            delayTime[i],
-            sampleRate);
+        if (delayTime[i] <= 0.0f) {
+            out[i] = in[i];
+            continue;
+        }
+
+        float readPos = delayTime[i] * sampleRate;
+        if (readPos >= maxDelayLength) {
+            readPos = maxDelayLength - 1.0f;
+        }
+
+        // The write position doesn't move while the tap is reading, so each
+        // sample in the block is read from one position closer to it.
+        out[i] = sig_DelayLine_cubicReadAt(self->delayLine,
+            readPos - (float) i);
     }
 }
 
@@ -6321,15 +6328,13 @@ void sig_dsp_Comb_generate(void* signal) {
             readPos = maxDelayLength - 1;
         }
 
-        delayTime = sig_fmaxf(delayTime, 0.00001f); // Delay time can't be zero.
         float read = sig_DelayLine_linearReadAt(self->delayLine, readPos);
-        float outputSample = sig_filter_smooth(read, previousSample,
+        previousSample = sig_filter_smooth(read, previousSample,
             lpfCoefficient);
-        float toWrite = sig_DelayLine_feedback(source, outputSample,
+        float toWrite = sig_DelayLine_feedback(source, previousSample,
             feedbackGain);
         sig_DelayLine_write(self->delayLine, toWrite);
-        out[i] = outputSample;
-        previousSample = outputSample;
+        out[i] = read;
     }
 
     self->previousSample = previousSample;
@@ -6389,7 +6394,7 @@ void sig_dsp_Allpass_generate(void* signal) {
             readPos = maxDelayLength - 1;
         }
 
-        if (delayTime <= 0.0f || g <= 0.0f) {
+        if (delayTime <= 0.0f || g == 0.0f) {
             out[i] = source;
         } else {
             out[i] = sig_DelayLine_linearAllpass(
