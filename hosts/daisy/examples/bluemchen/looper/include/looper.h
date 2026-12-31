@@ -34,17 +34,57 @@ struct sig_dsp_Looper {
     float previousClear;
 };
 
-void sig_dsp_Looper_init(struct sig_dsp_Looper* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_Looper.
+ */
+extern const struct sig_spec_Signal sig_dsp_Looper_spec;
+
+/**
+ * @brief Creates a new Looper.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal, or NULL if an allocation fails
+ */
 struct sig_dsp_Looper* sig_dsp_Looper_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
+
+/**
+ * @brief Initialises a Looper.
+ *
+ * @param signal the Signal to initialise
+ * @param context the signal context
+ */
+void sig_dsp_Looper_init(void* signal, struct sig_SignalContext* context);
+
+/**
+ * @brief Sets the buffer to record into and play from.
+ *
+ * With an empty buffer, the Looper outputs its source.
+ *
+ * @param self the Looper
+ * @param buffer the buffer
+ */
 void sig_dsp_Looper_setBuffer(struct sig_dsp_Looper* self,
     struct sig_Buffer* buffer);
+
+/**
+ * @brief Generates a block of output.
+ *
+ * @param signal the Signal
+ */
 void sig_dsp_Looper_generate(void* signal);
+
+/**
+ * @brief Frees a Looper.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
 void sig_dsp_Looper_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Looper* self);
 
-    #ifdef __cplusplus
+#ifdef __cplusplus
 }
 #endif
 

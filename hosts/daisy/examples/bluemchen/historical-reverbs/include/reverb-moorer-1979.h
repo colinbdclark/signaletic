@@ -65,7 +65,7 @@ struct sig_dsp_Reverb* sig_dsp_Moorer1979Reverb_new(
     sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
         status);
     struct sig_dsp_Reverb* self = builder.reverb;
-    float_array_ptr size = self->sharedInputs.size;
+    float_array_ptr size = self->outputs.size;
     float_array_ptr fixedSize = context->unity->outputs.main;
 
     float originalGain = 0.83f;
@@ -78,7 +78,7 @@ struct sig_dsp_Reverb* sig_dsp_Moorer1979Reverb_new(
         0.0797f * sig_dsp_Reverb_MAX_SIZE);
     echoes->tapTimes = &sig_dsp_Moorer1979Reverb_earlyEchoTimes;
     echoes->tapGains = &sig_dsp_Moorer1979Reverb_earlyEchoGains;
-    echoes->inputs.source = self->sharedInputs.source;
+    echoes->inputs.source = self->outputs.source;
     echoes->inputs.timeScale = size;
     echoes->parameters.scale = 0.125f;
     sig_ReverbBuilder_append(&builder, &self->signals, echoes);
@@ -119,8 +119,8 @@ struct sig_dsp_Reverb* sig_dsp_Moorer1979Reverb_new(
         &sig_dsp_Add_spec, early, late);
 
     self->parameters.level = 1.34f;
-    self->outputs.decayValue = sig_ReverbBuilder_addScaleOffset(&builder,
-        self->sharedInputs.decay, 2.15f, 0.0f);
+    self->decayValue = sig_ReverbBuilder_addScaleOffset(&builder,
+        self->outputs.decay, 2.15f, 0.0f);
     self->left = mix;
     self->right = mix;
 

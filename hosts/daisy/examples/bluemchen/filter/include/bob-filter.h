@@ -52,13 +52,52 @@ struct sig_dsp_Bob {
     float stepSize;
 };
 
+/**
+ * @brief The specification of sig_dsp_Bob.
+ */
+extern const struct sig_spec_Signal sig_dsp_Bob_spec;
+
+/**
+ * @brief Creates a new Bob filter.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal, or NULL if an allocation fails
+ */
 struct sig_dsp_Bob* sig_dsp_Bob_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Bob_init(struct sig_dsp_Bob* self,
-    struct sig_SignalContext* context);
-float sig_dsp_Bob_clip(float value, float saturation,
-    float saturationInv);
+
+/**
+ * @brief Initialises a Bob filter.
+ *
+ * @param signal the Signal to initialise
+ * @param context the signal context
+ */
+void sig_dsp_Bob_init(void* signal, struct sig_SignalContext* context);
+
+/**
+ * @brief Approximates the clipping of a transistor pair.
+ *
+ * @param value the value to clip
+ * @param saturation the level at which the value is fully clipped
+ * @param saturationInv the reciprocal of the saturation level
+ * @return the clipped value
+ */
+float sig_dsp_Bob_clip(float value, float saturation, float saturationInv);
+
+/**
+ * @brief Generates a block of output.
+ *
+ * @param signal the Signal
+ */
 void sig_dsp_Bob_generate(void* signal);
+
+/**
+ * @brief Frees a Bob filter.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
 void sig_dsp_Bob_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Bob* self);
 

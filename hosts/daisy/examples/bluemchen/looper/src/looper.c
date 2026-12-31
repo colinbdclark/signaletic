@@ -1,8 +1,32 @@
 #include "../include/looper.h"
 
-void sig_dsp_Looper_init(struct sig_dsp_Looper* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Looper_generate);
+static const struct sig_spec_Port sig_dsp_Looper_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Looper, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Looper, start, 0.0f),
+    sig_spec_INPUT(sig_dsp_Looper, end, 1.0f),
+    sig_spec_INPUT(sig_dsp_Looper, speed, 1.0f),
+    sig_spec_INPUT(sig_dsp_Looper, record, 0.0f),
+    sig_spec_INPUT(sig_dsp_Looper, clear, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Looper_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Looper, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Looper_spec = {
+    .name = "sig.dsp.looper",
+    .size = sizeof(struct sig_dsp_Looper),
+    .inputs = sig_dsp_Looper_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Looper_inputs),
+    .outputs = sig_dsp_Looper_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Looper_outputs),
+    .init = sig_dsp_Looper_init,
+    .generate = sig_dsp_Looper_generate
+};
+
+void sig_dsp_Looper_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Looper* self = (struct sig_dsp_Looper*) signal;
+    sig_Signal_init(self, context, &sig_dsp_Looper_spec);
 
     struct sig_dsp_Looper_Loop loop = {
         .buffer = NULL,
@@ -17,24 +41,12 @@ void sig_dsp_Looper_init(struct sig_dsp_Looper* self,
     self->previousClear = 0.0f;
 
     sig_dsp_Looper_setBuffer(self, context->emptyBuffer);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, start, context);
-    sig_CONNECT_TO_UNITY(self, end, context);
-    sig_CONNECT_TO_UNITY(self, speed, context);
-    sig_CONNECT_TO_SILENCE(self, record, context);
-    sig_CONNECT_TO_SILENCE(self, clear, context);
 }
 
-struct sig_dsp_Looper* sig_dsp_Looper_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_Looper* self = sig_MALLOC(allocator,
-        struct sig_dsp_Looper);
-    sig_dsp_Looper_init(self, context);
-    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+struct sig_dsp_Looper* sig_dsp_Looper_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return (struct sig_dsp_Looper*) sig_Signal_new(allocator, context,
+        &sig_dsp_Looper_spec, NULL);
 }
 
 // TODO: Should buffers just be required at initialization? (Probably, yes.)
@@ -141,12 +153,19 @@ static inline float sig_dsp_Looper_nextPosition(float currentPos,
 //        (e.g. 1-10ms/48-480 samples)?
 // * Fade out before clearing. A whole loop's duration, or shorter?
 // * Address glitches when the length is very short
-// * Should we check if the buffer is null and output silence,
-//   or should this be considered a user error?
-//   (Or should we introduce some kind of validation function for signals?)
-// * Unit tests
 void sig_dsp_Looper_generate(void* signal) {
     struct sig_dsp_Looper* self = (struct sig_dsp_Looper*) signal;
+
+    if (self->loop.buffer->length == 0) {
+        const size_t blockSize = self->signal.audioSettings->blockSize;
+        const float* SIG_RESTRICT source = FLOAT_ARRAY(self->inputs.source);
+        float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
+        for (size_t i = 0; i < blockSize; i++) {
+            out[i] = source[i];
+        }
+
+        return;
+    }
 
     for (size_t i = 0; i < self->signal.audioSettings->blockSize; i++) {
         float speed = FLOAT_ARRAY(self->inputs.speed)[i];
@@ -198,7 +217,5 @@ void sig_dsp_Looper_generate(void* signal) {
 
 void sig_dsp_Looper_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Looper* self) {
-    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }

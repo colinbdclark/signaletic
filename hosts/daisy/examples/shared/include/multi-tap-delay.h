@@ -21,41 +21,83 @@ struct sig_dsp_MultiTapDelay {
     struct sig_Buffer* tapGains;
 };
 
+/**
+ * @brief The specification of sig_dsp_MultiTapDelay.
+ */
+extern const struct sig_spec_Signal sig_dsp_MultiTapDelay_spec;
+
+/**
+ * @brief Creates a new MultiTapDelay.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal, or NULL if an allocation fails
+ */
 struct sig_dsp_MultiTapDelay* sig_dsp_MultiTapDelay_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_MultiTapDelay_init(struct sig_dsp_MultiTapDelay* self,
+
+/**
+ * @brief Initialises a MultiTapDelay.
+ *
+ * @param signal the Signal to initialise
+ * @param context the signal context
+ */
+void sig_dsp_MultiTapDelay_init(void* signal,
     struct sig_SignalContext* context);
+
+/**
+ * @brief Generates a block of output.
+ *
+ * @param signal the Signal
+ */
 void sig_dsp_MultiTapDelay_generate(void* signal);
+
+/**
+ * @brief Frees a MultiTapDelay.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
 void sig_dsp_MultiTapDelay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_MultiTapDelay* self);
 
+static const struct sig_spec_Port sig_dsp_MultiTapDelay_inputs[] = {
+    sig_spec_INPUT(sig_dsp_MultiTapDelay, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_MultiTapDelay, timeScale, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_MultiTapDelay, scale, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_MultiTapDelay, offset, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_MultiTapDelay_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_MultiTapDelay, main)
+};
+
+const struct sig_spec_Signal sig_dsp_MultiTapDelay_spec = {
+    .name = "sig.dsp.multiTapDelay",
+    .size = sizeof(struct sig_dsp_MultiTapDelay),
+    .inputs = sig_dsp_MultiTapDelay_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_MultiTapDelay_inputs),
+    .outputs = sig_dsp_MultiTapDelay_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_MultiTapDelay_outputs),
+    .init = sig_dsp_MultiTapDelay_init,
+    .generate = sig_dsp_MultiTapDelay_generate
+};
+
 struct sig_dsp_MultiTapDelay* sig_dsp_MultiTapDelay_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_MultiTapDelay* self = sig_MALLOC(allocator,
-        struct sig_dsp_MultiTapDelay);
+    return (struct sig_dsp_MultiTapDelay*) sig_Signal_new(allocator, context,
+        &sig_dsp_MultiTapDelay_spec, NULL);
+}
+
+void sig_dsp_MultiTapDelay_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_MultiTapDelay* self = (struct sig_dsp_MultiTapDelay*) signal;
+    sig_Signal_init(self, context, &sig_dsp_MultiTapDelay_spec);
+
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
     self->tapTimes = context->emptyBuffer;
     self->tapGains = context->emptyBuffer;
-
-    sig_dsp_MultiTapDelay_init(self, context);
-    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
-}
-
-void sig_dsp_MultiTapDelay_init(struct sig_dsp_MultiTapDelay* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_MultiTapDelay_generate);
-
-    struct sig_dsp_ScaleOffset_Parameters parameters = {
-        .scale = 1.0,
-        .offset= 0.0f
-    };
-    self->parameters = parameters;
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_UNITY(self, timeScale, context);
 }
 
 void sig_dsp_MultiTapDelay_generate(void* signal) {
@@ -82,9 +124,7 @@ void sig_dsp_MultiTapDelay_generate(void* signal) {
 void sig_dsp_MultiTapDelay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_MultiTapDelay* self) {
     // Don't destroy the delay line or the buffers; they're not owned.
-    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 #endif

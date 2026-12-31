@@ -2860,6 +2860,37 @@ void test_sig_dsp_DustGate_new_isUnipolar(void) {
     sig_AudioBlock_destroy(&allocator, density);
 }
 
+void generateAndAssertFirstGateLength(size_t expected,
+    struct sig_dsp_DustGate* dustGate) {
+    size_t gateLength = 0;
+    bool hasClosed = false;
+
+    for (size_t block = 0; block < 100 && !hasClosed; block++) {
+        dustGate->signal.generate(dustGate);
+        for (size_t i = 0; i < audioSettings->blockSize && !hasClosed; i++) {
+            bool isOpen = FLOAT_ARRAY(dustGate->outputs.main)[i] != 0.0f;
+            hasClosed = gateLength > 0 && !isOpen;
+            gateLength += isOpen ? 1 : 0;
+        }
+    }
+
+    TEST_ASSERT_EQUAL_size_t(expected, gateLength);
+}
+
+void test_sig_dsp_DustGate_gateLengthIsPercentageOfMeanInterval(void) {
+    struct sig_dsp_DustGate* dustGate = sig_dsp_DustGate_new(&allocator,
+        context);
+    dustGate->inputs.density = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 100.0f);
+
+    // At 100 pulses per second, there are 480 samples between pulses on
+    // average.
+    dustGate->inputs.durationPercentage = sig_AudioBlock_newWithValue(
+        &allocator, audioSettings, 0.1f);
+    sig_randf_seed(2);
+    generateAndAssertFirstGateLength(48, dustGate);
+}
+
 void generateAndTestListIndex(struct sig_dsp_Value* idx, float idxValue,
     struct sig_dsp_List* list, float expectedListValue) {
     idx->parameters.value = idxValue;
@@ -7004,9 +7035,13 @@ void test_sig_Signal_set(void) {
     testAssertBlockContainsValueOnly(0.5f, amplifier->outputs.main);
 }
 
-struct sig_test_BufferPlayer* newSignalWithoutSpec(void) {
-    return sig_test_BufferPlayer_new(&allocator, context,
-        sig_Buffer_new(&allocator, audioSettings->blockSize));
+struct sig_Signal* newSignalWithoutSpec(void) {
+    struct sig_Signal* signal = sig_MALLOC(&allocator, struct sig_Signal);
+    signal->audioSettings = audioSettings;
+    signal->generate = NULL;
+    signal->spec = NULL;
+
+    return signal;
 }
 
 void setAndAssertResult(enum sig_Result expected, void* signal,
@@ -10206,6 +10241,59 @@ void test_sig_dsp_Chorus_spec(void) {
     TEST_ASSERT_EQUAL_STRING("sig.dsp.chorus", sig_dsp_Chorus_spec.name);
 }
 
+void test_sig_dsp_ConstantValue_spec(void) {
+    struct sig_dsp_ConstantValue* constant = sig_Signal_new(&allocator,
+        context, &sig_dsp_ConstantValue_spec, NULL);
+    setAndAssertSuccess(constant, "value", 0.5f);
+    generateAndAssertOutput(0.5f, 1, constant, "main");
+}
+
+void test_sig_dsp_DustGate_spec(void) {
+    struct sig_dsp_DustGate* dustGate = sig_Signal_new(&allocator, context,
+        &sig_dsp_DustGate_spec, NULL);
+    connectValueAndAssertSuccess(100.0f, dustGate, "density");
+    connectValueAndAssertSuccess(0.1f, dustGate, "durationPercentage");
+    setAndAssertSuccess(dustGate, "bipolar", 1.0f);
+    sig_randf_seed(2);
+    generateAndAssertFirstGateLength(48, dustGate);
+}
+
+void test_sig_dsp_TwoOpFM_spec(void) {
+    struct sig_dsp_TwoOpFM* fm = sig_Signal_new(&allocator, context,
+        &sig_dsp_TwoOpFM_spec, NULL);
+    connectValueAndAssertSuccess(10.0f, fm, "frequency");
+    connectValueAndAssertSuccess(0.0f, fm, "index");
+    generateAndAssertOutput(0.0f, 25, fm, "main");
+
+    fm->sineTable = sig_Buffer_new(&allocator, 1024);
+    sig_Buffer_fillWithWaveform(fm->sineTable, sig_waveform_sine, 1024, 0.0f,
+        1.0f);
+
+    // A quarter of a cycle is 25 blocks long.
+    generateAndAssertOutput(1.0f, 25, fm, "main");
+    generateAndAssertOutput(-1.0f, 50, fm, "modulator");
+}
+
+void test_sig_dsp_TwoOpFM_destroy_freesSineTable(void) {
+    countingAllocator_reset(0);
+    sig_dsp_TwoOpFM_destroy(&countingAllocator,
+        sig_dsp_TwoOpFM_new(&countingAllocator, context));
+    TEST_ASSERT_EQUAL_size_t(countingAllocator_numAllocations,
+        countingAllocator_numFrees);
+}
+
+void test_sig_dsp_boundarySignals_areSilentWithoutFilters(void) {
+    const struct sig_spec_Signal* specs[2] = {
+        &sig_dsp_Upsample_spec, &sig_dsp_Downsample_spec
+    };
+
+    for (size_t i = 0; i < 2; i++) {
+        void* signal = sig_Signal_new(&allocator, context, specs[i], NULL);
+        connectValueAndAssertSuccess(1.0f, signal, "source");
+        generateAndAssertOutput(0.0f, 1, signal, "main");
+    }
+}
+
 
 void initAndAssertSilence(void* signal, const char* outputName) {
     struct sig_Signal* self = (struct sig_Signal*) signal;
@@ -10398,6 +10486,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_TimedGate_readsDurationAtEachTrigger);
     RUN_TEST(test_sig_dsp_DustGate_destroy_keepsSharedUnity);
     RUN_TEST(test_sig_dsp_DustGate_new_isUnipolar);
+    RUN_TEST(test_sig_dsp_DustGate_gateLengthIsPercentageOfMeanInterval);
     RUN_TEST(test_sig_dsp_List_wrapping);
     RUN_TEST(test_sig_dsp_List_noNormalization);
     RUN_TEST(test_sig_dsp_List_clamping);
@@ -10751,6 +10840,11 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Chorus_new_mixesSourceWithDelay);
     RUN_TEST(test_sig_dsp_Chorus_new_modulatesOncePerSecond);
     RUN_TEST(test_sig_dsp_Chorus_spec);
+    RUN_TEST(test_sig_dsp_ConstantValue_spec);
+    RUN_TEST(test_sig_dsp_DustGate_spec);
+    RUN_TEST(test_sig_dsp_TwoOpFM_spec);
+    RUN_TEST(test_sig_dsp_TwoOpFM_destroy_freesSineTable);
+    RUN_TEST(test_sig_dsp_boundarySignals_areSilentWithoutFilters);
     RUN_TEST(test_sig_dsp_WavetableOscillator_init_isSilent);
     RUN_TEST(test_sig_dsp_WavetableBankOscillator_init_isSilent);
     RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator_init_isSilent);

@@ -116,16 +116,16 @@ void buildControlGraph(struct sig_Allocator* allocator,
     feedback = sig_host_SummedCVIn_new(allocator, context);
     feedback->hardware = &host.device.hardware;
     sig_List_append(signals, feedback, status);
-    feedback->leftCVIn->parameters.control = sig_host_KNOB_3;
-    feedback->leftCVIn->parameters.scale = 0.75f;
-    feedback->rightCVIn->parameters.control = sig_host_CV_IN_3;
-    feedback->rightCVIn->parameters.scale = 0.25f;
+    feedback->parameters.leftControl = sig_host_KNOB_3;
+    feedback->parameters.leftScale = 0.75f;
+    feedback->parameters.rightControl = sig_host_CV_IN_3;
+    feedback->parameters.rightScale = 0.25f;
 
     indexIn = sig_host_SummedCVIn_new(allocator, context);
     indexIn->hardware = &host.device.hardware;
     sig_List_append(signals, indexIn, status);
-    indexIn->leftCVIn->parameters.control = sig_host_KNOB_6;
-    indexIn->rightCVIn->parameters.control = sig_host_CV_IN_6;
+    indexIn->parameters.leftControl = sig_host_KNOB_6;
+    indexIn->parameters.rightControl = sig_host_CV_IN_6;
 
     // Discontinuities in the amplitude of a phase modulator
     // are really noticeable, so lots of smoothing is important.
@@ -137,8 +137,8 @@ void buildControlGraph(struct sig_Allocator* allocator,
     modulatorIndex = sig_host_SummedCVIn_new(allocator, context);
     modulatorIndex->hardware = &host.device.hardware;
     sig_List_append(signals, modulatorIndex, status);
-    modulatorIndex->leftCVIn->parameters.control = sig_host_KNOB_5;
-    modulatorIndex->rightCVIn->parameters.control = sig_host_CV_IN_4;
+    modulatorIndex->parameters.leftControl = sig_host_KNOB_5;
+    modulatorIndex->parameters.rightControl = sig_host_CV_IN_4;
 
     modulatorIndexSmoother = sig_dsp_Smooth_new(allocator, context);
     sig_List_append(signals, modulatorIndexSmoother, status);

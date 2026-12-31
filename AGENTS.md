@@ -31,7 +31,7 @@ Signaletic has three layers, and each layer has its own naming form:
 
 1. Stateless functions have lowerCamelCase names, such as `sig_filter_onepole`. They do not keep state or allocate memory.
 2. Stateful objects keep their state in a struct with an UpperCamelCase name. The caller allocates the struct. The object's `_init(self, ...)` function zeroes the state and stores configuration, and does not allocate memory. The object's processing functions update the state.
-3. Signals are structs named `sig_dsp_X`. A Signal's struct contains a `signal` member, an `outputs` member, an `inputs` member if the Signal reads other signals, and a `parameters` member if the Signal has scalar settings. Each Signal provides `_new`, `_init`, `_generate`, and `_destroy` functions.
+3. Signals are structs named `sig_dsp_X`. A Signal's struct contains a `signal` member, an `outputs` member, an `inputs` member if the Signal reads other signals, and a `parameters` member if the Signal has scalar settings. Each Signal provides `_new`, `_init`, `_generate`, and `_destroy` functions. It also provides a specification named `sig_dsp_X_spec`, which describes its inputs, parameters, and outputs, and an entry in its library's vocabulary. [Developing a Signaletic Signal](docs/contributing/developing-a-signal.md) explains how to write them.
 
 ### Inline functions
 

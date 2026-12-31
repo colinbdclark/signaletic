@@ -39,6 +39,13 @@ struct sig_dsp_ReverbSelector_Outputs {
      * @brief The right channel.
      */
     float_array_ptr right;
+
+    /**
+     * @brief The source of the current reverb during a crossfade.
+     *
+     * The source fades in to prevent a click in the reverb's echoes.
+     */
+    float_array_ptr fadedSource;
 };
 
 /**
@@ -62,13 +69,6 @@ struct sig_dsp_ReverbSelector {
     size_t numReverbs;
 
     /**
-     * @brief The source of the current reverb during a crossfade.
-     *
-     * The source fades in to prevent a click in the reverb's echoes.
-     */
-    float_array_ptr fadedSource;
-
-    /**
      * @brief The reverb that is currently playing or fading in.
      */
     struct sig_dsp_Reverb* current;
@@ -87,13 +87,18 @@ struct sig_dsp_ReverbSelector {
 };
 
 /**
+ * @brief The specification of sig_dsp_ReverbSelector.
+ */
+extern const struct sig_spec_Signal sig_dsp_ReverbSelector_spec;
+
+/**
  * @brief Creates a Reverb selector.
  *
  * @param allocator the allocator to use
  * @param context the signal context
  * @param reverbs the reverbs to select from
  * @param numReverbs the number of reverbs
- * @return the new selector
+ * @return the new selector, or NULL if an allocation fails
  */
 struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
@@ -102,14 +107,23 @@ struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
 /**
  * @brief Initialises a Reverb selector.
  *
- * @param self the selector to initialise
+ * @param signal the selector to initialise
  * @param context the signal context
- * @param reverbs the reverbs to select from
+ */
+void sig_dsp_ReverbSelector_init(void* signal,
+    struct sig_SignalContext* context);
+
+/**
+ * @brief Sets the reverbs to select from, and plays the first one.
+ *
+ * Without any reverbs, the selector is silent.
+ *
+ * @param self the selector
+ * @param reverbs the reverbs
  * @param numReverbs the number of reverbs
  */
-void sig_dsp_ReverbSelector_init(struct sig_dsp_ReverbSelector* self,
-    struct sig_SignalContext* context, struct sig_dsp_Reverb** reverbs,
-    size_t numReverbs);
+void sig_dsp_ReverbSelector_setReverbs(struct sig_dsp_ReverbSelector* self,
+    struct sig_dsp_Reverb** reverbs, size_t numReverbs);
 
 /**
  * @brief Generates a block of samples.
@@ -145,34 +159,56 @@ void sig_dsp_ReverbSelector_destroy(struct sig_Allocator* allocator,
  */
 void sig_dsp_ReverbSelector_clearStale(struct sig_dsp_ReverbSelector* self);
 
+static const struct sig_spec_Port sig_dsp_ReverbSelector_inputs[] = {
+    sig_spec_INPUT(sig_dsp_ReverbSelector, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_ReverbSelector, selection, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_ReverbSelector, fadeTime, 0.25f)
+};
+
+static const struct sig_spec_Port sig_dsp_ReverbSelector_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_ReverbSelector, left),
+    sig_spec_OUTPUT(sig_dsp_ReverbSelector, right),
+    sig_spec_OUTPUT(sig_dsp_ReverbSelector, fadedSource)
+};
+
+const struct sig_spec_Signal sig_dsp_ReverbSelector_spec = {
+    .name = "sig.dsp.reverbSelector",
+    .size = sizeof(struct sig_dsp_ReverbSelector),
+    .inputs = sig_dsp_ReverbSelector_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_ReverbSelector_inputs),
+    .outputs = sig_dsp_ReverbSelector_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ReverbSelector_outputs),
+    .init = sig_dsp_ReverbSelector_init,
+    .generate = sig_dsp_ReverbSelector_generate
+};
+
 struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_dsp_Reverb** reverbs, size_t numReverbs) {
-    struct sig_dsp_ReverbSelector* self = sig_MALLOC(allocator,
-        struct sig_dsp_ReverbSelector);
-    self->outputs.left = sig_AudioBlock_newSilent(allocator,
-        context->audioSettings);
-    self->outputs.right = sig_AudioBlock_newSilent(allocator,
-        context->audioSettings);
-    self->fadedSource = sig_AudioBlock_newSilent(allocator,
-        context->audioSettings);
-    sig_dsp_ReverbSelector_init(self, context, reverbs, numReverbs);
+    struct sig_dsp_ReverbSelector* self = (struct sig_dsp_ReverbSelector*)
+        sig_Signal_new(allocator, context, &sig_dsp_ReverbSelector_spec, NULL);
+    if (self != NULL) {
+        sig_dsp_ReverbSelector_setReverbs(self, reverbs, numReverbs);
+    }
 
     return self;
 }
 
-void sig_dsp_ReverbSelector_init(struct sig_dsp_ReverbSelector* self,
-    struct sig_SignalContext* context, struct sig_dsp_Reverb** reverbs,
-    size_t numReverbs) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_ReverbSelector_generate);
-    self->parameters.fadeTime = 0.25f;
+void sig_dsp_ReverbSelector_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_ReverbSelector* self =
+        (struct sig_dsp_ReverbSelector*) signal;
+    sig_Signal_init(self, context, &sig_dsp_ReverbSelector_spec);
+    sig_dsp_ReverbSelector_setReverbs(self, NULL, 0);
+}
+
+void sig_dsp_ReverbSelector_setReverbs(struct sig_dsp_ReverbSelector* self,
+    struct sig_dsp_Reverb** reverbs, size_t numReverbs) {
     self->reverbs = reverbs;
     self->numReverbs = numReverbs;
-    self->current = reverbs[0];
-    self->previous = reverbs[0];
+    self->current = numReverbs > 0 ? reverbs[0] : NULL;
+    self->previous = self->current;
     self->fadePosition = 0;
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, selection, context);
 }
 
 void sig_dsp_ReverbSelector_fadeSource(struct sig_dsp_ReverbSelector* self,
@@ -182,7 +218,7 @@ void sig_dsp_ReverbSelector_fadeSource(struct sig_dsp_ReverbSelector* self,
         sig_dsp_ReverbSelector_SOURCE_FADE;
     const size_t fadePosition = self->fadePosition;
     const float* SIG_RESTRICT source = FLOAT_ARRAY(self->inputs.source);
-    float* SIG_RESTRICT fadedSource = FLOAT_ARRAY(self->fadedSource);
+    float* SIG_RESTRICT fadedSource = FLOAT_ARRAY(self->outputs.fadedSource);
 
     for (size_t i = 0; i < blockSize; i++) {
         float position = (float) (fadePosition + i + 1);
@@ -198,6 +234,13 @@ void sig_dsp_ReverbSelector_generate(void* signal) {
     const size_t fadeLength = (size_t) roundf(self->parameters.fadeTime *
         self->signal.audioSettings->sampleRate);
 
+    if (self->numReverbs == 0) {
+        sig_fillWithSilence(self->outputs.left, blockSize);
+        sig_fillWithSilence(self->outputs.right, blockSize);
+        sig_fillWithSilence(self->outputs.fadedSource, blockSize);
+        return;
+    }
+
     float selection = sig_clamp(FLOAT_ARRAY(self->inputs.selection)[0], 0.0f,
         (float) (self->numReverbs - 1));
     struct sig_dsp_Reverb* selected = self->reverbs[(size_t) selection];
@@ -210,7 +253,7 @@ void sig_dsp_ReverbSelector_generate(void* signal) {
     struct sig_dsp_Reverb* current = self->current;
     struct sig_dsp_Reverb* previous = self->previous;
     current->inputs.source = previous == current ?
-        self->inputs.source : self->fadedSource;
+        self->inputs.source : self->outputs.fadedSource;
     previous->inputs.source = self->inputs.source;
     if (previous != current) {
         sig_dsp_ReverbSelector_fadeSource(self, fadeLength);
@@ -246,10 +289,7 @@ void sig_dsp_ReverbSelector_generate(void* signal) {
 
 void sig_dsp_ReverbSelector_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ReverbSelector* self) {
-    sig_AudioBlock_destroy(allocator, self->outputs.left);
-    sig_AudioBlock_destroy(allocator, self->outputs.right);
-    sig_AudioBlock_destroy(allocator, self->fadedSource);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 void sig_dsp_ReverbSelector_clearStale(struct sig_dsp_ReverbSelector* self) {

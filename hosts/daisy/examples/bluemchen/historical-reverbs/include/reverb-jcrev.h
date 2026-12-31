@@ -33,18 +33,18 @@ struct sig_dsp_Reverb* sig_dsp_JCRev_new(struct sig_Allocator* allocator,
     sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
         status);
     struct sig_dsp_Reverb* self = builder.reverb;
-    float_array_ptr size = self->sharedInputs.size;
+    float_array_ptr size = self->outputs.size;
     float_array_ptr fixedSize = context->unity->outputs.main;
 
     float_array_ptr decayTime = sig_ReverbBuilder_addScaleOffset(&builder,
-        self->sharedInputs.decay, 2.52f, 0.0f);
+        self->outputs.decay, 2.52f, 0.0f);
 
     // The mean of the original comb gains.
     float originalGain = 0.722f;
     float_array_ptr loopGain = sig_ReverbBuilder_addDecayGain(&builder,
         originalGain, size);
     float_array_ptr source = sig_ReverbBuilder_addEqualLoudness(&builder,
-        self->sharedInputs.source, loopGain, originalGain);
+        self->outputs.source, loopGain, originalGain);
 
     float_array_ptr g = sig_ReverbBuilder_addConstant(&builder, -0.7f);
     float_array_ptr ap1 = sig_ReverbBuilder_addAllpass(&builder,
@@ -70,7 +70,7 @@ struct sig_dsp_Reverb* sig_dsp_JCRev_new(struct sig_Allocator* allocator,
         0.2f, 0.0f);
 
     self->parameters.level = 0.86f;
-    self->outputs.decayValue = decayTime;
+    self->decayValue = decayTime;
     self->left = sig_ReverbBuilder_addDelay(&builder, combs, 0.046f,
         fixedSize);
     self->right = sig_ReverbBuilder_addDelay(&builder, combs, 0.057f,

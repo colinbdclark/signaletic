@@ -3436,9 +3436,6 @@ struct sig_spec_Vocabulary {
  */
 extern const struct sig_spec_Vocabulary sig_dsp_vocabulary;
 
-void sig_dsp_Signal_init(void* signal, struct sig_SignalContext* context,
-    sig_generateFn generate);
-
 /**
  * @brief Sets a parameter by name.
  *
@@ -3467,9 +3464,6 @@ void sig_Signal_set(void* signal, const char* name, float value,
 void sig_Signal_connect(void* source, const char* outputName,
     void* reader, const char* inputName, struct sig_Status* status);
 
-void sig_dsp_Signal_destroy(struct sig_Allocator* allocator,
-    void* signal);
-
 #define sig_CONNECT_TO_SILENCE(signal, inputName, context)\
     signal->inputs.inputName = context->silence->outputs.main;
 
@@ -3483,14 +3477,6 @@ struct sig_Signal_SingleSourceInput {
 struct sig_Signal_SingleMonoOutput {
     float_array_ptr main;
 };
-
-void sig_Signal_SingleMonoOutput_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_Signal_SingleMonoOutput* outputs);
-void sig_Signal_SingleMonoOutput_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_Signal_SingleMonoOutput* outputs);
 
 
 void sig_evaluateSignals(struct sig_List* signalList);
@@ -3550,6 +3536,13 @@ void sig_dsp_Value_generate(void* signal);
 void sig_dsp_Value_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Value* self);
 
+struct sig_dsp_ConstantValue_Parameters {
+    /**
+     * @brief The value to output.
+     */
+    float value;
+};
+
 // TODO: Could this be replaced with a sig_dsp_Value that is
 // only generated once, at instantiation time?
 /**
@@ -3557,14 +3550,31 @@ void sig_dsp_Value_destroy(struct sig_Allocator* allocator,
  */
 struct sig_dsp_ConstantValue {
     struct sig_Signal signal;
+    struct sig_dsp_ConstantValue_Parameters parameters;
     struct sig_Signal_SingleMonoOutput outputs;
 };
 
+/**
+ * @brief The specification of sig_dsp_ConstantValue.
+ */
+extern const struct sig_spec_Signal sig_dsp_ConstantValue_spec;
+
+/**
+ * @brief Creates a new ConstantValue Signal and fills its output with a value.
+ *
+ * The Signal does not need to be evaluated.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @param value the value to output
+ * @return the new Signal
+ */
 struct sig_dsp_ConstantValue* sig_dsp_ConstantValue_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     float value);
-void sig_dsp_ConstantValue_init(struct sig_dsp_ConstantValue* self,
-    struct sig_SignalContext* context, float value);
+void sig_dsp_ConstantValue_init(void* signal,
+    struct sig_SignalContext* context);
+void sig_dsp_ConstantValue_generate(void* signal);
 void sig_dsp_ConstantValue_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ConstantValue* self);
 
@@ -5077,21 +5087,24 @@ struct sig_dsp_Upsample {
 
     /**
      * @brief The upsampler.
+     *
+     * The output is silent if it is NULL.
      */
     struct sig_filter_Upsampler* upsampler;
 };
 
 /**
+ * @brief The specification of sig_dsp_Upsample.
+ */
+extern const struct sig_spec_Signal sig_dsp_Upsample_spec;
+
+/**
  * @brief Initialises an Upsample Signal.
  *
- * Afterwards, the caller must provide an upsampler and an output block, and is
- * responsible for freeing them.
- *
- * @param self the Signal to initialise
- * @param context the base rate signal context
+ * @param signal the Signal to initialise
+ * @param context the signal context of the oversampled region
  */
-void sig_dsp_Upsample_init(struct sig_dsp_Upsample* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Upsample_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises an Upsample Signal.
@@ -5158,23 +5171,27 @@ struct sig_dsp_Downsample {
 
     /**
      * @brief The downsampler.
+     *
+     * The output is silent if it is NULL.
      */
     struct sig_filter_Downsampler* downsampler;
 };
 
 /**
+ * @brief The specification of sig_dsp_Downsample.
+ */
+extern const struct sig_spec_Signal sig_dsp_Downsample_spec;
+
+/**
  * @brief Initialises a Downsample Signal.
  *
- * Afterwards, the caller must provide a downsampler and an output block, and is
- * responsible for freeing them.
+ * The source input's default is one block of silence at the base rate. Connect
+ * the input to an oversampled block before assigning a downsampler.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the base rate signal context
- * @param oversampledContext the signal context of the oversampled region
  */
-void sig_dsp_Downsample_init(struct sig_dsp_Downsample* self,
-    struct sig_SignalContext* context,
-    struct sig_SignalContext* oversampledContext);
+void sig_dsp_Downsample_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises a Downsample Signal.
@@ -5333,16 +5350,41 @@ struct sig_dsp_DustGate {
     struct sig_dsp_DustGate_Inputs inputs;
     struct sig_dsp_DustGate_Parameters parameters;
     struct sig_Signal_SingleMonoOutput outputs;
-    struct sig_dsp_Dust* dust;
-    struct sig_dsp_BinaryOp* reciprocalDensity;
-    struct sig_dsp_BinaryOp* densityDurationMultiplier;
-    struct sig_dsp_TimedGate* gate;
+
+    /**
+     * @brief The density from the previous sample.
+     */
+    float previousDensity;
+
+    /**
+     * @brief The probability of a pulse in each sample.
+     */
+    float threshold;
+
+    /**
+     * @brief The pulse from the previous sample, or 0 if there was none.
+     */
+    float previousPulse;
+
+    /**
+     * @brief The value to output while the gate is open.
+     */
+    float gateValue;
+
+    /**
+     * @brief The number of samples until the gate closes.
+     */
+    int32_t samplesRemaining;
 };
+
+/**
+ * @brief The specification of sig_dsp_DustGate.
+ */
+extern const struct sig_spec_Signal sig_dsp_DustGate_spec;
 
 struct sig_dsp_DustGate* sig_dsp_DustGate_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
-void sig_dsp_DustGate_init(struct sig_dsp_DustGate* self,
-    struct sig_SignalContext* context);
+void sig_dsp_DustGate_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_DustGate_generate(void* signal);
 void sig_dsp_DustGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DustGate* self);
@@ -5825,32 +5867,49 @@ struct sig_dsp_TwoOpFM_Outputs {
     float_array_ptr modulatorEOC;
 };
 
-void sig_dsp_TwoOpFM_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_TwoOpFM_Outputs* outputs);
-
-void sig_dsp_TwoOpFM_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_TwoOpFM_Outputs* outputs);
-
-
 struct sig_dsp_TwoOpFM {
     struct sig_Signal signal;
     struct sig_dsp_TwoOpFM_Inputs inputs;
     struct sig_dsp_TwoOpFM_Outputs outputs;
     struct sig_osc_Wavetable carrierState;
     struct sig_osc_Wavetable modulatorState;
-    struct sig_DelayLine feedbackDelay;
 
+    /**
+     * @brief The carrier's last two samples, from newest to oldest.
+     */
+    float previousSamples[2];
+
+    /**
+     * @brief The sine wave that both oscillators read.
+     *
+     * The outputs are silent if it is NULL.
+     */
     struct sig_Buffer* sineTable;
 };
 
+/**
+ * @brief The specification of sig_dsp_TwoOpFM.
+ */
+extern const struct sig_spec_Signal sig_dsp_TwoOpFM_spec;
+
+/**
+ * @brief Creates a new TwoOpFM Signal and its sine table.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal
+ */
 struct sig_dsp_TwoOpFM* sig_dsp_TwoOpFM_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
-void sig_dsp_TwoOpFM_init(struct sig_dsp_TwoOpFM* self,
-    struct sig_SignalContext* context);
+void sig_dsp_TwoOpFM_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_TwoOpFM_generate(void* signal);
+
+/**
+ * @brief Frees a TwoOpFM Signal and its sine table.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
 void sig_dsp_TwoOpFM_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TwoOpFM* self);
 
@@ -5883,15 +5942,6 @@ struct sig_dsp_FourPoleFilter_Outputs {
      */
     float_array_ptr fourPole;
 };
-
-void sig_dsp_FourPoleFilter_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_FourPoleFilter_Outputs* outputs);
-
-void sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_FourPoleFilter_Outputs* outputs);
 
 
 struct sig_dsp_Ladder_Parameters {

@@ -27,19 +27,19 @@ struct sig_dsp_Reverb* sig_dsp_DodgeJerseReverb_new(
     sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
         status);
     struct sig_dsp_Reverb* self = builder.reverb;
-    float_array_ptr size = self->sharedInputs.size;
+    float_array_ptr size = self->outputs.size;
     float_array_ptr fixedSize = context->unity->outputs.main;
     float lpfCoefficient = 0.55f;
 
     float_array_ptr decayTime = sig_ReverbBuilder_addScaleOffset(&builder,
-        self->sharedInputs.decay, 2.0f, 0.0f);
+        self->outputs.decay, 2.0f, 0.0f);
 
     // The mean of the original comb gains.
     float originalGain = 0.878f;
     float_array_ptr loopGain = sig_ReverbBuilder_addDecayGain(&builder,
         originalGain, size);
     float_array_ptr source = sig_ReverbBuilder_addEqualLoudness(&builder,
-        self->sharedInputs.source, loopGain, originalGain);
+        self->outputs.source, loopGain, originalGain);
 
     float_array_ptr c1 = sig_ReverbBuilder_addDecayingComb(&builder, source,
         0.0297f, size, decayTime, lpfCoefficient);
@@ -63,7 +63,7 @@ struct sig_dsp_Reverb* sig_dsp_DodgeJerseReverb_new(
         0.0017f, fixedSize, g);
 
     self->parameters.level = 0.61f;
-    self->outputs.decayValue = decayTime;
+    self->decayValue = decayTime;
     self->left = ap2;
     self->right = sig_ReverbBuilder_addScaleOffset(&builder, ap2, -1.0f, 0.0f);
 

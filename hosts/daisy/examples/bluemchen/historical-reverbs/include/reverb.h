@@ -67,6 +67,29 @@ struct sig_dsp_Reverb_Outputs {
      * A decay time is in seconds.
      */
     float_array_ptr decayValue;
+
+    /**
+     * @brief A copy of the source input.
+     *
+     * The reverb's Signals read the copies of its inputs because the Signals
+     * are connected before the inputs are.
+     */
+    float_array_ptr source;
+
+    /**
+     * @brief A copy of the size input.
+     */
+    float_array_ptr size;
+
+    /**
+     * @brief A copy of the decay input.
+     */
+    float_array_ptr decay;
+
+    /**
+     * @brief A copy of the sourceLevel input.
+     */
+    float_array_ptr sourceLevel;
 };
 
 /**
@@ -84,13 +107,6 @@ struct sig_dsp_Reverb {
     volatile bool isStale;
 
     /**
-     * @brief Copies of the inputs, read by the reverb's Signals.
-     *
-     * The Signals are connected before the reverb's inputs are.
-     */
-    struct sig_dsp_Reverb_Inputs sharedInputs;
-
-    /**
      * @brief The left channel, before the level is applied.
      */
     float_array_ptr left;
@@ -99,6 +115,11 @@ struct sig_dsp_Reverb {
      * @brief The right channel, before the level is applied.
      */
     float_array_ptr right;
+
+    /**
+     * @brief The Signal output to copy to the decayValue output.
+     */
+    float_array_ptr decayValue;
 
     struct sig_List signals;
     void* signalStorage[sig_dsp_Reverb_MAX_SIGNALS];
@@ -118,11 +139,16 @@ typedef struct sig_dsp_Reverb* (*sig_dsp_Reverb_newFn)(
     struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
+ * @brief The specification of sig_dsp_Reverb.
+ */
+extern const struct sig_spec_Signal sig_dsp_Reverb_spec;
+
+/**
  * @brief Creates a reverb.
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new reverb
+ * @return the new reverb, or NULL if an allocation fails
  */
 struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
@@ -130,11 +156,10 @@ struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
 /**
  * @brief Initialises a reverb.
  *
- * @param self the reverb to initialise
+ * @param signal the reverb to initialise
  * @param context the signal context
  */
-void sig_dsp_Reverb_init(struct sig_dsp_Reverb* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Reverb_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Generates a block of samples.
@@ -153,45 +178,55 @@ void sig_dsp_Reverb_generate(void* signal);
  */
 void sig_dsp_Reverb_clear(struct sig_dsp_Reverb* self);
 
+static const struct sig_spec_Port sig_dsp_Reverb_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Reverb, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Reverb, size, 1.0f),
+    sig_spec_INPUT(sig_dsp_Reverb, decay, 1.0f),
+    sig_spec_INPUT(sig_dsp_Reverb, sourceLevel, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Reverb, level, 1.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Reverb_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Reverb, left),
+    sig_spec_OUTPUT(sig_dsp_Reverb, right),
+    sig_spec_OUTPUT(sig_dsp_Reverb, decayValue),
+    sig_spec_OUTPUT(sig_dsp_Reverb, source),
+    sig_spec_OUTPUT(sig_dsp_Reverb, size),
+    sig_spec_OUTPUT(sig_dsp_Reverb, decay),
+    sig_spec_OUTPUT(sig_dsp_Reverb, sourceLevel)
+};
+
+const struct sig_spec_Signal sig_dsp_Reverb_spec = {
+    .name = "sig.dsp.reverb",
+    .size = sizeof(struct sig_dsp_Reverb),
+    .inputs = sig_dsp_Reverb_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Reverb_inputs),
+    .outputs = sig_dsp_Reverb_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Reverb_outputs),
+    .init = sig_dsp_Reverb_init,
+    .generate = sig_dsp_Reverb_generate
+};
+
 struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Reverb* self = sig_MALLOC(allocator, struct sig_dsp_Reverb);
-    struct sig_AudioSettings* audioSettings = context->audioSettings;
-    self->sharedInputs.source = sig_AudioBlock_newSilent(allocator,
-        audioSettings);
-    self->sharedInputs.size = sig_AudioBlock_newWithValue(allocator,
-        audioSettings, 1.0f);
-    self->sharedInputs.decay = sig_AudioBlock_newWithValue(allocator,
-        audioSettings, 1.0f);
-    self->sharedInputs.sourceLevel = sig_AudioBlock_newSilent(allocator,
-        audioSettings);
-    self->outputs.left = sig_AudioBlock_newSilent(allocator, audioSettings);
-    self->outputs.right = sig_AudioBlock_newSilent(allocator, audioSettings);
-    sig_dsp_Reverb_init(self, context);
-
-    return self;
+    return (struct sig_dsp_Reverb*) sig_Signal_new(allocator, context,
+        &sig_dsp_Reverb_spec, NULL);
 }
 
-void sig_dsp_Reverb_init(struct sig_dsp_Reverb* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Reverb_generate);
+void sig_dsp_Reverb_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) signal;
+    sig_Signal_init(self, context, &sig_dsp_Reverb_spec);
 
-    self->parameters.level = 1.0f;
     self->isStale = false;
-    self->left = self->sharedInputs.source;
-    self->right = self->sharedInputs.source;
-    self->outputs.decayValue = self->sharedInputs.decay;
+    self->left = self->outputs.source;
+    self->right = self->outputs.source;
+    self->decayValue = self->outputs.decay;
 
     sig_List_init(&self->signals, self->signalStorage,
         sig_dsp_Reverb_MAX_SIGNALS);
     sig_List_init(&self->delayLines, self->delayLineStorage,
         sig_dsp_Reverb_MAX_DELAY_LINES);
     sig_List_init(&self->combs, self->combStorage, sig_dsp_Reverb_MAX_COMBS);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_UNITY(self, size, context);
-    sig_CONNECT_TO_UNITY(self, decay, context);
-    sig_CONNECT_TO_SILENCE(self, sourceLevel, context);
 }
 
 void sig_dsp_Reverb_generate(void* signal) {
@@ -204,16 +239,16 @@ void sig_dsp_Reverb_generate(void* signal) {
     const float* SIG_RESTRICT decay = FLOAT_ARRAY(self->inputs.decay);
     const float* SIG_RESTRICT sourceLevel = FLOAT_ARRAY(
         self->inputs.sourceLevel);
-    float* SIG_RESTRICT sharedSource = FLOAT_ARRAY(self->sharedInputs.source);
-    float* SIG_RESTRICT sharedSize = FLOAT_ARRAY(self->sharedInputs.size);
-    float* SIG_RESTRICT sharedDecay = FLOAT_ARRAY(self->sharedInputs.decay);
-    float* SIG_RESTRICT sharedSourceLevel = FLOAT_ARRAY(
-        self->sharedInputs.sourceLevel);
+    float* SIG_RESTRICT sourceOut = FLOAT_ARRAY(self->outputs.source);
+    float* SIG_RESTRICT sizeOut = FLOAT_ARRAY(self->outputs.size);
+    float* SIG_RESTRICT decayOut = FLOAT_ARRAY(self->outputs.decay);
+    float* SIG_RESTRICT sourceLevelOut = FLOAT_ARRAY(
+        self->outputs.sourceLevel);
     for (size_t i = 0; i < blockSize; i++) {
-        sharedSource[i] = source[i];
-        sharedSize[i] = size[i];
-        sharedDecay[i] = decay[i];
-        sharedSourceLevel[i] = sourceLevel[i];
+        sourceOut[i] = source[i];
+        sizeOut[i] = size[i];
+        decayOut[i] = decay[i];
+        sourceLevelOut[i] = sourceLevel[i];
     }
 
     sig_evaluateSignals(&self->signals);
@@ -222,9 +257,12 @@ void sig_dsp_Reverb_generate(void* signal) {
     const float* SIG_RESTRICT right = FLOAT_ARRAY(self->right);
     float* SIG_RESTRICT leftOut = FLOAT_ARRAY(self->outputs.left);
     float* SIG_RESTRICT rightOut = FLOAT_ARRAY(self->outputs.right);
+    const float* SIG_RESTRICT decayValue = FLOAT_ARRAY(self->decayValue);
+    float* SIG_RESTRICT decayValueOut = FLOAT_ARRAY(self->outputs.decayValue);
     for (size_t i = 0; i < blockSize; i++) {
         leftOut[i] = left[i] * level;
         rightOut[i] = right[i] * level;
+        decayValueOut[i] = decayValue[i];
     }
 }
 
@@ -701,7 +739,7 @@ float_array_ptr sig_ReverbBuilder_addDecayGain(struct sig_ReverbBuilder* self,
     // with a delay of 1 second.
     float originalDecayTime = sig_LOG0_001 / logf(originalGain);
     float_array_ptr decayTime = sig_ReverbBuilder_addScaleOffset(self,
-        self->reverb->sharedInputs.decay, originalDecayTime, 0.0f);
+        self->reverb->outputs.decay, originalDecayTime, 0.0f);
 
     return sig_ReverbBuilder_addFeedbackGain(self, size, decayTime);
 }

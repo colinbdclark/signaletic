@@ -1,35 +1,49 @@
 #include "../include/bob-filter.h"
 
-struct sig_dsp_Bob* sig_dsp_Bob_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_Bob* self = sig_MALLOC(allocator,
-        struct sig_dsp_Bob);
-    sig_dsp_Bob_init(self, context);
-    sig_dsp_FourPoleFilter_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+static const struct sig_spec_Port sig_dsp_Bob_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Bob, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Bob, frequency, sig_DEFAULT_FILTER_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_Bob, resonance, 0.0f),
+    sig_spec_INPUT(sig_dsp_Bob, inputGain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Bob, pole1Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Bob, pole2Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Bob, pole3Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Bob, pole4Gain, 1.0f)
+};
 
-    return self;
+static const struct sig_spec_Port sig_dsp_Bob_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Bob, main),
+    sig_spec_OUTPUT(sig_dsp_Bob, twoPole),
+    sig_spec_OUTPUT(sig_dsp_Bob, fourPole)
+};
+
+const struct sig_spec_Signal sig_dsp_Bob_spec = {
+    .name = "sig.dsp.bob",
+    .size = sizeof(struct sig_dsp_Bob),
+    .inputs = sig_dsp_Bob_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Bob_inputs),
+    .outputs = sig_dsp_Bob_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Bob_outputs),
+    .init = sig_dsp_Bob_init,
+    .generate = sig_dsp_Bob_generate
+};
+
+struct sig_dsp_Bob* sig_dsp_Bob_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return (struct sig_dsp_Bob*) sig_Signal_new(allocator, context,
+        &sig_dsp_Bob_spec, NULL);
 }
 
-void sig_dsp_Bob_init(struct sig_dsp_Bob* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Bob_generate);
+void sig_dsp_Bob_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Bob* self = (struct sig_dsp_Bob*) signal;
+    sig_Signal_init(self, context, &sig_dsp_Bob_spec);
 
     self->state[0] = self->state[1] = self->state[2] = self->state[3] = 0.0f;
     self->saturation = 3.0f;
     self->saturationInv = 1.0f / self->saturation;
     self->oversample = 2;
-	self->stepSize = 1.0f /
+    self->stepSize = 1.0f /
         ((float) self->oversample * self->signal.audioSettings->sampleRate);
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_SILENCE(self, resonance, context);
-    sig_CONNECT_TO_SILENCE(self, inputGain, context);
-    sig_CONNECT_TO_SILENCE(self, pole1Gain, context);
-    sig_CONNECT_TO_SILENCE(self, pole2Gain, context);
-    sig_CONNECT_TO_SILENCE(self, pole3Gain, context);
-    sig_CONNECT_TO_UNITY(self, pole4Gain, context);
 }
 
 inline float sig_dsp_Bob_clip(float value, float saturation,
@@ -141,7 +155,5 @@ void sig_dsp_Bob_generate(void* signal) {
 
 void sig_dsp_Bob_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Bob* self) {
-    sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }

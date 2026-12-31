@@ -83,10 +83,12 @@ struct sig_test_BufferPlayer {
     size_t currentSample;
 };
 
+extern const struct sig_spec_Signal sig_test_BufferPlayer_spec;
+
 void sig_test_BufferPlayer_generate(void* signal);
 
-void sig_test_BufferPlayer_init(struct sig_test_BufferPlayer* self,
-    struct sig_SignalContext* context, struct sig_Buffer* buffer);
+void sig_test_BufferPlayer_init(void* signal,
+    struct sig_SignalContext* context);
 
 struct sig_test_BufferPlayer* sig_test_BufferPlayer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
@@ -117,12 +119,12 @@ struct sig_test_BufferRecorder {
     size_t currentSample;
 };
 
+extern const struct sig_spec_Signal sig_test_BufferRecorder_spec;
+
 void sig_test_BufferRecorder_generate(void* signal);
 
-void sig_test_BufferRecorder_init(
-    struct sig_test_BufferRecorder* self,
-    struct sig_SignalContext* context,
-    struct sig_Buffer* buffer);
+void sig_test_BufferRecorder_init(void* signal,
+    struct sig_SignalContext* context);
 
 struct sig_test_BufferRecorder* sig_test_BufferRecorder_new(
     struct sig_Allocator* allocator,

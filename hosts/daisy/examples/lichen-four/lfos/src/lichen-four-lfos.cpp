@@ -189,10 +189,10 @@ struct sig_host_SummedCVIn* buildSummedCVIn(
         &allocator, context);
     summedCVIn->hardware = &host.device.hardware;
     sig_List_append(&signals, summedCVIn, status);
-    summedCVIn->leftCVIn->parameters.control = knob;
-    summedCVIn->rightCVIn->parameters.control = cv;
-    summedCVIn->leftCVIn->parameters.scale = scale;
-    summedCVIn->rightCVIn->parameters.scale = scale;
+    summedCVIn->parameters.leftControl = knob;
+    summedCVIn->parameters.rightControl = cv;
+    summedCVIn->parameters.leftScale = scale;
+    summedCVIn->parameters.rightScale = scale;
 
     return summedCVIn;
 }
@@ -270,7 +270,7 @@ struct sig_dsp_RatioPhasor* buildLFOPhase(struct sig_SignalContext* context,
         (float) (NUM_DIVISION_STEPS - 1);
     struct sig_host_SummedCVIn* ratioCV = buildSummedCVIn(context,
         status, knob, cv, unityIndex);
-    ratioCV->rightCVIn->parameters.offset = unityIndex;
+    ratioCV->parameters.rightOffset = unityIndex;
 
     return buildRatioPhasor(context, status, numerators, denominators,
         ratioCV->outputs.main);

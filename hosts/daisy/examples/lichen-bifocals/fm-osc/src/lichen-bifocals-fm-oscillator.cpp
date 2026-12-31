@@ -439,8 +439,8 @@ void buildModulationGraph(struct sig_SignalContext* context,
     indexIn = sig_host_SummedCVIn_new(&allocator, context);
     indexIn->hardware = &host.device.hardware;
     sig_List_append(&signals, indexIn, status);
-    indexIn->leftCVIn->parameters.control = INDEX_KNOB;
-    indexIn->rightCVIn->parameters.control = INDEX_CV;
+    indexIn->parameters.leftControl = INDEX_KNOB;
+    indexIn->parameters.rightControl = INDEX_CV;
 
     // A negative index will invert the modulator, which sounds the same
     // as a positive index. Clamping at zero makes negative CV reduce
@@ -463,9 +463,9 @@ void buildModulationGraph(struct sig_SignalContext* context,
     phaseModulationAmountIn = sig_host_SummedCVIn_new(&allocator, context);
     phaseModulationAmountIn->hardware = &host.device.hardware;
     sig_List_append(&signals, phaseModulationAmountIn, status);
-    phaseModulationAmountIn->leftCVIn->parameters.control =
+    phaseModulationAmountIn->parameters.leftControl =
         EXT_PHASE_MODULATION_AMOUNT_KNOB;
-    phaseModulationAmountIn->rightCVIn->parameters.control =
+    phaseModulationAmountIn->parameters.rightControl =
         EXT_PHASE_MODULATION_AMOUNT_CV;
 
     clampedPhaseModulationAmount = buildClamp(context, status,
@@ -492,10 +492,10 @@ void buildModulationGraph(struct sig_SignalContext* context,
     waveformIn = sig_host_SummedCVIn_new(&allocator, context);
     waveformIn->hardware = &host.device.hardware;
     sig_List_append(&signals, waveformIn, status);
-    waveformIn->leftCVIn->parameters.control = WAVEFORM_KNOB;
-    waveformIn->rightCVIn->parameters.control = WAVEFORM_CV;
-    waveformIn->leftCVIn->parameters.scale = lastWaveform;
-    waveformIn->rightCVIn->parameters.scale = lastWaveform;
+    waveformIn->parameters.leftControl = WAVEFORM_KNOB;
+    waveformIn->parameters.rightControl = WAVEFORM_CV;
+    waveformIn->parameters.leftScale = lastWaveform;
+    waveformIn->parameters.rightScale = lastWaveform;
 
     // Smooth out steps and ADC noise that cause zipper noise when crossfading the waveform.
     waveform = sig_dsp_Smooth_new(&allocator, context);

@@ -55,6 +55,94 @@ struct sig_dsp_BifocalsLadder {
     float previousFrequency;
 };
 
+/**
+ * @brief The specification of sig_dsp_BifocalsLadder.
+ */
+extern const struct sig_spec_Signal sig_dsp_BifocalsLadder_spec;
+
+/**
+ * @brief Creates a new BifocalsLadder filter.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal, or NULL if an allocation fails
+ */
+struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+
+/**
+ * @brief Initialises a BifocalsLadder filter.
+ *
+ * @param signal the Signal to initialise
+ * @param context the signal context
+ */
+void sig_dsp_BifocalsLadder_init(void* signal,
+    struct sig_SignalContext* context);
+
+/**
+ * @brief Generates a block of output.
+ *
+ * @param signal the Signal
+ */
+void sig_dsp_BifocalsLadder_generate(void* signal);
+
+/**
+ * @brief Frees a BifocalsLadder filter.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
+void sig_dsp_BifocalsLadder_destroy(struct sig_Allocator* allocator,
+    struct sig_dsp_BifocalsLadder* self);
+
+static const struct sig_spec_Port sig_dsp_BifocalsLadder_inputs[] = {
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, frequency,
+        sig_DEFAULT_FILTER_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, resonance, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, inputGain, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, pole1Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, pole2Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, pole3Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, pole4Gain, 1.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, wavefolderGain, 1.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, wavefolderFactor, 0.0f),
+    sig_spec_INPUT(sig_dsp_BifocalsLadder, wavefolderPosition, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_BifocalsLadder, passbandGain, 0.5f)
+};
+
+static const struct sig_spec_Port sig_dsp_BifocalsLadder_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_BifocalsLadder, main),
+    sig_spec_OUTPUT(sig_dsp_BifocalsLadder, twoPole),
+    sig_spec_OUTPUT(sig_dsp_BifocalsLadder, fourPole)
+};
+
+const struct sig_spec_Signal sig_dsp_BifocalsLadder_spec = {
+    .name = "sig.dsp.bifocalsLadder",
+    .size = sizeof(struct sig_dsp_BifocalsLadder),
+    .inputs = sig_dsp_BifocalsLadder_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BifocalsLadder_inputs),
+    .outputs = sig_dsp_BifocalsLadder_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BifocalsLadder_outputs),
+    .init = sig_dsp_BifocalsLadder_init,
+    .generate = sig_dsp_BifocalsLadder_generate
+};
+
+struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return (struct sig_dsp_BifocalsLadder*) sig_Signal_new(allocator, context,
+        &sig_dsp_BifocalsLadder_spec, NULL);
+}
+
+void sig_dsp_BifocalsLadder_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_BifocalsLadder* self =
+        (struct sig_dsp_BifocalsLadder*) signal;
+    sig_Signal_init(self, context, &sig_dsp_BifocalsLadder_spec);
+    sig_filter_Ladder_init(&self->state, 8);
+    self->previousFrequency = -1.0f;
+}
+
 void sig_dsp_BifocalsLadder_generate(void* signal) {
     struct sig_dsp_BifocalsLadder* self =
         (struct sig_dsp_BifocalsLadder*) signal;
@@ -140,48 +228,9 @@ void sig_dsp_BifocalsLadder_generate(void* signal) {
     }
 }
 
-void sig_dsp_BifocalsLadder_init(
-    struct sig_dsp_BifocalsLadder* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_BifocalsLadder_generate);
-
-    struct sig_dsp_Ladder_Parameters parameters = {
-        .passbandGain = 0.5f
-    };
-    self->parameters = parameters;
-
-    sig_filter_Ladder_init(&self->state, 8);
-    self->previousFrequency = -1.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_SILENCE(self, resonance, context);
-    sig_CONNECT_TO_SILENCE(self, inputGain, context);
-    sig_CONNECT_TO_SILENCE(self, pole1Gain, context);
-    sig_CONNECT_TO_SILENCE(self, pole2Gain, context);
-    sig_CONNECT_TO_SILENCE(self, pole3Gain, context);
-    sig_CONNECT_TO_UNITY(self, pole4Gain, context);
-    sig_CONNECT_TO_SILENCE(self, wavefolderGain, context);
-    sig_CONNECT_TO_SILENCE(self, wavefolderFactor, context);
-    sig_CONNECT_TO_SILENCE(self, wavefolderPosition, context);
-}
-
-struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_BifocalsLadder* self = sig_MALLOC(allocator,
-        struct sig_dsp_BifocalsLadder);
-    sig_dsp_BifocalsLadder_init(self, context);
-    sig_dsp_FourPoleFilter_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
-}
-
 void sig_dsp_BifocalsLadder_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BifocalsLadder* self) {
-    sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 #endif /* SIGNALETIC_BIFOCALS_LADDER_H */

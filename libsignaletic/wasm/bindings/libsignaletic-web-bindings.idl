@@ -294,8 +294,13 @@ interface sig_dsp_Value {
     attribute float lastSample;
 };
 
+interface sig_dsp_ConstantValue_Parameters {
+    attribute float value;
+};
+
 interface sig_dsp_ConstantValue {
     [Value] attribute sig_Signal signal;
+    [Value] attribute sig_dsp_ConstantValue_Parameters parameters;
     [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
@@ -731,10 +736,11 @@ interface sig_dsp_DustGate {
     [Value] attribute sig_dsp_DustGate_Inputs inputs;
     [Value] attribute sig_dsp_DustGate_Parameters parameters;
     [Value] attribute sig_Signal_SingleMonoOutput outputs;
-    attribute sig_dsp_Dust dust;
-    attribute sig_dsp_BinaryOp reciprocalDensity;
-    attribute sig_dsp_BinaryOp densityDurationMultiplier;
-    attribute sig_dsp_TimedGate gate;
+    attribute float previousDensity;
+    attribute float threshold;
+    attribute float previousPulse;
+    attribute float gateValue;
+    attribute long samplesRemaining;
 };
 
 interface sig_dsp_Clock_Parameters {
@@ -915,9 +921,8 @@ interface sig_dsp_TwoOpFM {
     [Value] attribute sig_dsp_TwoOpFM_Outputs outputs;
     [Value] attribute sig_osc_Wavetable carrierState;
     [Value] attribute sig_osc_Wavetable modulatorState;
-    [Value] attribute sig_DelayLine feedbackDelay;
+    attribute float[] previousSamples;
     attribute sig_Buffer sineTable;
-
 };
 
 interface sig_dsp_OnePole_Inputs {
@@ -1156,10 +1161,12 @@ interface Signals {
     void Value_generate(any signal);
     void Value_destroy(sig_Allocator allocator, sig_dsp_Value signal);
 
+    [Const] sig_spec_Signal ConstantValue_spec();
     sig_dsp_ConstantValue ConstantValue_new(sig_Allocator allocator,
         sig_SignalContext context, float value);
     void ConstantValue_init(sig_dsp_ConstantValue signal,
-        sig_SignalContext context, float value);
+        sig_SignalContext context);
+    void ConstantValue_generate(any signal);
     void ConstantValue_destroy(sig_Allocator allocator,
         sig_dsp_ConstantValue signal);
 
@@ -1402,6 +1409,7 @@ interface Signals {
     void SoftClip_generate(any signal);
     void SoftClip_destroy(sig_Allocator allocator, sig_dsp_SoftClip signal);
 
+    [Const] sig_spec_Signal Upsample_spec();
     void Upsample_init(sig_dsp_Upsample signal, sig_SignalContext context);
     sig_dsp_Upsample Upsample_new(sig_Allocator allocator,
         sig_SignalContext context, sig_SignalContext oversampledContext,
@@ -1409,8 +1417,8 @@ interface Signals {
     void Upsample_generate(any signal);
     void Upsample_destroy(sig_Allocator allocator, sig_dsp_Upsample signal);
 
-    void Downsample_init(sig_dsp_Downsample signal,
-        sig_SignalContext context, sig_SignalContext oversampledContext);
+    [Const] sig_spec_Signal Downsample_spec();
+    void Downsample_init(sig_dsp_Downsample signal, sig_SignalContext context);
     sig_dsp_Downsample Downsample_new(sig_Allocator allocator,
         sig_SignalContext context, sig_SignalContext oversampledContext,
         sig_filter_OversamplingDesign design, sig_Status status);
@@ -1430,6 +1438,7 @@ interface Signals {
     void TimedGate_generate(any signal);
     void TimedGate_destroy(sig_Allocator allocator, sig_dsp_TimedGate signal);
 
+    [Const] sig_spec_Signal DustGate_spec();
     sig_dsp_DustGate DustGate_new(sig_Allocator allocator,
         sig_SignalContext context);
     void DustGate_init(sig_dsp_DustGate signal, sig_SignalContext context);
@@ -1504,6 +1513,7 @@ interface Signals {
     void LinearMap_generate(any signal);
     void LinearMap_destroy(sig_Allocator allocator, sig_dsp_LinearMap signal);
 
+    [Const] sig_spec_Signal TwoOpFM_spec();
     sig_dsp_TwoOpFM TwoOpFM_new(sig_Allocator allocator,
         sig_SignalContext context);
     void TwoOpFM_init(sig_dsp_TwoOpFM signal, sig_SignalContext context);
@@ -1526,12 +1536,6 @@ interface Signals {
     void OnePoleHighPass_generate(any signal);
     void OnePoleHighPass_destroy(sig_Allocator allocator,
         sig_dsp_OnePole signal);
-
-    void FourPoleFilter_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings,
-        sig_dsp_FourPoleFilter_Outputs outputs);
-    void FourPoleFilter_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-         sig_dsp_FourPoleFilter_Outputs outputs);
 
     [Const] sig_spec_Signal Ladder_spec();
     sig_dsp_Ladder Ladder_new(sig_Allocator allocator,
@@ -2014,12 +2018,6 @@ interface Signaletic {
     any Signal_new(sig_Allocator allocator, sig_SignalContext context,
         sig_spec_Signal spec, sig_Status status);
     void Signal_destroy(sig_Allocator allocator, any signal);
-
-    void Signal_SingleMonoOutput_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings,
-        sig_Signal_SingleMonoOutput outputs);
-    void Signal_SingleMonoOutput_destroyAudioBlocks(sig_Allocator allocator,
-        sig_Signal_SingleMonoOutput outputs);
 
     void Signal_set(any signal, DOMString name, float value,
         sig_Status status);

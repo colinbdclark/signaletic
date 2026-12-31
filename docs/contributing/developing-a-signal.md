@@ -1,156 +1,221 @@
 # Developing a Signaletic Signal
 
-## Example Boilerplate for a Signal
+A Signal is a struct that generates a block of samples. A specification describes a type of Signal, including its name, inputs, parameters, outputs, and its functions. Programs use the specification to create a Signal, to connect it to other Signals, and to set its parameters by name.
 
-Signals currently require quite a bit of boilerplate code to implement. This will change with time--first with a set of macros and eventually via a C code generator from a custom language. In the meantime, here's a guide to what's needed to implement your own signal.
+This guide develops `sig_dsp_SampleHold`, which stores the value of its source whenever it is triggered.
 
-### Signal Definition
+A Signal does not have to be part of Signaletic. If you develop a Signal elsewhere, replace the `sig_dsp_` prefix with your own.
 
-This section, located in a header file, defines the structure of your signal. It must always contain
-(or "inherit from" if you're OO-minded) a ```sig_Signal``` as its first member. It can optionally have a set of inputs, parameters, and any kind of free-form instance state needed.
+## Layered Architecture
 
-It's likely in the future that instance state will be moved into more formal container struct, and other containers will be defined for things like buffers, in order to provide greater lifecycle support and a normalized constructor/initializer signature for all signals.
+Signaletic's architecture is divided into three layers. Each subsequent layer is built from those below it, and you can use any of them separately.
 
-```c
-struct sig_dsp_${SignalName} {
-    struct sig_Signal signal;
+1. Functions are stateless calculations, usually for a single sample, such as `sig_filter_dcBlock`.
+2. Objects are structs that keep state between samples and a collection of functions that update them, such as `sig_filter_DCBlock`.
+3. Signals are objects that process blocks of samples and can be connected to each other, such as `sig_dsp_DCBlock`.
 
-    struct sig_dsp_${SignalName}_Inputs inputs;
+Implement the algorithm in the first two layers, so that other objects and Signals can reuse it. The Signal then only needs to read its inputs, call the lower layers for each sample, and write its outputs.
 
-    struct sig_dsp_${SignalName}_Parameters parameters;
+The sample and hold has one building block in each of the lower layers:
 
-    struct sig_dsp_${OutputType} outputs;
+- `sig_isRisingEdge` is a function that detects a trigger.
+- `sig_SampleHold` is an object that remembers the stored value and the previous trigger.
 
-    float ${stateName};
-};
-```
-
-### Signal Outputs
-
-In Signaletic, signals can have multiple outputs. For example, oscillators have both a "main" output that contains the oscillator's waveform, as well as an "eoc" output that fires a trigger whenever the oscillator reaches the end of its cycle.
-
-By default, Signaletic defines a series of core output types, which cover common output topologies. Currently these include:
- * ```sig_Signal_SingleMonoOutput```, which provides one mono output called ```main```
- * ```sig_dsp_Oscillator_Outputs```, containing a mono ```main``` and a mono ```eoc`` output
-
-Additional output types for other cases, including multichannel outputs, will be added. Custom outputs are defined as follows:
+## Write the function
 
 ```c
-struct sig_dsp_${SignalName}_Outputs {
-    float_array_ptr ${outputName};
-    float_array_ptr ${otherOutputName};
-};
-```
-
-### Signal Inputs Definition
-
-If your signal will read inputs from other signals, you must define them in an Inputs object. For the moment, all inputs are defined as pointers to the output arrays of other signals (using the ```float_array_ptr``` type).
-
-In the future, inputs will become more complex, since it will be possible to define groups of signals that run at different block sizes yet interconnect them, which will require some additional metadata about how to read an input. Connection objects will also be created to provide a first class representation for a connection between two or more Signals.
-
-```c
-struct sig_dsp_${SignalName}_Inputs {
-    float_array_ptr ${inputName};
-};
-```
-
-### Signal Parameters Definition
-
-Parameters are user-mutatable values that are not expected to change at audio rates. They may in the future be implemented via an Observer or event system.
-
-```c
-struct sig_dsp_${SignalName}_Parameters {
-    float ${parameterName};
-};
-```
-
-### Constructor
-
-A signal's constructor is responsible for allocating memory for the signal's struct as well as any owned objects such as its output. The constructor should only allocate memory; it should defer to an initializer function to set up any state or assign default values. This separation between construction (i.e. dynamic memory allocation) and initialization allows Signaletic to be used in an entirely static memory environment, as is common on embedded devices. Signaletic, however, provides a custom memory allocator that is suited to real-time systems.
-
-```c
-struct sig_dsp_${SignalName}* sig_dsp_${SignalName}_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    // Allocate memory for the Signal.
-    struct sig_dsp_${SignalName}* self = sig_MALLOC(allocator,
-        struct sig_dsp_${SignalName});
-
-    // Initialize the Signal.
-    sig_dsp_${SignalName}_init(self, context);
-
-    // Allocate output blocks.
-    sig_dsp_${OutputType}_newAudioBlocks(allocator, context->audioSettings,
-        &self->outputs);
-
-    return self;
+inline bool sig_isRisingEdge(float current, float previous) {
+    return current > 0.0f && previous <= 0.0f;
 }
 ```
 
-### Initializer
-
-The initializer is responsible for assigning values to a signal's struct, setting any defaults for parameters and instance state as needed. It should never allocate any dynamic memory, as this should be done in the signal's ```_new()``` function. The initializer is also responsible for creating and setting default values for a signal's parameters.
+Small functions in the first two layers are inline, because they are called for every sample. Define them in the header, and declare each one again in the source file so that the library contains a copy for callers that don't inline it:
 
 ```c
-void sig_dsp_${SignalName}_init(struct sig_dsp_${SignalName}* self,
-    struct sig_SignalContext* context) {
-    // Call the base Signal initializer.
-    sig_dsp_Signal_init(self, context, *sig_dsp_${SignalName}_generate);
-
-    // Initialize default parameter values.
-    struct sig_dsp_${SignalName}_Parameters params = {
-        .${parameterName} = ${parameterDefaultValue}
-    };
-    self->parameters = params;
-
-    // Initialize the default values for local state.
-    self->${stateName} = ${stateDefaultValue}
-
-    // Connect all inputs to silence.
-    sig_CONNECT_TO_SILENCE(self, ${inputName}, context);
-    sig_CONNECT_TO_SILENCE(self, ${otherInputName}, context);
-
-}
+extern inline bool sig_isRisingEdge(float current, float previous);
 ```
 
-### Generator
+## Write the object
 
-The generator function, which has a fixed type signature conforming to the ```sig_generateFn``` interface, is where your main sample generation loop is located. Signaletic supports configurable block sizes, so it is important to always read the block size from the signal's ```AudioSettings``` struct when generating samples.
+The caller is responsible for allocating the struct, so an object can be a local variable or a member of another struct. Its `_init` function sets its initial state, and its `_generate` function processes one sample.
 
-Any time you access inputs or outputs (or any other ```float_array_ptr``` array), you'll need to use the ```FLOAT_ARRAY()``` macro to correctly deference it.
+```c
+struct sig_SampleHold {
+    float heldValue;
+    float previousTrigger;
+};
 
-````c
-void sig_dsp_${SignalName}_generate(void* signal) {
-    // Cast a generic Signal pointer to the appropriate type.
-    struct sig_dsp_${SignalName}* self = (struct sig_dsp_${SignalName}*) signal;
+inline void sig_SampleHold_init(struct sig_SampleHold* self) {
+    self->heldValue = 0.0f;
+    self->previousTrigger = 0.0f;
+}
 
-    // Generate each sample for a block of output.
-    for (size_t i = 0; i < self->signal.audioSettings->blockSize; i++) {
-        // Access inputs.
-        float ${inputName} = FLOAT_ARRAY(self->inputs->${inputName})[i];
-
-        // Calculate output.
-        float val = ...;
-
-        // Assign the output to the appropriate sample in the block.
-        FLOAT_ARRAY(self->outputs.main)[i] = val;
+inline float sig_SampleHold_generate(struct sig_SampleHold* self,
+    float source, float trigger) {
+    if (sig_isRisingEdge(trigger, self->previousTrigger)) {
+        self->heldValue = source;
     }
+    self->previousTrigger = trigger;
+
+    return self->heldValue;
 }
-````
+```
 
-### Destructor
+## Define the Signal's struct
 
-The destructor is responsible for freeing all memory allocated by the signal's constructor. It should not deallocate any pointers that were passed in as arguments to the signal's constructor--this is the responsibility of the caller.
+The Signal's struct contains the object. The `signal` member must come first, because framework functions will cast any Signal's pointer to `struct sig_Signal`.
 
-````c
-void sig_dsp_${SignalName}_destroy(struct sig_Allocator* allocator,
-    struct sig_dsp_${SignalName}* self) {
-    // Destroy output audio blocks.
-    sig_dsp_${OutputType}_destroyAudioBlocks(allocator, &self->outputs);
+```c
+struct sig_dsp_SampleHold_Inputs {
+    float_array_ptr source;
+    float_array_ptr trigger;
+};
 
-    // Destroy any memory that was allocated in the Signal's constructor.
+struct sig_dsp_SampleHold_Parameters {
+    float gain;
+};
 
-    // Call the base Signal destructor.
-    sig_dsp_Signal_destroy(allocator, self);
+struct sig_dsp_SampleHold {
+    struct sig_Signal signal;
+    struct sig_dsp_SampleHold_Inputs inputs;
+    struct sig_dsp_SampleHold_Parameters parameters;
+    struct sig_Signal_SingleMonoOutput outputs;
+    struct sig_SampleHold sampleHold;
+};
+```
+
+Inputs and outputs are blocks of samples, and parameters are single values. For a Signal that has one output, use `struct sig_Signal_SingleMonoOutput`, which names it `main`. For multiple outputs, define a custom struct with a `float_array_ptr` member for each one. Omit `inputs` or `parameters` if the Signal doesn't have any.
+
+## Declare the Signal's functions
+
+```c
+extern const struct sig_spec_Signal sig_dsp_SampleHold_spec;
+
+struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+
+void sig_dsp_SampleHold_init(void* signal, struct sig_SignalContext* context);
+
+void sig_dsp_SampleHold_generate(void* signal);
+
+void sig_dsp_SampleHold_destroy(struct sig_Allocator* allocator,
+    struct sig_dsp_SampleHold* self);
+```
+
+## Write the specification
+
+```c
+static const struct sig_spec_Port sig_dsp_SampleHold_inputs[] = {
+    sig_spec_INPUT(sig_dsp_SampleHold, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_SampleHold, trigger, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_SampleHold, gain, 1.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_SampleHold_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_SampleHold, main)
+};
+
+const struct sig_spec_Signal sig_dsp_SampleHold_spec = {
+    .name = "sig.dsp.sampleHold",
+    .size = sizeof(struct sig_dsp_SampleHold),
+    .inputs = sig_dsp_SampleHold_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_SampleHold_inputs),
+    .outputs = sig_dsp_SampleHold_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SampleHold_outputs),
+    .init = sig_dsp_SampleHold_init,
+    .generate = sig_dsp_SampleHold_generate
+};
+```
+
+The array of inputs contains both the Signal's inputs and its parameters, along with their default values. Choose defaults that let someone hear the Signal as soon as its source is connected.
+
+## Write the Signal's functions
+
+### `_new`
+
+`sig_Signal_new` allocates the struct and its output blocks, and then calls the type's `_init` function.
+
+```c
+struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_Signal_new(allocator, context, &sig_dsp_SampleHold_spec, NULL);
 }
-````
+```
+
+### `_init`
+
+`sig_Signal_init` connects the inputs and parameters to their default values. The type's `_init` function then initializes the object. It should never allocate memory.
+
+```c
+void sig_dsp_SampleHold_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_SampleHold* self = (struct sig_dsp_SampleHold*) signal;
+    sig_Signal_init(self, context, &sig_dsp_SampleHold_spec);
+    sig_SampleHold_init(&self->sampleHold);
+}
+```
+
+### `_generate`
+
+The `FLOAT_ARRAY` macro converts a `float_array_ptr` to a `float*`. Copy the block size, the parameters, and the object into local variables before the loop, and qualify the pointers to the blocks with `SIG_RESTRICT`. The compiler can then keep the values in registers, and doesn't have to reload them for every sample.
+
+```c
+void sig_dsp_SampleHold_generate(void* signal) {
+    struct sig_dsp_SampleHold* self = (struct sig_dsp_SampleHold*) signal;
+    const size_t blockSize = self->signal.audioSettings->blockSize;
+    const float gain = self->parameters.gain;
+    const float* SIG_RESTRICT source = FLOAT_ARRAY(self->inputs.source);
+    const float* SIG_RESTRICT trigger = FLOAT_ARRAY(self->inputs.trigger);
+    float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
+    struct sig_SampleHold sampleHold = self->sampleHold;
+
+    for (size_t i = 0; i < blockSize; i++) {
+        out[i] = gain * sig_SampleHold_generate(&sampleHold, source[i],
+            trigger[i]);
+    }
+
+    self->sampleHold = sampleHold;
+}
+```
+
+If the Signal depends on something that the caller supplies, such as a buffer or a wavetable, it should output silence until it is supplied.
+
+### `_destroy`
+
+`sig_Signal_destroy` frees a Signal's output blocks and its struct. First free anything else allocated by the type's `_new` function, but not anything supplied by the caller.
+
+```c
+void sig_dsp_SampleHold_destroy(struct sig_Allocator* allocator,
+    struct sig_dsp_SampleHold* self) {
+    sig_Signal_destroy(allocator, self);
+}
+```
+
+## Add the type to a vocabulary
+
+A vocabulary is a list of the Signal types provided by the library. To add an entry to `sig_dsp_vocabularyEntries` in `libsignaletic-vocabulary.c` use the `sig_spec_VOCABULARY_ENTRY` macro:
+
+```c
+    sig_spec_VOCABULARY_ENTRY(sig_dsp_SampleHold),
+```
+
+If you develop Signals elsewhere, define a vocabulary for them in a separate file from the Signals. This ensures that a program that doesn't use the vocabulary won't include every type referenced in it.
+
+## Use the Signal
+
+Call `sig_Signal_connect` and `sig_Signal_set` to refer to inputs, outputs, and parameters by name. Both report `SIG_ERROR_NAME_NOT_FOUND` if the specification doesn't include the name.
+
+```c
+struct sig_dsp_SampleHold* sampleHold = sig_dsp_SampleHold_new(&allocator,
+    context);
+sig_Signal_connect(oscillator, "main", sampleHold, "source", &status);
+sig_Signal_connect(clock, "main", sampleHold, "trigger", &status);
+sig_Signal_set(sampleHold, "gain", 0.5f, &status);
+```
+
+You can also assign the members of the struct:
+
+```c
+sampleHold->inputs.source = oscillator->outputs.main;
+sampleHold->inputs.trigger = clock->outputs.main;
+sampleHold->parameters.gain = 0.5f;
+```

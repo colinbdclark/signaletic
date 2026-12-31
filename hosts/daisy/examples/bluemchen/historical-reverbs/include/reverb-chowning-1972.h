@@ -34,17 +34,17 @@ struct sig_dsp_Reverb* sig_dsp_Chowning1972Reverb_new(
     sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
         status);
     struct sig_dsp_Reverb* self = builder.reverb;
-    float_array_ptr size = self->sharedInputs.size;
+    float_array_ptr size = self->outputs.size;
 
     float_array_ptr decayTime = sig_ReverbBuilder_addScaleOffset(&builder,
-        self->sharedInputs.decay, 2.0f, 0.0f);
+        self->outputs.decay, 2.0f, 0.0f);
 
     // The mean of the original comb gains.
     float originalGain = 0.765f;
     float_array_ptr loopGain = sig_ReverbBuilder_addDecayGain(&builder,
         originalGain, size);
     float_array_ptr source = sig_ReverbBuilder_addEqualLoudness(&builder,
-        self->sharedInputs.source, loopGain, originalGain);
+        self->outputs.source, loopGain, originalGain);
 
     float_array_ptr g = sig_ReverbBuilder_addConstant(&builder, 0.7f);
     float_array_ptr ap1 = sig_ReverbBuilder_addAllpass(&builder,
@@ -73,7 +73,7 @@ struct sig_dsp_Reverb* sig_dsp_Chowning1972Reverb_new(
         &sig_dsp_Sub_spec, even, odd);
 
     self->parameters.level = 0.8f;
-    self->outputs.decayValue = decayTime;
+    self->decayValue = decayTime;
     self->left = sig_ReverbBuilder_addScaleOffset(&builder, left, 0.2f, 0.0f);
     self->right = sig_ReverbBuilder_addScaleOffset(&builder, right, 0.2f,
         0.0f);

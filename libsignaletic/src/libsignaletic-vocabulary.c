@@ -2,6 +2,7 @@
 
 static const struct sig_spec_VocabularyEntry sig_dsp_vocabularyEntries[] = {
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Value),
+    sig_spec_VOCABULARY_ENTRY(sig_dsp_ConstantValue),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Abs),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Clamp),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Detent),
@@ -22,6 +23,7 @@ static const struct sig_spec_VocabularyEntry sig_dsp_vocabularyEntries[] = {
     sig_spec_VOCABULARY_ENTRY(sig_dsp_WavetableOscillator),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_WavetableBankOscillator),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_AdditiveWavetableBankOscillator),
+    sig_spec_VOCABULARY_ENTRY(sig_dsp_TwoOpFM),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Phasor),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_RatioPhasor),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_WavetableReader),
@@ -34,8 +36,11 @@ static const struct sig_spec_VocabularyEntry sig_dsp_vocabularyEntries[] = {
     sig_spec_VOCABULARY_ENTRY(sig_dsp_OnePoleHighPass),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Tanh),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_SoftClip),
+    sig_spec_VOCABULARY_ENTRY(sig_dsp_Upsample),
+    sig_spec_VOCABULARY_ENTRY(sig_dsp_Downsample),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_Dust),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_TimedGate),
+    sig_spec_VOCABULARY_ENTRY(sig_dsp_DustGate),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_ClockSource),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_ClockDetector),
     sig_spec_VOCABULARY_ENTRY(sig_dsp_ClockPhasor),

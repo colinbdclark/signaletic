@@ -4,79 +4,132 @@
 #include <libsignaletic.h>
 
 struct sig_dsp_ScaledClockFrequency_Inputs {
+    /**
+     * @brief The clock pulses to measure.
+     */
     float_array_ptr clock;
+
+    /**
+     * @brief The factor by which to multiply the clock's frequency.
+     */
     float_array_ptr scale;
 };
 
 /**
- * @brief Tracks the frequency of a clock signal and applies a scaling
- * factor to it.
+ * @brief Measures the frequency of a clock and scales it.
  *
- * Inputs:
- *  - clock: the clock pulses to measure
- *  - scale: the factor by which to multiply the clock's frequency
- *
- * Outputs:
- *  - main: the scaled frequency, in Hz
+ * Both outputs are scaled.
  */
 struct sig_dsp_ScaledClockFrequency {
     struct sig_Signal signal;
     struct sig_dsp_ScaledClockFrequency_Inputs inputs;
-    struct sig_Signal_SingleMonoOutput outputs;
-    struct sig_dsp_ClockDetector* clockFrequency;
-    struct sig_dsp_BinaryOp* scaledFrequency;
+    struct sig_dsp_Clock_Parameters parameters;
+    struct sig_dsp_ClockDetector_Outputs outputs;
+
+    /**
+     * @brief The detector, which writes to this Signal's outputs.
+     */
+    struct sig_dsp_ClockDetector clockDetector;
 };
+
+/**
+ * @brief The specification of sig_dsp_ScaledClockFrequency.
+ */
+extern const struct sig_spec_Signal sig_dsp_ScaledClockFrequency_spec;
+
+/**
+ * @brief Creates a new ScaledClockFrequency Signal.
+ *
+ * @param allocator the allocator to use
+ * @param context the signal context
+ * @return the new Signal, or NULL if an allocation fails
+ */
+struct sig_dsp_ScaledClockFrequency* sig_dsp_ScaledClockFrequency_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+
+/**
+ * @brief Initialises a ScaledClockFrequency Signal.
+ *
+ * @param signal the Signal to initialise
+ * @param context the signal context
+ */
+void sig_dsp_ScaledClockFrequency_init(void* signal,
+    struct sig_SignalContext* context);
+
+/**
+ * @brief Generates a block of output.
+ *
+ * @param signal the Signal
+ */
+void sig_dsp_ScaledClockFrequency_generate(void* signal);
+
+/**
+ * @brief Frees a ScaledClockFrequency Signal.
+ *
+ * @param allocator the allocator used to create the Signal
+ * @param self the Signal to free
+ */
+void sig_dsp_ScaledClockFrequency_destroy(struct sig_Allocator* allocator,
+    struct sig_dsp_ScaledClockFrequency* self);
+
+static const struct sig_spec_Port sig_dsp_ScaledClockFrequency_inputs[] = {
+    sig_spec_INPUT(sig_dsp_ScaledClockFrequency, clock, 0.0f),
+    sig_spec_INPUT(sig_dsp_ScaledClockFrequency, scale, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_ScaledClockFrequency, threshold, 0.04f)
+};
+
+static const struct sig_spec_Port sig_dsp_ScaledClockFrequency_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_ScaledClockFrequency, main),
+    sig_spec_OUTPUT(sig_dsp_ScaledClockFrequency, bpm)
+};
+
+const struct sig_spec_Signal sig_dsp_ScaledClockFrequency_spec = {
+    .name = "sig.dsp.scaledClockFrequency",
+    .size = sizeof(struct sig_dsp_ScaledClockFrequency),
+    .inputs = sig_dsp_ScaledClockFrequency_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_ScaledClockFrequency_inputs),
+    .outputs = sig_dsp_ScaledClockFrequency_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ScaledClockFrequency_outputs),
+    .init = sig_dsp_ScaledClockFrequency_init,
+    .generate = sig_dsp_ScaledClockFrequency_generate
+};
+
+struct sig_dsp_ScaledClockFrequency* sig_dsp_ScaledClockFrequency_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return (struct sig_dsp_ScaledClockFrequency*) sig_Signal_new(allocator,
+        context, &sig_dsp_ScaledClockFrequency_spec, NULL);
+}
+
+void sig_dsp_ScaledClockFrequency_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_ScaledClockFrequency* self =
+        (struct sig_dsp_ScaledClockFrequency*) signal;
+    sig_Signal_init(self, context, &sig_dsp_ScaledClockFrequency_spec);
+    sig_dsp_ClockDetector_init(&self->clockDetector, context);
+}
 
 void sig_dsp_ScaledClockFrequency_generate(void* signal) {
     struct sig_dsp_ScaledClockFrequency* self =
         (struct sig_dsp_ScaledClockFrequency*) signal;
-    // FIXME: Need to either more formally separate construction from
-    // initialization, or introduce an additional lifecycle hook for
-    // handling this kind of initialization logic.
-    self->clockFrequency->inputs.source = self->inputs.clock;
-    self->scaledFrequency->inputs.right = self->inputs.scale;
+    const size_t blockSize = self->signal.audioSettings->blockSize;
 
-    // Generate all child signal outputs.
-    self->clockFrequency->signal.generate(self->clockFrequency);
-    self->scaledFrequency->signal.generate(self->scaledFrequency);
-}
+    self->clockDetector.inputs.source = self->inputs.clock;
+    self->clockDetector.parameters = self->parameters;
+    self->clockDetector.outputs = self->outputs;
+    sig_dsp_ClockDetector_generate(&self->clockDetector);
 
-void sig_dsp_ScaledClockFrequency_init(
-    struct sig_dsp_ScaledClockFrequency* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_ScaledClockFrequency_generate);
-
-    self->scaledFrequency->inputs.left = self->clockFrequency->outputs.main;
-    self->outputs.main = self->scaledFrequency->outputs.main;
-
-    sig_CONNECT_TO_SILENCE(self, clock, context);
-    sig_CONNECT_TO_UNITY(self, scale, context);
-}
-
-struct sig_dsp_ScaledClockFrequency* sig_dsp_ScaledClockFrequency_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_ScaledClockFrequency* self = sig_MALLOC(allocator,
-        struct sig_dsp_ScaledClockFrequency);
-
-    self->clockFrequency = sig_dsp_ClockDetector_new(allocator, context);
-    self->scaledFrequency = sig_dsp_Mul_new(allocator, context);
-
-    sig_dsp_ScaledClockFrequency_init(self, context);
-
-    return self;
+    const float* SIG_RESTRICT scale = FLOAT_ARRAY(self->inputs.scale);
+    float* SIG_RESTRICT main = FLOAT_ARRAY(self->outputs.main);
+    float* SIG_RESTRICT bpm = FLOAT_ARRAY(self->outputs.bpm);
+    for (size_t i = 0; i < blockSize; i++) {
+        main[i] *= scale[i];
+        bpm[i] *= scale[i];
+    }
 }
 
 void sig_dsp_ScaledClockFrequency_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ScaledClockFrequency* self) {
-    sig_dsp_ClockDetector_destroy(allocator, self->clockFrequency);
-    self->clockFrequency = NULL;
-    sig_dsp_Mul_destroy(allocator, self->scaledFrequency);
-    self->scaledFrequency = NULL;
-
-    // We don't call sig_dsp_Signal_destroy
-    // because our output is borrowed from scaledFrequency,
-    // which was already freed above.
-    allocator->impl->free(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 #endif /* SIGNALETIC_SCALED_CLOCK_FREQUENCY_H */

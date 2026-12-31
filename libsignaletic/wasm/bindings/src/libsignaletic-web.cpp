@@ -35,6 +35,10 @@ public:
         return sig_dsp_Value_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* ConstantValue_spec() {
+        return &sig_dsp_ConstantValue_spec;
+    }
+
     struct sig_dsp_ConstantValue* ConstantValue_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context,
@@ -43,8 +47,12 @@ public:
     }
 
     void ConstantValue_init(struct sig_dsp_ConstantValue* self,
-        struct sig_SignalContext* context, float value) {
-        sig_dsp_ConstantValue_init(self, context, value);
+        struct sig_SignalContext* context) {
+        sig_dsp_ConstantValue_init(self, context);
+    }
+
+    void ConstantValue_generate(void* signal) {
+        sig_dsp_ConstantValue_generate(signal);
     }
 
     void ConstantValue_destroy(struct sig_Allocator* allocator,
@@ -826,6 +834,10 @@ public:
         return sig_dsp_SoftClip_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Upsample_spec() {
+        return &sig_dsp_Upsample_spec;
+    }
+
     void Upsample_init(struct sig_dsp_Upsample* signal,
         struct sig_SignalContext* context) {
         sig_dsp_Upsample_init(signal, context);
@@ -849,10 +861,13 @@ public:
         sig_dsp_Upsample_destroy(allocator, signal);
     }
 
+    const struct sig_spec_Signal* Downsample_spec() {
+        return &sig_dsp_Downsample_spec;
+    }
+
     void Downsample_init(struct sig_dsp_Downsample* signal,
-        struct sig_SignalContext* context,
-        struct sig_SignalContext* oversampledContext) {
-        sig_dsp_Downsample_init(signal, context, oversampledContext);
+        struct sig_SignalContext* context) {
+        sig_dsp_Downsample_init(signal, context);
     }
 
     struct sig_dsp_Downsample* Downsample_new(
@@ -918,6 +933,10 @@ public:
     void TimedGate_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_TimedGate* self) {
         return sig_dsp_TimedGate_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* DustGate_spec() {
+        return &sig_dsp_DustGate_spec;
     }
 
     struct sig_dsp_DustGate* DustGate_new(struct sig_Allocator* allocator,
@@ -1137,6 +1156,10 @@ public:
         return sig_dsp_LinearMap_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* TwoOpFM_spec() {
+        return &sig_dsp_TwoOpFM_spec;
+    }
+
     struct sig_dsp_TwoOpFM* TwoOpFM_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1155,20 +1178,6 @@ public:
     void TwoOpFM_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_TwoOpFM* self) {
         return sig_dsp_TwoOpFM_destroy(allocator, self);
-    }
-
-    void FourPoleFilter_Outputs_newAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_FourPoleFilter_Outputs* outputs) {
-        sig_dsp_FourPoleFilter_Outputs_newAudioBlocks(allocator,
-            audioSettings, outputs);
-    }
-
-    void FourPoleFilter_Outputs_destroyAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_dsp_FourPoleFilter_Outputs* outputs) {
-        sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
     const struct sig_spec_Signal* Ladder_spec() {
@@ -2524,21 +2533,6 @@ public:
 
     void Signal_destroy(struct sig_Allocator* allocator, void* signal) {
         sig_Signal_destroy(allocator, signal);
-    }
-
-    void Signal_SingleMonoOutput_newAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_Signal_SingleMonoOutput* outputs) {
-        sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-            audioSettings, outputs);
-    }
-
-    void Signal_SingleMonoOutput_destroyAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_Signal_SingleMonoOutput* outputs) {
-        sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-            outputs);
     }
 
     void Signal_set(void* signal, const char* name, float value,

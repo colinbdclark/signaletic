@@ -193,28 +193,40 @@ void sig_test_BufferPlayer_generate(void* signal) {
     }
 }
 
-void sig_test_BufferPlayer_init(struct sig_test_BufferPlayer* self,
-    struct sig_SignalContext* context, struct sig_Buffer* buffer) {
-    sig_dsp_Signal_init(self, context, *sig_test_BufferPlayer_generate);
-    self->buffer = buffer;
+static const struct sig_spec_Port sig_test_BufferPlayer_outputs[] = {
+    sig_spec_OUTPUT(sig_test_BufferPlayer, main)
+};
+
+const struct sig_spec_Signal sig_test_BufferPlayer_spec = {
+    .name = "sig.test.bufferPlayer",
+    .size = sizeof(struct sig_test_BufferPlayer),
+    .outputs = sig_test_BufferPlayer_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_test_BufferPlayer_outputs),
+    .init = sig_test_BufferPlayer_init,
+    .generate = sig_test_BufferPlayer_generate
+};
+
+void sig_test_BufferPlayer_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_test_BufferPlayer* self = (struct sig_test_BufferPlayer*) signal;
+    sig_Signal_init(self, context, &sig_test_BufferPlayer_spec);
+    self->buffer = context->emptyBuffer;
     self->currentSample = 0;
 }
 
 struct sig_test_BufferPlayer* sig_test_BufferPlayer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_Buffer* buffer) {
-    struct sig_test_BufferPlayer* self = sig_MALLOC(allocator,
-        struct sig_test_BufferPlayer);
-    sig_test_BufferPlayer_init(self, context, buffer);
-    self->outputs.main = sig_AudioBlock_new(allocator,
-        context->audioSettings);
+    struct sig_test_BufferPlayer* self = sig_Signal_new(allocator, context,
+        &sig_test_BufferPlayer_spec, NULL);
+    self->buffer = buffer;
 
     return self;
 }
 
 void sig_test_BufferPlayer_destroy(struct sig_Allocator* allocator,
     struct sig_test_BufferPlayer* self) {
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -234,32 +246,45 @@ void sig_test_BufferRecorder_generate(void* signal) {
     }
 }
 
-void sig_test_BufferRecorder_init(
-    struct sig_test_BufferRecorder* self,
-    struct sig_SignalContext* context,
-    struct sig_Buffer* buffer) {
-    sig_dsp_Signal_init(self, context, *sig_test_BufferRecorder_generate);
+static const struct sig_spec_Port sig_test_BufferRecorder_inputs[] = {
+    sig_spec_INPUT(sig_test_BufferRecorder, source, 0.0f)
+};
 
-    self->buffer = buffer;
+static const struct sig_spec_Port sig_test_BufferRecorder_outputs[] = {
+    sig_spec_OUTPUT(sig_test_BufferRecorder, main)
+};
+
+const struct sig_spec_Signal sig_test_BufferRecorder_spec = {
+    .name = "sig.test.bufferRecorder",
+    .size = sizeof(struct sig_test_BufferRecorder),
+    .inputs = sig_test_BufferRecorder_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_test_BufferRecorder_inputs),
+    .outputs = sig_test_BufferRecorder_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_test_BufferRecorder_outputs),
+    .init = sig_test_BufferRecorder_init,
+    .generate = sig_test_BufferRecorder_generate
+};
+
+void sig_test_BufferRecorder_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_test_BufferRecorder* self =
+        (struct sig_test_BufferRecorder*) signal;
+    sig_Signal_init(self, context, &sig_test_BufferRecorder_spec);
+    self->buffer = context->emptyBuffer;
     self->currentSample = 0;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
 }
 
 struct sig_test_BufferRecorder* sig_test_BufferRecorder_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context,
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_Buffer* buffer) {
-    struct sig_test_BufferRecorder* self = sig_MALLOC(allocator,
-        struct sig_test_BufferRecorder);
-    sig_test_BufferRecorder_init(self, context, buffer);
-    self->outputs.main = sig_AudioBlock_new(allocator,
-        context->audioSettings);
+    struct sig_test_BufferRecorder* self = sig_Signal_new(allocator, context,
+        &sig_test_BufferRecorder_spec, NULL);
+    self->buffer = buffer;
 
     return self;
 }
 
 void sig_test_BufferRecorder_destroy(struct sig_Allocator* allocator,
     struct sig_test_BufferRecorder* self) {
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }

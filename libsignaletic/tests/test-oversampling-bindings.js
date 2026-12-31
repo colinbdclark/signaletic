@@ -451,32 +451,21 @@ for (const {name, cascade} of BOUNDARY_SIGNALS) {
     });
 }
 
-test("Upsample_init connects the input to the context's silence", () => {
-    const context = newContext();
-    const region = sig.SignalContext_newOversampled(allocator, context, 2,
-        Module.NULL);
-    const upsample = sig.dsp.Upsample_new(allocator, context, region,
-        getDesign("fir60"), Module.NULL);
-    upsample.inputs.source = newSilence(BLOCK_SIZE);
+for (const {name, cascade} of BOUNDARY_SIGNALS) {
+    test(name + "_init connects the input to the context's silence", () => {
+        const context = newContext();
+        const region = sig.SignalContext_newOversampled(allocator, context, 2,
+            Module.NULL);
+        const signal = sig.dsp[name + "_new"](allocator, context, region,
+            getDesign("fir60"), Module.NULL);
+        signal.inputs.source = newSilence(BLOCK_SIZE * 2);
 
-    sig.dsp.Upsample_init(upsample, context);
+        sig.dsp[name + "_init"](signal, context);
 
-    assert.equal(upsample.inputs.source, context.silence.outputs.main);
-});
-
-test("Downsample_init connects the input to the oversampled context's " +
-    "silence", () => {
-    const context = newContext();
-    const region = sig.SignalContext_newOversampled(allocator, context, 2,
-        Module.NULL);
-    const downsample = sig.dsp.Downsample_new(allocator, context, region,
-        getDesign("fir60"), Module.NULL);
-    downsample.inputs.source = newSilence(BLOCK_SIZE * 2);
-
-    sig.dsp.Downsample_init(downsample, context, region);
-
-    assert.equal(downsample.inputs.source, region.silence.outputs.main);
-});
+        assert.equal(signal.inputs.source, context.silence.outputs.main);
+        assert.equal(Module.getPointer(signal[cascade]), 0);
+    });
+}
 
 for (const {name} of BOUNDARY_SIGNALS) {
     test(name + "_destroy frees the Signal's memory", () => {

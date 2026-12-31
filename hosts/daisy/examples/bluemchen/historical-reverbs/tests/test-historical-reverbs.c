@@ -990,6 +990,53 @@ void test_sig_dsp_Schroeder1962ReverbMixer_spec(void) {
         sig_dsp_Schroeder1962ReverbMixer_spec.name);
 }
 
+void test_sig_dsp_Reverb_spec(void) {
+    struct sig_dsp_Reverb* reverb = sig_dsp_Reverb_new(&allocator, context);
+    connectValueAndAssertSuccess(2.0f, reverb, "source");
+    connectValueAndAssertSuccess(3.0f, reverb, "size");
+    connectValueAndAssertSuccess(4.0f, reverb, "decay");
+    connectValueAndAssertSuccess(5.0f, reverb, "sourceLevel");
+    setAndAssertSuccess(reverb, "level", 0.5f);
+
+    reverb->signal.generate(reverb);
+
+    // Without any other Signals, a reverb outputs its source.
+    TEST_ASSERT_EACH_EQUAL_FLOAT(1.0f, reverb->outputs.left, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(1.0f, reverb->outputs.right, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(4.0f, reverb->outputs.decayValue, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(2.0f, reverb->outputs.source, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(3.0f, reverb->outputs.size, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(4.0f, reverb->outputs.decay, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(5.0f, reverb->outputs.sourceLevel,
+        BLOCK_SIZE);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.reverb", sig_dsp_Reverb_spec.name);
+}
+
+void test_sig_dsp_ReverbSelector_spec(void) {
+    struct sig_dsp_ReverbSelector* selector = newConstantSelector();
+    connectValueAndAssertSuccess(1.0f, selector, "selection");
+    setAndAssertSuccess(selector, "fadeTime", 1.0f * BLOCK_SIZE / SAMPLERATE);
+
+    selector->signal.generate(selector);
+
+    TEST_ASSERT_EQUAL_FLOAT(3.0f,
+        FLOAT_ARRAY(selector->outputs.left)[BLOCK_SIZE - 1]);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.reverbSelector",
+        sig_dsp_ReverbSelector_spec.name);
+}
+
+void test_sig_dsp_ReverbSelector_isSilentWithoutReverbs(void) {
+    struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
+        &allocator, context, NULL, 0);
+    connectValueAndAssertSuccess(1.0f, selector, "source");
+
+    selector->signal.generate(selector);
+    sig_dsp_ReverbSelector_clearStale(selector);
+
+    TEST_ASSERT_EACH_EQUAL_FLOAT(0.0f, selector->outputs.left, BLOCK_SIZE);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(0.0f, selector->outputs.right, BLOCK_SIZE);
+}
+
 void test_sig_dsp_ReverbControls_spec(void) {
     struct sig_dsp_ReverbControls* controls = sig_dsp_ReverbControls_new(
         &allocator, context);
@@ -1062,6 +1109,9 @@ int main(void) {
     RUN_TEST(test_sig_dsp_FeedbackGain_spec);
     RUN_TEST(test_sig_dsp_EqualLoudness_spec);
     RUN_TEST(test_sig_dsp_Schroeder1962ReverbMixer_spec);
+    RUN_TEST(test_sig_dsp_Reverb_spec);
+    RUN_TEST(test_sig_dsp_ReverbSelector_spec);
+    RUN_TEST(test_sig_dsp_ReverbSelector_isSilentWithoutReverbs);
     RUN_TEST(test_sig_dsp_ReverbControls_spec);
 
     return UNITY_END();

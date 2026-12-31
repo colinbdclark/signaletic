@@ -178,7 +178,7 @@ struct sig_dsp_Reverb* sig_dsp_Schroeder1962Reverb_new(
     sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
         status);
     struct sig_dsp_Reverb* self = builder.reverb;
-    float_array_ptr source = self->sharedInputs.source;
+    float_array_ptr source = self->outputs.source;
     float_array_ptr fixedSize = context->unity->outputs.main;
 
     float_array_ptr g = sig_ReverbBuilder_addDecayGain(&builder, 0.893f,
@@ -191,7 +191,7 @@ struct sig_dsp_Reverb* sig_dsp_Schroeder1962Reverb_new(
         &builder, 0.03f * sig_dsp_Reverb_MAX_SIZE);
     const struct sig_ReverbBinding outerDelayTimeBindings[] = {
         {"source", sig_ReverbBuilder_addDelayTime(&builder, 0.03f,
-            self->sharedInputs.size)},
+            self->outputs.size)},
         {"min", NULL, sig_dsp_Schroeder1962Reverb_MIN_DELAY_TIME},
         {"max", NULL, 0.03f * sig_dsp_Reverb_MAX_SIZE}
     };
@@ -231,14 +231,14 @@ struct sig_dsp_Reverb* sig_dsp_Schroeder1962Reverb_new(
         {"source", source},
         {"loop", ap5},
         {"g", g},
-        {"sourceLevel", self->sharedInputs.sourceLevel}
+        {"sourceLevel", self->outputs.sourceLevel}
     };
     float_array_ptr mix = sig_ReverbBuilder_add(&builder,
         &sig_dsp_Schroeder1962ReverbMixer_spec, mixerBindings,
         sig_NUM_BINDINGS(mixerBindings));
 
     self->parameters.level = 0.5f;
-    self->outputs.decayValue = g;
+    self->decayValue = g;
     self->left = mix;
     self->right = mix;
 
