@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include <oversampling-design.h>
+#include <libsignaletic-design.h>
 
 #define sig_design_NUM_TARGETS 4
 #define sig_design_STORAGE_SIZE \

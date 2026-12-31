@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <unity.h>
 #include <tlsf.h>
 #include <libsignaletic.h>
@@ -5344,6 +5345,22 @@ const uint8_t invalidOversamplingFactors[NUM_INVALID_OVERSAMPLING_FACTORS] = {
     0, 3, 6, 10, 12, 14, 32
 };
 
+void test_sig_OversamplingDesign_new_hasEmptyStages(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+
+    struct sig_OversamplingDesign* design = sig_OversamplingDesign_new(
+        &allocator, &status);
+
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    for (size_t i = 0; i < sig_OVERSAMPLING_MAX_STAGES; i++) {
+        TEST_ASSERT_NULL(design->stages[i].coefficients);
+        TEST_ASSERT_EQUAL_size_t(0, design->stages[i].numCoefficients);
+    }
+
+    sig_OversamplingDesign_destroy(&allocator, design);
+}
+
 void test_sig_Upsampler_new_rejectsInvalidArguments(void) {
     struct sig_Status status;
 
@@ -6832,71 +6849,9 @@ void test_sig_spec_newSignal_setsDefaults(void) {
     testAssertBlockContainsValueOnly(2.25f, amplifier->outputs.main);
 }
 
-const struct sig_spec_Signal* const librarySpecs[] = {
-    &sig_dsp_Value_spec,
-    &sig_dsp_Abs_spec,
-    &sig_dsp_Clamp_spec,
-    &sig_dsp_Detent_spec,
-    &sig_dsp_ScaleOffset_spec,
-    &sig_dsp_Sine_spec,
-    &sig_dsp_Add_spec,
-    &sig_dsp_Sub_spec,
-    &sig_dsp_Mul_spec,
-    &sig_dsp_Div_spec,
-    &sig_dsp_Invert_spec,
-    &sig_dsp_Accumulate_spec,
-    &sig_dsp_GatedTimer_spec,
-    &sig_dsp_TimedTriggerCounter_spec,
-    &sig_dsp_ToggleGate_spec,
-    &sig_dsp_SineOscillator_spec,
-    &sig_dsp_FastLFSineOscillator_spec,
-    &sig_dsp_LFTriangle_spec,
-    &sig_dsp_Phasor_spec,
-    &sig_dsp_RatioPhasor_spec,
-    &sig_dsp_Smooth_spec,
-    &sig_dsp_DCBlock_spec,
-    &sig_dsp_EMA_spec,
-    &sig_dsp_OnePoleLowPass_spec,
-    &sig_dsp_OnePoleHighPass_spec,
-    &sig_dsp_Tanh_spec,
-    &sig_dsp_SoftClip_spec,
-    &sig_dsp_Dust_spec,
-    &sig_dsp_TimedGate_spec,
-    &sig_dsp_ClockSource_spec,
-    &sig_dsp_ClockDetector_spec,
-    &sig_dsp_ClockPhasor_spec,
-    &sig_dsp_LinearToFreq_spec,
-    &sig_dsp_Branch_spec,
-    &sig_dsp_LinearMap_spec,
-    &sig_dsp_Ladder_spec,
-    &sig_dsp_TiltEQ_spec,
-    &sig_dsp_SVF_spec,
-    &sig_dsp_SVFLowPass_spec,
-    &sig_dsp_Delay_spec,
-    &sig_dsp_DelayTap_spec,
-    &sig_dsp_DelayWrite_spec,
-    &sig_dsp_Comb_spec,
-    &sig_dsp_Allpass_spec,
-    &sig_dsp_LinearXFade_spec,
-    &sig_dsp_Calibrator_spec,
-    &sig_dsp_SineWavefolder_spec,
-    &sig_dsp_NoiseGate_spec,
-    &sig_dsp_WavetableOscillator_spec,
-    &sig_dsp_WavetableBankOscillator_spec,
-    &sig_dsp_AdditiveWavetableBankOscillator_spec,
-    &sig_dsp_WavetableReader_spec,
-    &sig_dsp_WavetableBankReader_spec,
-    &sig_dsp_AdditiveWavetableBankReader_spec,
-    &sig_dsp_List_spec,
-    &sig_dsp_Sequencer_spec,
-    &sig_dsp_Chorus_spec
-};
-
 void test_sig_spec_newSignal_setsDefaultsOfEveryType(void) {
-    const size_t numSpecs = sizeof(librarySpecs) / sizeof(librarySpecs[0]);
-
-    for (size_t i = 0; i < numSpecs; i++) {
-        const struct sig_spec_Signal* spec = librarySpecs[i];
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_Signal* spec = sig_dsp_vocabulary.entries[i].spec;
         void* signal = sig_spec_newSignal(&allocator, context, spec, NULL);
 
         for (size_t j = 0; j < spec->numInputs; j++) {
@@ -6930,6 +6885,19 @@ void test_sig_spec_destroySignal_freesSignalAndOutputs(void) {
     TEST_ASSERT_EQUAL_size_t(3, countingAllocator_numFrees);
 }
 
+void test_sig_dsp_Oscillator_destroy_freesSignalAndOutputs(void) {
+    countingAllocator_reset(0);
+
+    sig_dsp_SineOscillator_destroy(&countingAllocator,
+        sig_dsp_SineOscillator_new(&countingAllocator, context));
+    sig_dsp_LFTriangle_destroy(&countingAllocator,
+        sig_dsp_LFTriangle_new(&countingAllocator, context));
+
+    // Each Signal's struct and its two outputs.
+    TEST_ASSERT_EQUAL_size_t(6, countingAllocator_numAllocations);
+    TEST_ASSERT_EQUAL_size_t(6, countingAllocator_numFrees);
+}
+
 void test_sig_spec_newSignal_reportsFailedAllocations(void) {
     // The Signal's struct and its two outputs.
     const size_t numRequests = 3;
@@ -6944,6 +6912,73 @@ void test_sig_spec_newSignal_reportsFailedAllocations(void) {
         TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
         TEST_ASSERT_EQUAL_size_t(i - 1, countingAllocator_numAllocations);
         TEST_ASSERT_EQUAL_size_t(i - 1, countingAllocator_numFrees);
+    }
+}
+
+void test_sig_dsp_vocabulary_describesType(void) {
+    const struct sig_spec_VocabularyEntry* mul = NULL;
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_VocabularyEntry* entry =
+            &sig_dsp_vocabulary.entries[i];
+        if (strcmp(entry->spec->name, "sig.dsp.mul") == 0) {
+            mul = entry;
+        }
+    }
+
+    TEST_ASSERT_NOT_NULL(mul);
+    TEST_ASSERT_EQUAL_PTR(&sig_dsp_Mul_spec, mul->spec);
+    TEST_ASSERT_EQUAL_STRING("sig_dsp_Mul_spec", mul->symbol);
+}
+
+void test_sig_dsp_vocabulary_namesAreUnique(void) {
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const char* name = sig_dsp_vocabulary.entries[i].spec->name;
+        for (size_t j = i + 1; j < sig_dsp_vocabulary.numEntries; j++) {
+            TEST_ASSERT_TRUE_MESSAGE(
+                strcmp(name, sig_dsp_vocabulary.entries[j].spec->name) != 0,
+                name);
+        }
+    }
+}
+
+void test_sig_dsp_vocabulary_createsAndDestroysEveryType(void) {
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_Signal* spec = sig_dsp_vocabulary.entries[i].spec;
+        struct sig_Status status;
+        countingAllocator_reset(0);
+
+        void* signal = sig_spec_newSignal(&countingAllocator, context, spec,
+            &status);
+        TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result,
+            spec->name);
+        TEST_ASSERT_NOT_NULL_MESSAGE(signal, spec->name);
+
+        sig_spec_destroySignal(&countingAllocator, signal);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(countingAllocator_numAllocations,
+            countingAllocator_numFrees, spec->name);
+    }
+}
+
+void test_sig_dsp_vocabulary_everyTypeGeneratesFiniteDefaultOutput(void) {
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_Signal* spec = sig_dsp_vocabulary.entries[i].spec;
+        void* signal = sig_spec_newSignal(&allocator, context, spec, NULL);
+
+        ((struct sig_dsp_Signal*) signal)->generate(signal);
+
+        for (size_t j = 0; j < spec->numOutputs; j++) {
+            const struct sig_spec_Port* output = &spec->outputs[j];
+            char message[128];
+            snprintf(message, sizeof(message), "%s %s", spec->name,
+                output->name);
+            const float* samples = FLOAT_ARRAY(
+                *((float_array_ptr*) ((char*) signal + output->offset)));
+            for (size_t k = 0; k < audioSettings->blockSize; k++) {
+                TEST_ASSERT_TRUE_MESSAGE(isfinite(samples[k]), message);
+            }
+        }
+
+        sig_spec_destroySignal(&allocator, signal);
     }
 }
 
@@ -10451,6 +10486,7 @@ int main(void) {
     RUN_TEST(test_sig_filter_halfbandIIR_interpolate_matchesTransferFunction);
     RUN_TEST(test_sig_filter_halfbandIIR_decimate_matchesTransferFunction);
     RUN_TEST(test_sig_filter_halfbandIIR_perSampleCalls);
+    RUN_TEST(test_sig_OversamplingDesign_new_hasEmptyStages);
     RUN_TEST(test_sig_Upsampler_new_rejectsInvalidArguments);
     RUN_TEST(test_sig_Upsampler_new_reportsFailedAllocation);
     RUN_TEST(test_sig_Downsampler_new_rejectsInvalidArguments);
@@ -10490,7 +10526,12 @@ int main(void) {
     RUN_TEST(test_sig_spec_newSignal_setsDefaults);
     RUN_TEST(test_sig_spec_newSignal_setsDefaultsOfEveryType);
     RUN_TEST(test_sig_spec_destroySignal_freesSignalAndOutputs);
+    RUN_TEST(test_sig_dsp_Oscillator_destroy_freesSignalAndOutputs);
     RUN_TEST(test_sig_spec_newSignal_reportsFailedAllocations);
+    RUN_TEST(test_sig_dsp_vocabulary_describesType);
+    RUN_TEST(test_sig_dsp_vocabulary_namesAreUnique);
+    RUN_TEST(test_sig_dsp_vocabulary_createsAndDestroysEveryType);
+    RUN_TEST(test_sig_dsp_vocabulary_everyTypeGeneratesFiniteDefaultOutput);
     RUN_TEST(test_sig_dsp_Signal_set);
     RUN_TEST(test_sig_dsp_Signal_set_rejectsInvalidArguments);
     RUN_TEST(test_sig_dsp_Signal_set_reportsMissingName);

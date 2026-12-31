@@ -561,3 +561,28 @@ test("spec_destroySignal frees the Signal's memory", () => {
 
     sig.TLSFAllocator_destroy(smallAllocator);
 });
+
+// Returns the address of the specifications in the library's vocabulary.
+function vocabularySpecs() {
+    const words = new Uint32Array(Module.HEAPF32.buffer);
+    const wordAt = (address) => words[address / Uint32Array.BYTES_PER_ELEMENT];
+    const vocabulary = Module.getPointer(sig.dsp.vocabulary());
+    const entries = wordAt(vocabulary);
+    const numEntries = wordAt(vocabulary + 4);
+
+    // An entry contains a pointer to a name and a pointer to a specification.
+    return Array.from({length: numEntries}, (_, i) =>
+        wordAt(entries + i * 8 + 4));
+}
+
+test("the vocabulary contains every specification", () => {
+    const names = Object.getOwnPropertyNames(Module.Signals.prototype)
+        .filter((name) => name.endsWith("_spec"));
+    const specs = vocabularySpecs();
+
+    const missing = names.filter((name) =>
+        !specs.includes(Module.getPointer(sig.dsp[name]())));
+
+    assert.deepEqual(missing, []);
+    assert.equal(specs.length, names.length);
+});

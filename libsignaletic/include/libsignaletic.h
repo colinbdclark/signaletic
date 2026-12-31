@@ -2872,6 +2872,28 @@ void sig_DelayLine_destroy(struct sig_Allocator* allocator,
     struct sig_DelayLine* self);
 
 /**
+ * @brief Allocates an oversampling design with empty stages.
+ *
+ * @param allocator the allocator to use
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if the allocation fails.
+ * @return struct sig_OversamplingDesign* the new design, or NULL if it could
+ * not be created
+ */
+struct sig_OversamplingDesign* sig_OversamplingDesign_new(
+    struct sig_Allocator* allocator, struct sig_Status* status);
+
+/**
+ * @brief Destroys an oversampling design.
+ *
+ * Does not free the stage tables.
+ *
+ * @param allocator the allocator to use
+ * @param self the design to destroy
+ */
+void sig_OversamplingDesign_destroy(struct sig_Allocator* allocator,
+    struct sig_OversamplingDesign* self);
+
+/**
  * @brief Increases the sample rate of a signal by a factor of 2, 4, 8, or 16,
  * using a cascade of half-band filters.
  */
@@ -3367,9 +3389,50 @@ void* sig_spec_newSignal(struct sig_Allocator* allocator,
  */
 void sig_spec_destroySignal(struct sig_Allocator* allocator, void* signal);
 
+/**
+ * @brief A vocabulary entry for a Signal type.
+ */
+struct sig_spec_VocabularyEntry {
+    /**
+     * @brief The C name of the specification.
+     */
+    const char* symbol;
+
+    /**
+     * @brief The specification.
+     */
+    const struct sig_spec_Signal* spec;
+};
+
+/**
+ * @brief Initializes a vocabulary entry for a Signal type.
+ *
+ * @param T the C name of the type
+ */
+#define sig_spec_VOCABULARY_ENTRY(T) { #T "_spec", &T##_spec }
+
+/**
+ * @brief A list of Signal types.
+ */
+struct sig_spec_Vocabulary {
+    /**
+     * @brief All entries in the vocabulary.
+     */
+    const struct sig_spec_VocabularyEntry* entries;
+
+    /**
+     * @brief The number of entries.
+     */
+    size_t numEntries;
+};
+
+/**
+ * @brief The vocabulary for Signaletic's built-in Signal types.
+ */
+extern const struct sig_spec_Vocabulary sig_dsp_vocabulary;
+
 void sig_dsp_Signal_init(void* signal, struct sig_SignalContext* context,
     sig_dsp_generateFn generate);
-void sig_dsp_Signal_generate(void* signal);
 
 /**
  * @brief Sets a parameter by name.
@@ -3680,11 +3743,6 @@ struct sig_dsp_BinaryOp {
     struct sig_dsp_Signal_SingleMonoOutput outputs;
 };
 
-struct sig_dsp_BinaryOp* sig_dsp_BinaryOp_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context, sig_dsp_generateFn generate);
-void sig_dsp_BinaryOp_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context, sig_dsp_generateFn generate);
-
 /**
  * @brief The specification of sig_dsp_Add, which is a sig_dsp_BinaryOp.
  */
@@ -3983,14 +4041,6 @@ struct sig_dsp_Oscillator_Outputs {
     float_array_ptr eoc;
 };
 
-void sig_dsp_Oscillator_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Oscillator_Outputs* outputs);
-void sig_dsp_Oscillator_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_Oscillator_Outputs* outputs);
-
 struct sig_dsp_Oscillator {
     struct sig_dsp_Signal signal;
     struct sig_dsp_Oscillator_Inputs inputs;
@@ -3998,11 +4048,6 @@ struct sig_dsp_Oscillator {
     struct sig_osc_Oscillator state;
 };
 
-struct sig_dsp_Oscillator* sig_dsp_Oscillator_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context,
-    sig_dsp_generateFn generate);
-void sig_dsp_Oscillator_init(struct sig_dsp_Oscillator* self,
-    struct sig_SignalContext* context, sig_dsp_generateFn generate);
 void sig_dsp_Oscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator* self);
 
@@ -5381,15 +5426,6 @@ struct sig_dsp_ClockDetector_Outputs {
     float_array_ptr bpm;
 };
 
-void sig_dsp_ClockDetector_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_ClockDetector_Outputs* outputs);
-
-void sig_dsp_ClockDetector_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_ClockDetector_Outputs* outputs);
-
 
 /**
  * Detects the number of pulses per second of an incoming clock signal
@@ -5591,13 +5627,6 @@ struct sig_dsp_List_Outputs {
     float_array_ptr length;
 };
 
-void sig_dsp_List_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_List_Outputs* outputs);
-
-void sig_dsp_List_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
-    struct sig_dsp_List_Outputs* outputs);
-
 
 struct sig_dsp_List_Parameters {
     /**
@@ -5671,14 +5700,6 @@ struct sig_dsp_Sequencer_Outputs {
      */
     float_array_ptr index;
 };
-
-void sig_dsp_Sequencer_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Sequencer_Outputs* outputs);
-
-void sig_dsp_Sequencer_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_Sequencer_Outputs* outputs);
 
 struct sig_dsp_Sequencer_Parameters {
     /**
@@ -6026,26 +6047,6 @@ struct sig_dsp_SVF_Outputs {
      */
     float_array_ptr all;
 };
-
-/**
- * @brief Allocates a sample block for each of the filter's outputs.
- *
- * @param allocator the allocator to use
- * @param audioSettings the audio settings that set each block's size
- * @param outputs the outputs to allocate the blocks for
- */
-void sig_dsp_SVF_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_SVF_Outputs* outputs);
-
-/**
- * @brief Frees the filter's output blocks.
- *
- * @param allocator the allocator that allocated the blocks
- * @param outputs the outputs to free the blocks from
- */
-void sig_dsp_SVF_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
-    struct sig_dsp_SVF_Outputs* outputs);
 
 /**
  * @brief The Cytomic State Variable Filter.

@@ -1,4 +1,19 @@
-#include <oversampling-design.h>
+#include <libsignaletic-design.h>
+
+struct sig_design_RemezWorkspace* sig_design_RemezWorkspace_new(
+    struct sig_Allocator* allocator, struct sig_Status* status) {
+    struct sig_design_RemezWorkspace* self = sig_MALLOC(allocator,
+        struct sig_design_RemezWorkspace);
+    sig_Status_reportResult(status, self == NULL ? SIG_ERROR_OUT_OF_MEMORY :
+        SIG_RESULT_SUCCESS);
+
+    return self;
+}
+
+void sig_design_RemezWorkspace_destroy(struct sig_Allocator* allocator,
+    struct sig_design_RemezWorkspace* self) {
+    allocator->impl->free(allocator, self);
+}
 
 static size_t sig_design_findPivotRow(const double* augmented, size_t size,
     size_t column) {
@@ -76,16 +91,22 @@ void sig_design_solveLinearSystem(double* SIG_RESTRICT augmented, size_t size,
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-// Returns a stage's passband edge in radians per sample at the stage's higher
-// sample rate.
-static double sig_design_passbandEdge(size_t stageIndex) {
+double sig_design_passbandEdge(size_t stageIndex) {
     return 2.0 * sig_design_PI * sig_design_PASSBAND_EDGE /
         (double) ((size_t) 2 << stageIndex);
 }
 
-// Returns the zero-phase response of a half-band FIR filter at a frequency in
-// radians per sample. taps[k] is twice the filter's tap at an offset of
-// 2k + 1 from its centre tap, and the centre tap is 0.5.
+/**
+ * @brief Calculates the zero-phase response of a half-band FIR filter.
+ *
+ * The centre tap is 0.5. taps[k] is twice the filter's tap at an offset of
+ * 2k + 1 from the centre.
+ *
+ * @param taps the filter's table
+ * @param numTaps the number of values in the table
+ * @param frequency the frequency, in radians per sample
+ * @return double the response, as a linear gain that can be negative
+ */
 static double sig_design_halfbandFIR_response(const float* taps,
     size_t numTaps, double frequency) {
     double sum = 0.5;
@@ -97,17 +118,31 @@ static double sig_design_halfbandFIR_response(const float* taps,
     return sum;
 }
 
-// Returns the phase of the allpass section (a + z^-2) / (1 + a * z^-2) at a
-// frequency in radians per sample.
+/**
+ * @brief Calculates the phase of the allpass section
+ * (a + z^-2) / (1 + a * z^-2).
+ *
+ * @param a the section's coefficient
+ * @param frequency the frequency, in radians per sample
+ * @return double the phase, in radians
+ */
 static double sig_design_allpassPhase(double a, double frequency) {
     return -2.0 * frequency + 2.0 * atan2(a * sin(2.0 * frequency),
         1.0 + a * cos(2.0 * frequency));
 }
 
-// Returns the gain of a two-path allpass half-band filter at a frequency in
-// radians per sample, which is the cosine of half the phase difference
-// between its branches. The even-indexed coefficients form one branch. The
-// odd-indexed coefficients form the other, which is also delayed by one sample.
+/**
+ * @brief Calculates the response of a two-path allpass half-band filter.
+ *
+ * This is the cosine of half the phase difference between the filter's
+ * branches. The even-indexed coefficients form one branch. The odd-indexed
+ * coefficients form the other, which is also delayed by one sample.
+ *
+ * @param coefficients the filter's table
+ * @param numCoefficients the number of values in the table
+ * @param frequency the frequency, in radians per sample
+ * @return double the response, as a linear gain that can be negative
+ */
 static double sig_design_halfbandIIR_response(const float* coefficients,
     size_t numCoefficients, double frequency) {
     double difference = frequency;
@@ -121,7 +156,7 @@ static double sig_design_halfbandIIR_response(const float* coefficients,
     return cos(0.5 * difference);
 }
 
-static double sig_design_halfband_response(enum sig_filter_HalfbandType type,
+double sig_design_halfband_response(enum sig_filter_HalfbandType type,
     const float* coefficients, size_t numCoefficients, double frequency) {
     if (type == SIG_FILTER_HALFBAND_IIR) {
         return sig_design_halfbandIIR_response(coefficients, numCoefficients,
@@ -174,8 +209,17 @@ static double sig_design_sign(double value) {
     return (double) (value > 0.0) - (double) (value < 0.0);
 }
 
-// Returns the amplitude of a symmetric filter with an even number of taps,
-// which is the sum of coefficients[k] * cos((k + 1/2) * frequency).
+/**
+ * @brief Calculates the amplitude of a symmetric filter with an even number of
+ * taps.
+ *
+ * This is the sum of coefficients[k] * cos((k + 1/2) * frequency).
+ *
+ * @param coefficients the filter's coefficients
+ * @param numCoefficients the number of coefficients
+ * @param frequency the frequency, in radians per sample
+ * @return double the amplitude, as a linear gain that can be negative
+ */
 static double sig_design_remez_amplitude(const double* coefficients,
     size_t numCoefficients, double frequency) {
     double sum = 0.0;
@@ -187,8 +231,16 @@ static double sig_design_remez_amplitude(const double* coefficients,
     return sum;
 }
 
-// Writes one equation for each extremal point.
-// The amplitude at the point, plus or minus the deviation, equals one.
+/**
+ * @brief Writes one equation for each extremal point to the workspace's matrix.
+ *
+ * Each equation states that the amplitude at the point, plus or minus the
+ * deviation, equals one.
+ *
+ * @param workspace the working memory
+ * @param numCoefficients the number of coefficients
+ * @param edge the band's edge, in radians per sample
+ */
 static void sig_design_remez_fillSystem(
     struct sig_design_RemezWorkspace* workspace, size_t numCoefficients,
     double edge) {
@@ -209,8 +261,14 @@ static void sig_design_remez_fillSystem(
     }
 }
 
-// Writes the error of the current solution at every grid point and
-// returns the largest magnitude.
+/**
+ * @brief Measures the error of the workspace's solution at every grid point.
+ *
+ * @param workspace the working memory
+ * @param numCoefficients the number of coefficients
+ * @param edge the band's edge, in radians per sample
+ * @return double the largest magnitude of the error
+ */
 static double sig_design_remez_measureError(
     struct sig_design_RemezWorkspace* workspace, size_t numCoefficients,
     double edge) {
@@ -227,8 +285,16 @@ static double sig_design_remez_measureError(
     return worst;
 }
 
-// Writes the grid indices of the error's local extrema, keeping the largest
-// of each run of extrema that have the same sign. Returns their number.
+/**
+ * @brief Finds the alternating extrema of the error.
+ *
+ * If several extrema in a row have the same sign, only the largest is kept.
+ *
+ * @param error the error at each grid point
+ * @param length the number of grid points
+ * @param extrema an array that receives the grid indices of the extrema
+ * @return size_t the number of extrema
+ */
 static size_t sig_design_remez_findExtrema(const double* error, size_t length,
     size_t* extrema) {
     const size_t last = length - 1;
@@ -257,9 +323,16 @@ static size_t sig_design_remez_findExtrema(const double* error, size_t length,
     return numExtrema;
 }
 
-// Replaces the extremal points with the error's alternating extrema. If there
-// are more extrema than points, discards the smaller of the first and the last
-// until the numbers match. Returns false if there are too few extrema.
+/**
+ * @brief Replaces the extremal points with the error's alternating extrema.
+ *
+ * If there are more extrema than points, the smaller of the first and the last
+ * is discarded until the numbers match.
+ *
+ * @param workspace the working memory
+ * @param count the number of extremal points
+ * @return bool false if there are too few extrema
+ */
 static bool sig_design_remez_exchangePoints(
     struct sig_design_RemezWorkspace* workspace, size_t count) {
     const double* error = workspace->error;
@@ -288,14 +361,21 @@ static bool sig_design_remez_exchangePoints(
     return true;
 }
 
-// Finds the coefficients that keep the filter's amplitude as close to one as
-// possible, from zero to an edge frequency in radians per sample. They are the
-// first numCoefficients values of the workspace's solution.
-static void sig_design_remezOneBand(
+void sig_design_remezOneBand(
     struct sig_design_RemezWorkspace* workspace, size_t numCoefficients,
-    double edge, struct sig_Status* status) {
+    double edge, double* coefficients, struct sig_Status* status) {
     const size_t count = numCoefficients + 1;
     struct sig_Status solveStatus;
+
+    if (numCoefficients == 0) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return;
+    }
+
+    if (numCoefficients > sig_design_MAX_COEFFICIENTS) {
+        sig_Status_reportResult(status, SIG_ERROR_EXCEEDS_CAPACITY);
+        return;
+    }
 
     for (size_t i = 0; i < count; i++) {
         workspace->points[i] = (size_t) floor(
@@ -316,6 +396,10 @@ static void sig_design_remezOneBand(
         double worst = sig_design_remez_measureError(workspace,
             numCoefficients, edge);
         if (worst - deviation <= 1e-9 * deviation) {
+            for (size_t k = 0; k < numCoefficients; k++) {
+                coefficients[k] = workspace->solution[k];
+            }
+
             sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
             return;
         }
@@ -333,12 +417,14 @@ static size_t sig_design_halfbandFIR_designStage(
     double attenuation, float* taps, size_t capacity,
     struct sig_Status* status) {
     const double edge = 2.0 * sig_design_passbandEdge(stageIndex);
+    double exact[sig_design_MAX_COEFFICIENTS];
     struct sig_Status remezStatus;
 
     for (size_t numTaps = 2; numTaps <= capacity &&
         numTaps <= sig_design_MAX_COEFFICIENTS; numTaps++) {
         sig_Status_init(&remezStatus);
-        sig_design_remezOneBand(workspace, numTaps, edge, &remezStatus);
+        sig_design_remezOneBand(workspace, numTaps, edge, exact,
+            &remezStatus);
         if (remezStatus.result != SIG_RESULT_SUCCESS) {
             sig_Status_reportResult(status, remezStatus.result);
             return 0;
@@ -346,7 +432,7 @@ static size_t sig_design_halfbandFIR_designStage(
 
         // The exchange's coefficients are four times the half-band taps.
         for (size_t k = 0; k < numTaps; k++) {
-            taps[k] = (float) (0.5 * workspace->solution[k]);
+            taps[k] = (float) (0.5 * exact[k]);
         }
 
         double stopband = sig_design_halfband_stopbandDeviation(
@@ -361,11 +447,15 @@ static size_t sig_design_halfbandFIR_designStage(
     return 0;
 }
 
-// Returns one allpass coefficient of an elliptic half-band filter.
-// k is the filter's selectivity, q is its nome, and index counts from 1 to
-// the number of coefficients. The two sums are truncated theta-function
-// series. For every transition width, their terms fall below the precision of
-// a double long before the last one.
+/**
+ * @brief Calculates one allpass coefficient of an elliptic half-band filter.
+ *
+ * @param k the filter's selectivity
+ * @param q the filter's nome
+ * @param order the filter's order
+ * @param index the coefficient's index, which counts from 1
+ * @return double the coefficient
+ */
 static double sig_design_ellipticCoefficient(double k, double q, size_t order,
     size_t index) {
     const size_t numTerms = 50;
@@ -373,6 +463,9 @@ static double sig_design_ellipticCoefficient(double k, double q, size_t order,
     double numerator = 0.0;
     double denominator = 0.5;
 
+    // The two sums are truncated theta-function series. For every transition
+    // width, their terms fall below the precision of a double long before the
+    // last one.
     for (size_t i = 0; i < numTerms; i++) {
         const double sign = i % 2 == 0 ? 1.0 : -1.0;
         numerator += sign * pow(q, (double) (i * (i + 1))) *
@@ -389,17 +482,7 @@ static double sig_design_ellipticCoefficient(double k, double q, size_t order,
     return (1.0 - x) / (1.0 + x);
 }
 
-// Writes the allpass coefficients of an elliptic half-band filter.
-// transition is the width of the transition band as a fraction of the
-// filter's sample rate. The closed form yields the coefficients in ascending
-// order.
-//
-// This closed form is by Valenzuela and Constantinides ("Digital signal
-// processing schemes for efficient interpolation and decimation", IEE
-// Proceedings G, 1983). The code is a port of the PolyphaseIir2Designer
-// class in HIIR 1.50 by Laurent de Soras, which is released under the WTFPL
-// version 2.
-static void sig_design_ellipticHalfband(size_t numCoefficients,
+void sig_design_ellipticHalfband(size_t numCoefficients,
     double transition, double* coefficients) {
     const double tangent = tan((1.0 - 2.0 * transition) * sig_design_PI / 4.0);
     const double k = tangent * tangent;
@@ -481,9 +564,7 @@ void sig_design_oversamplingDesign(
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-// Returns the gain in decibels of a round trip through a design's first
-// stages, at a frequency in radians per sample at the base rate.
-static double sig_design_roundTripGain(
+double sig_design_roundTripGain(
     const struct sig_OversamplingDesign* design, size_t numStages,
     double frequency) {
     double gain = 0.0;

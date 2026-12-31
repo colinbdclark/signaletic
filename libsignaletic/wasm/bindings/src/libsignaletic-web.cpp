@@ -2,9 +2,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <libsignaletic.h>
+#include <libsignaletic-design.h>
+#include <libsignaletic-json.h>
 
 class Signals {
 public:
+    const struct sig_spec_Vocabulary* vocabulary() {
+        return &sig_dsp_vocabulary;
+    }
+
     void Signal_SingleMonoOutput_newAudioBlocks(
         struct sig_Allocator* allocator,
         struct sig_AudioSettings* audioSettings,
@@ -432,20 +438,6 @@ public:
     void ToggleGate_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_ToggleGate* self) {
         return sig_dsp_ToggleGate_destroy(allocator, self);
-    }
-
-    void Oscillator_Outputs_newAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_Oscillator_Outputs* outputs) {
-        sig_dsp_Oscillator_Outputs_newAudioBlocks(allocator, audioSettings,
-            outputs);
-    }
-
-    void Oscillator_Outputs_destroyAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_dsp_Oscillator_Outputs* outputs) {
-        sig_dsp_Oscillator_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
     void Oscillator_destroy(struct sig_Allocator* allocator,
@@ -1020,20 +1012,6 @@ public:
         return sig_dsp_ClockSource_destroy(allocator, self);
     }
 
-    void ClockDetector_Outputs_newAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_ClockDetector_Outputs* outputs) {
-        sig_dsp_ClockDetector_Outputs_newAudioBlocks(allocator, audioSettings,
-            outputs);
-    }
-
-    void ClockDetector_Outputs_destroyAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_dsp_ClockDetector_Outputs* outputs) {
-        sig_dsp_ClockDetector_Outputs_destroyAudioBlocks(allocator, outputs);
-    }
-
     const struct sig_spec_Signal* ClockDetector_spec() {
         return &sig_dsp_ClockDetector_spec;
     }
@@ -1129,17 +1107,6 @@ public:
         return sig_dsp_Branch_destroy(allocator, self);
     }
 
-    void List_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_List_Outputs* outputs) {
-        sig_dsp_List_Outputs_newAudioBlocks(allocator, audioSettings, outputs);
-    }
-
-    void List_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
-        struct sig_dsp_List_Outputs* outputs) {
-        sig_dsp_List_Outputs_destroyAudioBlocks(allocator, outputs);
-    }
-
     const struct sig_spec_Signal* List_spec() {
         return &sig_dsp_List_spec;
     }
@@ -1167,18 +1134,6 @@ public:
     void List_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_List* self) {
         return sig_dsp_List_destroy(allocator, self);
-    }
-
-    void Sequencer_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_Sequencer_Outputs* outputs) {
-        sig_dsp_Sequencer_Outputs_newAudioBlocks(allocator, audioSettings,
-            outputs);
-    }
-
-    void Sequencer_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
-        struct sig_dsp_Sequencer_Outputs* outputs) {
-        sig_dsp_Sequencer_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
     const struct sig_spec_Signal* Sequencer_spec() {
@@ -1313,17 +1268,6 @@ public:
     void TiltEQ_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_TiltEQ* self) {
         return sig_dsp_TiltEQ_destroy(allocator, self);
-    }
-
-    void SVF_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_SVF_Outputs* outputs) {
-        sig_dsp_SVF_Outputs_newAudioBlocks(allocator, audioSettings, outputs);
-    }
-
-    void SVF_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
-        struct sig_dsp_SVF_Outputs* outputs) {
-        sig_dsp_SVF_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
     const struct sig_spec_Signal* SVF_spec() {
@@ -2648,6 +2592,16 @@ public:
         return &sig_oversampling_iir90;
     }
 
+    struct sig_OversamplingDesign* OversamplingDesign_new(
+        struct sig_Allocator* allocator, struct sig_Status* status) {
+        return sig_OversamplingDesign_new(allocator, status);
+    }
+
+    void OversamplingDesign_destroy(struct sig_Allocator* allocator,
+        struct sig_OversamplingDesign* self) {
+        sig_OversamplingDesign_destroy(allocator, self);
+    }
+
     struct sig_Upsampler* Upsampler_new(struct sig_Allocator* allocator,
         const struct sig_OversamplingDesign* design, uint8_t factor,
         size_t maxBlockSize, struct sig_Status* status) {
@@ -2706,6 +2660,188 @@ public:
     void Oversampler_destroy(struct sig_Allocator* allocator,
         struct sig_Oversampler* oversampler) {
         sig_Oversampler_destroy(allocator, oversampler);
+    }
+
+    struct sig_design_RemezWorkspace* design_RemezWorkspace_new(
+        struct sig_Allocator* allocator, struct sig_Status* status) {
+        return sig_design_RemezWorkspace_new(allocator, status);
+    }
+
+    void design_RemezWorkspace_destroy(struct sig_Allocator* allocator,
+        struct sig_design_RemezWorkspace* self) {
+        sig_design_RemezWorkspace_destroy(allocator, self);
+    }
+
+    void design_solveLinearSystem(void* augmented, size_t size,
+        void* solution, struct sig_Status* status) {
+        sig_design_solveLinearSystem((double*) augmented, size,
+            (double*) solution, status);
+    }
+
+    double design_passbandEdge(size_t stageIndex) {
+        return sig_design_passbandEdge(stageIndex);
+    }
+
+    double design_halfband_response(enum sig_filter_HalfbandType type,
+        void* coefficients, size_t numCoefficients, double frequency) {
+        return sig_design_halfband_response(type, (const float*) coefficients,
+            numCoefficients, frequency);
+    }
+
+    double design_halfband_passbandDeviation(
+        enum sig_filter_HalfbandType type, void* coefficients,
+        size_t numCoefficients, size_t stageIndex) {
+        return sig_design_halfband_passbandDeviation(type,
+            (const float*) coefficients, numCoefficients, stageIndex);
+    }
+
+    double design_halfband_stopbandDeviation(
+        enum sig_filter_HalfbandType type, void* coefficients,
+        size_t numCoefficients, size_t stageIndex) {
+        return sig_design_halfband_stopbandDeviation(type,
+            (const float*) coefficients, numCoefficients, stageIndex);
+    }
+
+    void design_ellipticHalfband(size_t numCoefficients, double transition,
+        void* coefficients) {
+        sig_design_ellipticHalfband(numCoefficients, transition,
+            (double*) coefficients);
+    }
+
+    void design_remezOneBand(struct sig_design_RemezWorkspace* workspace,
+        size_t numCoefficients, double edge, void* coefficients,
+        struct sig_Status* status) {
+        sig_design_remezOneBand(workspace, numCoefficients, edge,
+            (double*) coefficients, status);
+    }
+
+    size_t design_halfband_designStage(
+        struct sig_design_RemezWorkspace* workspace,
+        enum sig_filter_HalfbandType type, size_t stageIndex,
+        double attenuation, void* coefficients, size_t capacity,
+        struct sig_Status* status) {
+        return sig_design_halfband_designStage(workspace, type, stageIndex,
+            attenuation, (float*) coefficients, capacity, status);
+    }
+
+    void design_oversamplingDesign(
+        struct sig_design_RemezWorkspace* workspace,
+        enum sig_filter_HalfbandType type, double attenuation, void* storage,
+        size_t capacity, struct sig_OversamplingDesign* design,
+        struct sig_Status* status) {
+        sig_design_oversamplingDesign(workspace, type, attenuation,
+            (float*) storage, capacity, design, status);
+    }
+
+    double design_roundTripGain(const struct sig_OversamplingDesign* design,
+        size_t numStages, double frequency) {
+        return sig_design_roundTripGain(design, numStages, frequency);
+    }
+
+    double design_roundTripRipple(const struct sig_OversamplingDesign* design,
+        size_t numStages) {
+        return sig_design_roundTripRipple(design, numStages);
+    }
+
+    struct sig_json_BufferWriter* json_BufferWriter_new(
+        struct sig_Allocator* allocator, size_t capacity,
+        struct sig_Status* status) {
+        return sig_json_BufferWriter_new(allocator, capacity, status);
+    }
+
+    void json_BufferWriter_init(struct sig_json_BufferWriter* self,
+        void* text, size_t capacity) {
+        sig_json_BufferWriter_init(self, (char*) text, capacity);
+    }
+
+    void json_BufferWriter_write(struct sig_json_Writer* self,
+        const char* text, size_t length, struct sig_Status* status) {
+        sig_json_BufferWriter_write(self, text, length, status);
+    }
+
+    void json_BufferWriter_destroy(struct sig_Allocator* allocator,
+        struct sig_json_BufferWriter* self) {
+        sig_json_BufferWriter_destroy(allocator, self);
+    }
+
+    bool json_hasFailed(const struct sig_json_Writer* writer) {
+        return sig_json_hasFailed(writer);
+    }
+
+    void json_writeText(struct sig_json_Writer* writer, const char* text,
+        struct sig_Status* status) {
+        sig_json_writeText(writer, text, status);
+    }
+
+    void json_writeString(struct sig_json_Writer* writer, const char* string,
+        struct sig_Status* status) {
+        sig_json_writeString(writer, string, status);
+    }
+
+    void json_writeCharacter(struct sig_json_Writer* writer, char character,
+        struct sig_Status* status) {
+        sig_json_writeCharacter(writer, character, status);
+    }
+
+    void json_writeFloat(struct sig_json_Writer* writer, float value,
+        struct sig_Status* status) {
+        sig_json_writeFloat(writer, value, status);
+    }
+
+    void json_writeNewLine(struct sig_json_Writer* writer,
+        struct sig_Status* status) {
+        sig_json_writeNewLine(writer, status);
+    }
+
+    void json_beginObject(struct sig_json_Writer* writer,
+        struct sig_Status* status) {
+        sig_json_beginObject(writer, status);
+    }
+
+    void json_endObject(struct sig_json_Writer* writer,
+        struct sig_Status* status) {
+        sig_json_endObject(writer, status);
+    }
+
+    void json_beginArray(struct sig_json_Writer* writer,
+        struct sig_Status* status) {
+        sig_json_beginArray(writer, status);
+    }
+
+    void json_endArray(struct sig_json_Writer* writer,
+        struct sig_Status* status) {
+        sig_json_endArray(writer, status);
+    }
+
+    void json_beginItem(struct sig_json_Writer* writer,
+        struct sig_Status* status) {
+        sig_json_beginItem(writer, status);
+    }
+
+    void json_beginMember(struct sig_json_Writer* writer, const char* name,
+        struct sig_Status* status) {
+        sig_json_beginMember(writer, name, status);
+    }
+
+    void json_writeInput(struct sig_json_Writer* writer,
+        const struct sig_spec_Port* port, struct sig_Status* status) {
+        sig_json_writeInput(writer, port, status);
+    }
+
+    void json_writeOutput(struct sig_json_Writer* writer,
+        const struct sig_spec_Port* port, struct sig_Status* status) {
+        sig_json_writeOutput(writer, port, status);
+    }
+
+    void json_writeSignal(struct sig_json_Writer* writer,
+        const struct sig_spec_Signal* spec, struct sig_Status* status) {
+        sig_json_writeSignal(writer, spec, status);
+    }
+
+    void json_writeVocabulary(struct sig_json_Writer* writer,
+        const struct sig_spec_Vocabulary* vocabulary,
+        struct sig_Status* status) {
+        sig_json_writeVocabulary(writer, vocabulary, status);
     }
 
     float linearXFade(float left, float right, float mix) {

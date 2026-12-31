@@ -238,12 +238,33 @@ enum sig_spec_PortRate {
     "SIG_SPEC_PORT_RATE_AUDIO"
 };
 
-// sig_spec_Port and sig_spec_Signal are opaque because they contain const
-// pointers to names and tables of ports.
+// These structs are opaque because they contain const pointers.
 interface sig_spec_Port {
 };
 
 interface sig_spec_Signal {
+};
+
+interface sig_spec_VocabularyEntry {
+};
+
+interface sig_spec_Vocabulary {
+};
+
+// sig_json_Writer is opaque because it contains a function pointer, which the
+// WebIDL binder cannot marshal.
+interface sig_json_Writer {
+};
+
+interface sig_json_BufferWriter {
+    [Value] readonly attribute sig_json_Writer writer;
+    readonly attribute DOMString text;
+    readonly attribute unsigned long capacity;
+    readonly attribute unsigned long length;
+};
+
+// sig_design_RemezWorkspace is opaque because its members are fixed C arrays.
+interface sig_design_RemezWorkspace {
 };
 
 interface sig_dsp_Signal {
@@ -1136,6 +1157,8 @@ interface sig_dsp_Calibrator {
 };
 
 interface Signals {
+    [Const] sig_spec_Vocabulary vocabulary();
+
     void Signal_SingleMonoOutput_newAudioBlocks(sig_Allocator allocator,
         sig_AudioSettings audioSettings,
         sig_dsp_Signal_SingleMonoOutput outputs);
@@ -1271,11 +1294,6 @@ interface Signals {
     void ToggleGate_init(sig_dsp_ToggleGate signal, sig_SignalContext context);
     void ToggleGate_generate(any signal);
     void ToggleGate_destroy(sig_Allocator allocator, sig_dsp_ToggleGate signal);
-
-    void Oscillator_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings, sig_dsp_Oscillator_Outputs outputs);
-    void Oscillator_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_Oscillator_Outputs outputs);
 
     void Oscillator_destroy(sig_Allocator allocator, sig_dsp_Oscillator signal);
 
@@ -1456,10 +1474,6 @@ interface Signals {
     void ClockSource_destroy(sig_Allocator allocator,
         sig_dsp_ClockSource signal);
 
-    void ClockDetector_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings, sig_dsp_ClockDetector_Outputs outputs);
-    void ClockDetector_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_ClockDetector_Outputs outputs);
     [Const] sig_spec_Signal ClockDetector_spec();
     void ClockDetector_init(sig_dsp_ClockDetector signal,
         sig_SignalContext context);
@@ -1494,10 +1508,6 @@ interface Signals {
     void Branch_generate(any signal);
     void Branch_destroy(sig_Allocator allocator, sig_dsp_Branch signal);
 
-    void List_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings, sig_dsp_List_Outputs outputs);
-    void List_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_List_Outputs outputs);
     [Const] sig_spec_Signal List_spec();
     sig_dsp_List List_new(sig_Allocator allocator, sig_SignalContext context);
     void List_init(sig_dsp_List signal, sig_SignalContext context);
@@ -1507,10 +1517,6 @@ interface Signals {
     void List_destroy(sig_Allocator allocator, sig_dsp_List signal);
 
 
-    void Sequencer_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings, sig_dsp_Sequencer_Outputs outputs);
-    void Sequencer_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_Sequencer_Outputs outputs);
     [Const] sig_spec_Signal Sequencer_spec();
     sig_dsp_Sequencer Sequencer_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1569,11 +1575,6 @@ interface Signals {
     void TiltEQ_init(sig_dsp_TiltEQ signal, sig_SignalContext context);
     void TiltEQ_generate(any signal);
     void TiltEQ_destroy(sig_Allocator allocator, sig_dsp_TiltEQ signal);
-
-    void SVF_Outputs_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings, sig_dsp_SVF_Outputs outputs);
-    void SVF_Outputs_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_SVF_Outputs outputs);
 
     [Const] sig_spec_Signal SVF_spec();
     sig_dsp_SVF SVF_new(sig_Allocator allocator, sig_SignalContext context);
@@ -2048,6 +2049,11 @@ interface Signaletic {
     [Const] sig_OversamplingDesign oversampling_iir60();
     [Const] sig_OversamplingDesign oversampling_iir90();
 
+    sig_OversamplingDesign OversamplingDesign_new(sig_Allocator allocator,
+        sig_Status status);
+    void OversamplingDesign_destroy(sig_Allocator allocator,
+        sig_OversamplingDesign design);
+
     sig_Upsampler Upsampler_new(sig_Allocator allocator,
         sig_OversamplingDesign design, octet factor,
         unsigned long maxBlockSize, sig_Status status);
@@ -2071,6 +2077,73 @@ interface Signaletic {
     void Oversampler_init(sig_Oversampler oversampler);
     void Oversampler_destroy(sig_Allocator allocator,
         sig_Oversampler oversampler);
+
+    sig_design_RemezWorkspace design_RemezWorkspace_new(
+        sig_Allocator allocator, sig_Status status);
+    void design_RemezWorkspace_destroy(sig_Allocator allocator,
+        sig_design_RemezWorkspace workspace);
+    void design_solveLinearSystem(any augmented, unsigned long size,
+        any solution, sig_Status status);
+    double design_passbandEdge(unsigned long stageIndex);
+    double design_halfband_response(sig_filter_HalfbandType type,
+        any coefficients, unsigned long numCoefficients, double frequency);
+    double design_halfband_passbandDeviation(sig_filter_HalfbandType type,
+        any coefficients, unsigned long numCoefficients,
+        unsigned long stageIndex);
+    double design_halfband_stopbandDeviation(sig_filter_HalfbandType type,
+        any coefficients, unsigned long numCoefficients,
+        unsigned long stageIndex);
+    void design_ellipticHalfband(unsigned long numCoefficients,
+        double transition, any coefficients);
+    void design_remezOneBand(sig_design_RemezWorkspace workspace,
+        unsigned long numCoefficients, double edge, any coefficients,
+        sig_Status status);
+    unsigned long design_halfband_designStage(
+        sig_design_RemezWorkspace workspace, sig_filter_HalfbandType type,
+        unsigned long stageIndex, double attenuation, any coefficients,
+        unsigned long capacity, sig_Status status);
+    void design_oversamplingDesign(sig_design_RemezWorkspace workspace,
+        sig_filter_HalfbandType type, double attenuation, any storage,
+        unsigned long capacity, sig_OversamplingDesign design,
+        sig_Status status);
+    double design_roundTripGain(sig_OversamplingDesign design,
+        unsigned long numStages, double frequency);
+    double design_roundTripRipple(sig_OversamplingDesign design,
+        unsigned long numStages);
+
+    sig_json_BufferWriter json_BufferWriter_new(sig_Allocator allocator,
+        unsigned long capacity, sig_Status status);
+    void json_BufferWriter_init(sig_json_BufferWriter bufferWriter, any text,
+        unsigned long capacity);
+    void json_BufferWriter_write(sig_json_Writer writer, DOMString text,
+        unsigned long length, sig_Status status);
+    void json_BufferWriter_destroy(sig_Allocator allocator,
+        sig_json_BufferWriter bufferWriter);
+    boolean json_hasFailed(sig_json_Writer writer);
+    void json_writeText(sig_json_Writer writer, DOMString text,
+        sig_Status status);
+    void json_writeString(sig_json_Writer writer, DOMString string,
+        sig_Status status);
+    void json_writeCharacter(sig_json_Writer writer, byte character,
+        sig_Status status);
+    void json_writeFloat(sig_json_Writer writer, float value,
+        sig_Status status);
+    void json_writeNewLine(sig_json_Writer writer, sig_Status status);
+    void json_beginObject(sig_json_Writer writer, sig_Status status);
+    void json_endObject(sig_json_Writer writer, sig_Status status);
+    void json_beginArray(sig_json_Writer writer, sig_Status status);
+    void json_endArray(sig_json_Writer writer, sig_Status status);
+    void json_beginItem(sig_json_Writer writer, sig_Status status);
+    void json_beginMember(sig_json_Writer writer, DOMString name,
+        sig_Status status);
+    void json_writeInput(sig_json_Writer writer, sig_spec_Port port,
+        sig_Status status);
+    void json_writeOutput(sig_json_Writer writer, sig_spec_Port port,
+        sig_Status status);
+    void json_writeSignal(sig_json_Writer writer, sig_spec_Signal spec,
+        sig_Status status);
+    void json_writeVocabulary(sig_json_Writer writer,
+        sig_spec_Vocabulary vocabulary, sig_Status status);
 
     float linearXFade(float left, float right, float mix);
     float sineWavefolder(float x, float gain, float factor);

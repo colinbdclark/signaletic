@@ -1,7 +1,15 @@
 #include <complex.h>
 #include <unity.h>
-#include <libsignaletic.h>
-#include <oversampling-design.h>
+#include <libsignaletic-design.h>
+
+#define HEAP_SIZE 524288
+
+char heapMemory[HEAP_SIZE];
+struct sig_AllocatorHeap heap = {.length = HEAP_SIZE, .memory = heapMemory};
+struct sig_Allocator allocator = {
+    .impl = &sig_TLSFAllocatorImpl,
+    .heap = &heap
+};
 
 struct sig_design_RemezWorkspace workspace;
 
@@ -337,9 +345,129 @@ void test_sig_oversampling_designsMatchGenerator(void) {
     }
 }
 
+void test_sig_design_RemezWorkspace_new(void) {
+    struct sig_Status status;
+    allocator.impl->init(&allocator);
+
+    // Without freeing, the heap has room for only one workspace.
+    for (size_t i = 0; i < 2; i++) {
+        float taps[sig_design_MAX_COEFFICIENTS];
+        sig_Status_init(&status);
+        struct sig_design_RemezWorkspace* self =
+            sig_design_RemezWorkspace_new(&allocator, &status);
+        TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+
+        size_t numTaps = sig_design_halfband_designStage(self,
+            SIG_FILTER_HALFBAND_FIR, 0, 60.0, taps,
+            sig_design_MAX_COEFFICIENTS, &status);
+
+        TEST_ASSERT_EQUAL_size_t(11, numTaps);
+        sig_design_RemezWorkspace_destroy(&allocator, self);
+    }
+}
+
+void test_sig_design_RemezWorkspace_new_outOfMemory(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    allocator.impl->init(&allocator);
+    sig_design_RemezWorkspace_new(&allocator, &status);
+
+    TEST_ASSERT_NULL(sig_design_RemezWorkspace_new(&allocator, &status));
+
+    TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
+}
+
+void test_sig_design_passbandEdge(void) {
+    // 20 kHz is 75 degrees at 96 kHz, and 37.5 degrees at 192 kHz.
+    TEST_ASSERT_DOUBLE_WITHIN(1e-12, 1.3089969389957472,
+        sig_design_passbandEdge(0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-12, 0.6544984694978736,
+        sig_design_passbandEdge(1));
+}
+
+void test_sig_design_halfband_response(void) {
+    // A one-tap FIR filter's response is 0.5 + 0.5 * cos(w). Every IIR
+    // half-band filter is 3 dB down at half of the higher Nyquist frequency.
+    const enum sig_filter_HalfbandType types[2] = {
+        SIG_FILTER_HALFBAND_FIR, SIG_FILTER_HALFBAND_IIR
+    };
+    const double expectedMiddles[2] = {0.5, 0.7071067811865476};
+    float table[1] = {0.5f};
+
+    for (size_t i = 0; i < 2; i++) {
+        TEST_ASSERT_DOUBLE_WITHIN(1e-12, 1.0,
+            sig_design_halfband_response(types[i], table, 1, 0.0));
+        TEST_ASSERT_DOUBLE_WITHIN(1e-12, expectedMiddles[i],
+            sig_design_halfband_response(types[i], table, 1,
+                0.5 * sig_design_PI));
+        TEST_ASSERT_DOUBLE_WITHIN(1e-12, 0.0,
+            sig_design_halfband_response(types[i], table, 1, sig_design_PI));
+    }
+}
+
+void test_sig_design_roundTripGain(void) {
+    // The response of a one-tap filter is 0.5 at half of its Nyquist
+    // frequency, and a round trip applies it twice.
+    float taps[1] = {0.5f};
+    struct sig_OversamplingDesign design = {
+        .type = SIG_FILTER_HALFBAND_FIR,
+        .stages = {{taps, 1}}
+    };
+
+    TEST_ASSERT_DOUBLE_WITHIN(1e-12, 0.0,
+        sig_design_roundTripGain(&design, 1, 0.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-12, -12.041199826559248,
+        sig_design_roundTripGain(&design, 1, sig_design_PI));
+}
+
+void test_sig_design_ellipticHalfband(void) {
+    // The transition band of a 2x stage is from 20 kHz to 28 kHz at 96 kHz.
+    const double expected[6] = {
+        0.0441819094, 0.164188862, 0.330744147, 0.515086949, 0.702052832,
+        0.894889653
+    };
+    double coefficients[6];
+
+    sig_design_ellipticHalfband(6, 8.0 / 96.0, coefficients);
+
+    for (size_t i = 0; i < 6; i++) {
+        TEST_ASSERT_DOUBLE_WITHIN(1e-7, expected[i], coefficients[i]);
+    }
+}
+
+void test_sig_design_remezOneBand(void) {
+    // The best c * cos(w / 2) from 0 to 120 degrees has equal and opposite
+    // errors at the two ends, so c - 1 = 1 - c / 2.
+    double coefficients[1];
+    struct sig_Status status;
+    sig_Status_init(&status);
+
+    sig_design_remezOneBand(&workspace, 1, 2.0 * sig_design_PI / 3.0,
+        coefficients, &status);
+
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-12, 1.3333333333333333, coefficients[0]);
+}
+
+void test_sig_design_remezOneBand_rejectsInvalidSizes(void) {
+    double coefficients[sig_design_MAX_COEFFICIENTS + 1];
+    struct sig_Status status;
+
+    sig_Status_init(&status);
+    sig_design_remezOneBand(&workspace, sig_design_MAX_COEFFICIENTS + 1, 1.0,
+        coefficients, &status);
+    TEST_ASSERT_EQUAL(SIG_ERROR_EXCEEDS_CAPACITY, status.result);
+
+    sig_Status_init(&status);
+    sig_design_remezOneBand(&workspace, 0, 1.0, coefficients, &status);
+    TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
+    RUN_TEST(test_sig_design_RemezWorkspace_new);
+    RUN_TEST(test_sig_design_RemezWorkspace_new_outOfMemory);
     RUN_TEST(test_sig_design_solveLinearSystem);
     RUN_TEST(test_sig_design_solveLinearSystem_singular);
     RUN_TEST(test_sig_design_halfband_deviations_oneTapFIR);
@@ -353,6 +481,12 @@ int main(void) {
     RUN_TEST(test_sig_design_roundTripRipple_oneTapFIR);
     RUN_TEST(test_sig_design_roundTripRipple_meetsTargets);
     RUN_TEST(test_sig_oversampling_designsMatchGenerator);
+    RUN_TEST(test_sig_design_passbandEdge);
+    RUN_TEST(test_sig_design_halfband_response);
+    RUN_TEST(test_sig_design_roundTripGain);
+    RUN_TEST(test_sig_design_ellipticHalfband);
+    RUN_TEST(test_sig_design_remezOneBand);
+    RUN_TEST(test_sig_design_remezOneBand_rejectsInvalidSizes);
 
     return UNITY_END();
 }

@@ -1751,6 +1751,31 @@ static inline bool sig_Upsampler_allocateBuffers(
     return true;
 }
 
+struct sig_OversamplingDesign* sig_OversamplingDesign_new(
+    struct sig_Allocator* allocator, struct sig_Status* status) {
+    struct sig_OversamplingDesign* self = sig_MALLOC(allocator,
+        struct sig_OversamplingDesign);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    self->type = SIG_FILTER_HALFBAND_FIR;
+    for (size_t i = 0; i < sig_OVERSAMPLING_MAX_STAGES; i++) {
+        self->stages[i].coefficients = NULL;
+        self->stages[i].numCoefficients = 0;
+    }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
+
+    return self;
+}
+
+void sig_OversamplingDesign_destroy(struct sig_Allocator* allocator,
+    struct sig_OversamplingDesign* self) {
+    allocator->impl->free(allocator, self);
+}
+
 struct sig_Upsampler* sig_Upsampler_new(struct sig_Allocator* allocator,
     const struct sig_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
@@ -2871,28 +2896,6 @@ void sig_dsp_Sine_destroy(struct sig_Allocator* allocator,
 }
 
 
-struct sig_dsp_BinaryOp* sig_dsp_BinaryOp_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context,
-    sig_dsp_generateFn generate) {
-    struct sig_dsp_BinaryOp* self = sig_MALLOC(allocator,
-        struct sig_dsp_BinaryOp);
-    sig_dsp_BinaryOp_init(self, context, generate);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
-}
-
-void sig_dsp_BinaryOp_init(struct sig_dsp_BinaryOp* self,
-    struct sig_SignalContext* context,
-    sig_dsp_generateFn generate) {
-    sig_dsp_Signal_init(self, context, generate);
-
-    sig_CONNECT_TO_SILENCE(self, left, context);
-    sig_CONNECT_TO_SILENCE(self, right, context);
-}
-
 void sig_dsp_BinaryOp_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self) {
     sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
@@ -3473,53 +3476,9 @@ void sig_dsp_ToggleGate_destroy(struct sig_Allocator* allocator,
     sig_spec_destroySignal(allocator, self);
 }
 
-void sig_dsp_Oscillator_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Oscillator_Outputs* outputs) {
-    outputs->main = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->eoc = sig_AudioBlock_newSilent(allocator, audioSettings);
-}
-
-void sig_dsp_Oscillator_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_Oscillator_Outputs* outputs) {
-    sig_AudioBlock_destroy(allocator, outputs->main);
-    outputs->main = NULL;
-    sig_AudioBlock_destroy(allocator, outputs->eoc);
-    outputs->eoc = NULL;
-}
-
-struct sig_dsp_Oscillator* sig_dsp_Oscillator_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context,
-    sig_dsp_generateFn generate) {
-    struct sig_dsp_Oscillator* self = sig_MALLOC(allocator,
-        struct sig_dsp_Oscillator);
-    sig_dsp_Oscillator_init(self, context, generate);
-    sig_dsp_Oscillator_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
-}
-
 void sig_dsp_Oscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator* self) {
-    sig_dsp_Oscillator_Outputs_destroyAudioBlocks(allocator, &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
-}
-
-void sig_dsp_Oscillator_init(struct sig_dsp_Oscillator* self,
-    struct sig_SignalContext* context,
-    sig_dsp_generateFn generate) {
-    sig_dsp_Signal_init(self, context, generate);
-
-    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
-
-    sig_osc_Oscillator_init(&self->state);
+    sig_spec_destroySignal(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_Oscillator_inputs[] = {
@@ -5365,22 +5324,6 @@ void sig_dsp_ClockSource_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_ClockDetector_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_ClockDetector_Outputs* outputs) {
-    outputs->main = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->bpm = sig_AudioBlock_newSilent(allocator, audioSettings);
-}
-
-void sig_dsp_ClockDetector_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_ClockDetector_Outputs* outputs) {
-
-    sig_AudioBlock_destroy(allocator, outputs->main);
-    sig_AudioBlock_destroy(allocator, outputs->bpm);
-}
-
 static const struct sig_spec_Port sig_dsp_ClockDetector_inputs[] = {
     sig_spec_INPUT(sig_dsp_ClockDetector, source, 0.0f),
     // 0.2V, assuming 10Vpp.
@@ -5653,22 +5596,6 @@ void sig_dsp_Branch_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_List_Outputs_newAudioBlocks(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_List_Outputs* outputs) {
-    outputs->main = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->index = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->length = sig_AudioBlock_newSilent(allocator, audioSettings);
-}
-
-void sig_dsp_List_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_List_Outputs* outputs) {
-    sig_AudioBlock_destroy(allocator, outputs->main);
-    sig_AudioBlock_destroy(allocator, outputs->index);
-    sig_AudioBlock_destroy(allocator, outputs->length);
-}
-
 static const struct sig_spec_Port sig_dsp_List_inputs[] = {
     sig_spec_INPUT(sig_dsp_List, index, 0.0f),
     sig_spec_PARAMETER(sig_dsp_List, wrap, 1.0f),
@@ -5784,21 +5711,6 @@ void sig_dsp_List_destroy(struct sig_Allocator* allocator,
     sig_spec_destroySignal(allocator, self);
 }
 
-
-void sig_dsp_Sequencer_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Sequencer_Outputs* outputs) {
-    outputs->main = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->index = sig_AudioBlock_newSilent(allocator, audioSettings);
-}
-
-void sig_dsp_Sequencer_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_Sequencer_Outputs* outputs) {
-    sig_AudioBlock_destroy(allocator, outputs->main);
-    sig_AudioBlock_destroy(allocator, outputs->index);
-}
 
 static const struct sig_spec_Port sig_dsp_Sequencer_inputs[] = {
     sig_spec_INPUT(sig_dsp_Sequencer, mul, 1.0f),
@@ -6267,31 +6179,8 @@ void sig_dsp_TiltEQ_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_SVF_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_SVF_Outputs* outputs) {
-    outputs->low = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->band = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->high = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->notch = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->peak = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->all = sig_AudioBlock_newSilent(allocator, audioSettings);
-}
-
-void sig_dsp_SVF_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_SVF_Outputs* outputs) {
-    sig_AudioBlock_destroy(allocator, outputs->low);
-    sig_AudioBlock_destroy(allocator, outputs->band);
-    sig_AudioBlock_destroy(allocator, outputs->high);
-    sig_AudioBlock_destroy(allocator, outputs->notch);
-    sig_AudioBlock_destroy(allocator, outputs->peak);
-    sig_AudioBlock_destroy(allocator, outputs->all);
-}
-
-// Updates a state variable filter's coefficients when either of its control
-// inputs has changed since the previous sample.
+// Updates the SVF coefficients when any of its control inputs have changed
+// since the previous sample.
 static inline void sig_dsp_SVF_updateCoefficients(struct sig_filter_SVF* state,
     float frequency, float resonance, float sampleRate,
     float* previousFrequency, float* previousResonance) {

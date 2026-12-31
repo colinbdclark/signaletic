@@ -1,5 +1,5 @@
-#ifndef OVERSAMPLING_DESIGN_H
-#define OVERSAMPLING_DESIGN_H
+#ifndef LIBSIGNALETIC_DESIGN_H
+#define LIBSIGNALETIC_DESIGN_H
 
 #include <libsignaletic.h>
 
@@ -72,6 +72,26 @@ struct sig_design_RemezWorkspace {
 };
 
 /**
+ * @brief Allocates a workspace for the Remez exchange.
+ *
+ * @param allocator the allocator to use
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if the allocation fails.
+ * @return struct sig_design_RemezWorkspace* the new workspace, or NULL if it
+ * could not be created
+ */
+struct sig_design_RemezWorkspace* sig_design_RemezWorkspace_new(
+    struct sig_Allocator* allocator, struct sig_Status* status);
+
+/**
+ * @brief Destroys a workspace.
+ *
+ * @param allocator the allocator to use
+ * @param self the workspace to destroy
+ */
+void sig_design_RemezWorkspace_destroy(struct sig_Allocator* allocator,
+    struct sig_design_RemezWorkspace* self);
+
+/**
  * @brief Solves a system of linear equations by Gaussian elimination with
  * partial pivoting.
  *
@@ -84,6 +104,28 @@ struct sig_design_RemezWorkspace {
  */
 void sig_design_solveLinearSystem(double* SIG_RESTRICT augmented, size_t size,
     double* SIG_RESTRICT solution, struct sig_Status* status);
+
+/**
+ * @brief Calculates the passband edge of a stage.
+ *
+ * @param stageIndex the stage's index in its design
+ * @return double the edge, in radians per sample at the stage's higher sample
+ * rate
+ */
+double sig_design_passbandEdge(size_t stageIndex);
+
+/**
+ * @brief Calculates the response of an oversampling stage's half-band filter.
+ *
+ * @param type the kind of half-band filter
+ * @param coefficients the stage's table
+ * @param numCoefficients the number of values in the table
+ * @param frequency the frequency, in radians per sample at the stage's higher
+ * sample rate
+ * @return double the response, as a linear gain that can be negative
+ */
+double sig_design_halfband_response(enum sig_filter_HalfbandType type,
+    const float* coefficients, size_t numCoefficients, double frequency);
 
 /**
  * @brief Measures the largest deviation from unity gain in the passband of an
@@ -119,6 +161,43 @@ double sig_design_halfband_passbandDeviation(
 double sig_design_halfband_stopbandDeviation(
     enum sig_filter_HalfbandType type, const float* coefficients,
     size_t numCoefficients, size_t stageIndex);
+
+/**
+ * @brief Calculates the allpass coefficients of an elliptic half-band filter.
+ *
+ * This closed form is by Valenzuela and Constantinides ("Digital signal
+ * processing schemes for efficient interpolation and decimation", IEE
+ * Proceedings G, 1983). The code is a port of the PolyphaseIir2Designer
+ * class in HIIR 1.50 by Laurent de Soras, which is released under the WTFPL
+ * version 2.
+ *
+ * @param numCoefficients the number of coefficients
+ * @param transition the width of the transition band, as a fraction of the
+ * filter's sample rate. It must be between 0 and 0.5, exclusive
+ * @param coefficients an array that receives the coefficients in ascending
+ * order
+ */
+void sig_design_ellipticHalfband(size_t numCoefficients,
+    double transition, double* coefficients);
+
+/**
+ * @brief Finds the coefficients that keep a filter's amplitude as close to one
+ * as possible in a band that starts at zero.
+ *
+ * The filter is symmetric and has 2 * numCoefficients taps. Its amplitude is
+ * the sum of coefficients[k] * cos((k + 1/2) * frequency).
+ *
+ * @param workspace the working memory
+ * @param numCoefficients the number of coefficients
+ * @param edge the band's edge, in radians per sample
+ * @param coefficients an array that receives the coefficients
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if numCoefficients is 0
+ * or the exchange fails. SIG_ERROR_EXCEEDS_CAPACITY if numCoefficients is more
+ * than sig_design_MAX_COEFFICIENTS.
+ */
+void sig_design_remezOneBand(
+    struct sig_design_RemezWorkspace* workspace, size_t numCoefficients,
+    double edge, double* coefficients, struct sig_Status* status);
 
 /**
  * @brief Designs the table of one stage of an oversampling design.
@@ -172,6 +251,18 @@ void sig_design_oversamplingDesign(
     struct sig_Status* status);
 
 /**
+ * @brief Calculates the gain of a round trip through a design's first stages.
+ *
+ * @param design the design
+ * @param numStages the number of stages in each direction
+ * @param frequency the frequency, in radians per sample at the base rate
+ * @return double the gain, in decibels
+ */
+double sig_design_roundTripGain(
+    const struct sig_OversamplingDesign* design, size_t numStages,
+    double frequency);
+
+/**
  * @brief Measures the passband ripple of a round trip through an
  * oversampling design.
  *
@@ -190,4 +281,4 @@ double sig_design_roundTripRipple(const struct sig_OversamplingDesign* design,
 }
 #endif
 
-#endif // OVERSAMPLING_DESIGN_H
+#endif // LIBSIGNALETIC_DESIGN_H

@@ -9,7 +9,10 @@ headers = include_directories('include', 'vendor'/'tlsf')
 
 source_files = [
     'vendor'/'tlsf'/'tlsf.c',
-    'src'/'libsignaletic.c'
+    'src'/'libsignaletic.c',
+    'src'/'libsignaletic-design.c',
+    'src'/'libsignaletic-json.c',
+    'src'/'libsignaletic-vocabulary.c'
 ]
 
 test_files = [
@@ -110,8 +113,18 @@ test('all_tests',
     )
 )
 
-# The oversampling table generator, tests, and the native runner for the
-# on-device tests.
+test('json_tests',
+    executable(
+        'run_json_tests',
+        'tests'/'test-libsignaletic-json.c',
+        dependencies: [libsignaletic_dep, unity_dep],
+        install: false,
+        link_args: '-lm'
+    )
+)
+
+# The oversampling table generator, vocabulary printer, unit tests, and the
+# native on-device test runner.
 #
 # Excluded on Windows because:
 # 1. the generator tests use C99 complex arithmetic not supported by MSVC
@@ -119,21 +132,10 @@ test('all_tests',
 # platform's math library.
 # 3. the runner times blocks with clock(), which has 1 ms resolution on Windows.
 if not ['emscripten', 'windows'].contains(host_machine.system())
-    oversampling_design_dep = declare_dependency(
-        include_directories: include_directories('tools'/'include'),
-        link_with: static_library(
-            'oversampling-design',
-            'tools'/'src'/'oversampling-design.c',
-            include_directories: 'tools'/'include',
-            dependencies: [libsignaletic_dep]
-        ),
-        dependencies: [libsignaletic_dep]
-    )
-
     executable(
         'generate-oversampling-tables',
         'tools'/'src'/'generate-oversampling-tables.c',
-        dependencies: [oversampling_design_dep],
+        dependencies: [libsignaletic_dep],
         link_args: '-lm'
     )
 
@@ -150,14 +152,21 @@ if not ['emscripten', 'windows'].contains(host_machine.system())
         )
     )
 
-    test('oversampling_design_tests',
+    test('design_tests',
         executable(
-            'run_oversampling_design_tests',
-            'tests'/'test-oversampling-design.c',
-            dependencies: [oversampling_design_dep, unity_double_dep],
+            'run_design_tests',
+            'tests'/'test-libsignaletic-design.c',
+            dependencies: [libsignaletic_dep, unity_double_dep],
             install: false,
             link_args: '-lm'
         )
+    )
+
+    executable(
+        'print-vocabulary',
+        'tools'/'src'/'print-vocabulary.c',
+        dependencies: [libsignaletic_dep],
+        link_args: '-lm'
     )
 
     test('on_device_oversampling_tests',
