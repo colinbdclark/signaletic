@@ -2,8 +2,8 @@
 #include "../../../../include/signaletic-host.h"
 
 struct sig_host_SummedCVIn {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
     struct sig_host_CVIn* leftCVIn;
     struct sig_host_CVIn* rightCVIn;

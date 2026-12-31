@@ -20,7 +20,7 @@ struct sig_host_GateIn* sig_host_GateIn_new(
     struct sig_host_GateIn* self = sig_MALLOC(allocator,
         struct sig_host_GateIn);
     sig_host_GateIn_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -60,7 +60,7 @@ void sig_host_GateIn_generate(void* signal) {
 
 void sig_host_GateIn_destroy(struct sig_Allocator* allocator,
     struct sig_host_GateIn* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -71,7 +71,7 @@ struct sig_host_GateOut* sig_host_GateOut_new(
     struct sig_host_GateOut* self = sig_MALLOC(allocator,
         struct sig_host_GateOut);
     sig_host_GateOut_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -104,7 +104,7 @@ void sig_host_GateOut_generate(void* signal) {
 
 void sig_host_GateOut_destroy(struct sig_Allocator* allocator,
     struct sig_host_GateOut* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -115,7 +115,7 @@ struct sig_host_CVIn* sig_host_CVIn_new(struct sig_Allocator* allocator,
     struct sig_host_CVIn* self = sig_MALLOC(allocator,
         struct sig_host_CVIn);
     sig_host_CVIn_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -145,7 +145,7 @@ void sig_host_CVIn_generate(void* signal) {
 
 void sig_host_CVIn_destroy(struct sig_Allocator* allocator,
     struct sig_host_CVIn* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -249,7 +249,7 @@ struct sig_host_CVOut* sig_host_CVOut_new(struct sig_Allocator* allocator,
     struct sig_host_CVOut* self = sig_MALLOC(allocator,
         struct sig_host_CVOut);
     sig_host_CVOut_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -290,7 +290,7 @@ struct sig_host_AudioOut* sig_host_AudioOut_new(
     struct sig_host_AudioOut* self = sig_MALLOC(allocator,
         struct sig_host_AudioOut);
     sig_host_AudioOut_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -330,7 +330,7 @@ void sig_host_AudioOut_generate(void* signal) {
 
 void sig_host_AudioOut_destroy(struct sig_Allocator* allocator,
     struct sig_host_AudioOut* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -342,7 +342,7 @@ struct sig_host_AudioIn* sig_host_AudioIn_new(
     struct sig_host_AudioIn* self = sig_MALLOC(allocator,
         struct sig_host_AudioIn);
     sig_host_AudioIn_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -379,7 +379,7 @@ void sig_host_AudioIn_generate(void* signal) {
 
 void sig_host_AudioIn_destroy(struct sig_Allocator* allocator,
     struct sig_host_AudioIn* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -390,7 +390,7 @@ struct sig_host_SwitchIn* sig_host_SwitchIn_new(
     struct sig_host_SwitchIn* self = sig_MALLOC(allocator,
         struct sig_host_SwitchIn);
     sig_host_SwitchIn_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -421,7 +421,7 @@ void sig_host_SwitchIn_generate(void* signal) {
 
 void sig_host_SwitchIn_destroy(struct sig_Allocator* allocator,
     struct sig_host_SwitchIn* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -432,7 +432,7 @@ struct sig_host_TriSwitchIn* sig_host_TriSwitchIn_new(
     struct sig_host_TriSwitchIn* self = sig_MALLOC(allocator,
         struct sig_host_TriSwitchIn);
     sig_host_TriSwitchIn_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -463,7 +463,7 @@ void sig_host_TriSwitchIn_generate(void* signal) {
 
 void sig_host_TriSwitchIn_destroy(struct sig_Allocator* allocator,
     struct sig_host_TriSwitchIn* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }

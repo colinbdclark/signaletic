@@ -23,7 +23,7 @@ void sig_host_noOpAudioEventCallback(size_t size,
 
 
 struct sig_host_HardwareInterface {
-    struct sig_dsp_SignalEvaluator* evaluator;
+    struct sig_SignalEvaluator* evaluator;
 
     sig_host_onEvaluateSignals onEvaluateSignals;
     sig_host_afterEvaluateSignals afterEvaluateSignals;
@@ -74,9 +74,9 @@ struct sig_host_CV_Parameters {
 
 
 struct sig_host_GateIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_CV_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -95,10 +95,10 @@ struct sig_host_GateOut_Inputs {
 
 
 struct sig_host_GateOut {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_CV_Parameters parameters;
     struct sig_host_GateOut_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -113,9 +113,9 @@ void sig_host_GateOut_destroy(struct sig_Allocator* allocator,
 
 
 struct sig_host_CVIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_CV_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -136,9 +136,9 @@ struct sig_host_FilteredCVIn_Parameters {
 };
 
 struct sig_host_FilteredCVIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_FilteredCVIn_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
     struct sig_host_CVIn* cvIn;
     struct sig_dsp_Smooth* filter;
@@ -161,9 +161,9 @@ struct sig_host_VOctCVIn_Parameters {
 };
 
 struct sig_host_VOctCVIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_VOctCVIn_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
     struct sig_host_CVIn* cvIn;
     struct sig_dsp_LinearToFreq* cvConverter;
@@ -186,10 +186,10 @@ struct sig_host_CVOut_Inputs {
 // or continue with the idea of passing through the input
 // for chaining?
 struct sig_host_CVOut {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_CV_Parameters parameters;
     struct sig_host_CVOut_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -213,10 +213,10 @@ struct sig_host_AudioOut_Inputs {
 };
 
 struct sig_host_AudioOut {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_AudioParameters parameters;
     struct sig_host_AudioOut_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -231,9 +231,9 @@ void sig_host_AudioOut_destroy(struct sig_Allocator* allocator,
 
 
 struct sig_host_AudioIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_AudioParameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -253,9 +253,9 @@ void sig_host_AudioIn_destroy(struct sig_Allocator* allocator,
 // (since a three way switch just consists of two separate pins).
 
 struct sig_host_SwitchIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_CV_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -268,9 +268,9 @@ void sig_host_SwitchIn_destroy(struct sig_Allocator* allocator,
     struct sig_host_SwitchIn* self);
 
 struct sig_host_TriSwitchIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_CV_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_host_HardwareInterface* hardware;
 };
 
@@ -323,7 +323,7 @@ void sig_host_EncoderIn_Outputs_destroyAudioBlocks(
     struct sig_host_EncoderIn_Outputs* outputs);
 
 struct sig_host_EncoderIn {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_host_EncoderIn_Parameters parameters;
     struct sig_host_EncoderIn_Outputs outputs;
     struct sig_host_HardwareInterface* hardware;

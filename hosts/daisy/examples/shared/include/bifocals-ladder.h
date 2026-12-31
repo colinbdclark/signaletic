@@ -22,7 +22,7 @@ struct sig_dsp_BifocalsLadder {
      * @brief The signal's base state.
      *
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The filter's inputs.

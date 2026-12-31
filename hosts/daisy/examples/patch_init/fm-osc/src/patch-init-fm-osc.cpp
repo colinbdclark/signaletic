@@ -39,9 +39,9 @@ struct sig_Buffer ratioList = {
     .samples = ratios
 };
 
-struct sig_dsp_Signal* listStorage[MAX_NUM_SIGNALS];
+struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
 struct sig_List signals;
-struct sig_dsp_SignalListEvaluator* evaluator;
+struct sig_SignalListEvaluator* evaluator;
 sig::libdaisy::DaisyHost<electrosmith::patchinit::PatchInitDevice> host;
 
 struct sig_host_FilteredCVIn* coarseFrequencyKnob;
@@ -314,8 +314,8 @@ int main(void) {
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
         &audioSettings);
-    evaluator = sig_dsp_SignalListEvaluator_new(&allocator, &signals);
-    host.Init(&audioSettings, (struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     buildSignalGraph(&allocator, &signals, context, &status);
 

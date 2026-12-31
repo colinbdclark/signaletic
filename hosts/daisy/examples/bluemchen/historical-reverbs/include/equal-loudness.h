@@ -35,10 +35,10 @@ struct sig_dsp_EqualLoudness_Parameters {
  * A loop with a gain of g multiplies the power of its input by 1 / (1 - g^2).
  */
 struct sig_dsp_EqualLoudness {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_EqualLoudness_Inputs inputs;
     struct sig_dsp_EqualLoudness_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -104,13 +104,13 @@ const struct sig_spec_Signal sig_dsp_EqualLoudness_spec = {
 
 struct sig_dsp_EqualLoudness* sig_dsp_EqualLoudness_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return (struct sig_dsp_EqualLoudness*) sig_spec_newSignal(allocator,
+    return (struct sig_dsp_EqualLoudness*) sig_Signal_new(allocator,
         context, &sig_dsp_EqualLoudness_spec, NULL);
 }
 
 void sig_dsp_EqualLoudness_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_EqualLoudness_spec);
+    sig_Signal_init(signal, context, &sig_dsp_EqualLoudness_spec);
 }
 
 void sig_dsp_EqualLoudness_generate(void* signal) {
@@ -131,7 +131,7 @@ void sig_dsp_EqualLoudness_generate(void* signal) {
 
 void sig_dsp_EqualLoudness_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_EqualLoudness* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 #ifdef __cplusplus

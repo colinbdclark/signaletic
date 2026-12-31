@@ -31,13 +31,13 @@ void setUp(void) {
 void tearDown(void) {
 }
 
-static struct sig_Oversampler* newOversampler(size_t designIdx,
+static struct sig_filter_Oversampler* newOversampler(size_t designIdx,
     size_t numStages, size_t maxBlockSize) {
     struct sig_Status status;
     sig_Status_init(&status);
 
-    struct sig_Oversampler* oversampler = sig_Oversampler_new(&allocator,
-        oversamplingDesigns[designIdx], (uint8_t) (1 << numStages),
+    struct sig_filter_Oversampler* oversampler = sig_filter_Oversampler_new(
+        &allocator, oversamplingDesigns[designIdx], (uint8_t) (1 << numStages),
         maxBlockSize, &status);
     TEST_ASSERT_NOT_NULL_MESSAGE(oversampler,
         oversamplingCaseMessage(designIdx, numStages, "block size",
@@ -46,11 +46,11 @@ static struct sig_Oversampler* newOversampler(size_t designIdx,
     return oversampler;
 }
 
-static void test_sig_Oversampler_passbandRipple(void) {
+static void test_sig_filter_Oversampler_passbandRipple(void) {
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Oversampler* oversampler = newOversampler(i,
+            struct sig_filter_Oversampler* oversampler = newOversampler(i,
                 numStages, MEASUREMENT_BLOCK_SIZE);
 
             for (size_t j = 0; j < NUM_PASSBAND_BINS; j++) {
@@ -63,16 +63,16 @@ static void test_sig_Oversampler_passbandRipple(void) {
                         "round-trip gain in dB", gain));
             }
 
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 }
 
-static void test_sig_Oversampler_latency(void) {
+static void test_sig_filter_Oversampler_latency(void) {
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Oversampler* oversampler = newOversampler(i,
+            struct sig_filter_Oversampler* oversampler = newOversampler(i,
                 numStages, MEASUREMENT_BLOCK_SIZE);
 
             double centroid = measureLatency(oversampler, measurementInput,
@@ -89,16 +89,16 @@ static void test_sig_Oversampler_latency(void) {
                 oversamplingMeasurementMessage(i, numStages,
                     "centroid of the impulse response", centroid));
 
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 }
 
-static void test_sig_Oversampler_aliasSweep(void) {
+static void test_sig_filter_Oversampler_aliasSweep(void) {
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Oversampler* oversampler = newOversampler(i,
+            struct sig_filter_Oversampler* oversampler = newOversampler(i,
                 numStages, MEASUREMENT_BLOCK_SIZE);
 
             double alias = measureAliasSweep(oversampler, saturateBlock,
@@ -109,7 +109,7 @@ static void test_sig_Oversampler_aliasSweep(void) {
                 oversamplingMeasurementMessage(i, numStages,
                     "worst alias in dB", alias));
 
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 }
@@ -131,11 +131,11 @@ static const uint32_t daisyEstimates[NUM_OVERSAMPLING_DESIGNS][
     {13, 27, 47, 87}
 };
 
-static uint32_t timeRoundTrip(struct sig_Oversampler* oversampler,
+static uint32_t timeRoundTrip(struct sig_filter_Oversampler* oversampler,
     size_t blockSize) {
     const uint32_t numBlocks = (uint32_t) (TIMING_REPETITIONS *
         TIMING_SIGNAL_LENGTH / blockSize);
-    sig_Oversampler_init(oversampler);
+    sig_filter_Oversampler_init(oversampler);
 
     const uint32_t start = microseconds();
     for (size_t i = 0; i < TIMING_REPETITIONS; i++) {
@@ -165,7 +165,7 @@ static const char* roundTripTimeMessage(size_t designIdx, size_t numStages,
     return timingMessage;
 }
 
-static void test_sig_Oversampler_roundTripTime(void) {
+static void test_sig_filter_Oversampler_roundTripTime(void) {
     fillWithTone(measurementInput, TIMING_SIGNAL_LENGTH, 107,
         MEASUREMENT_WINDOW_LENGTH);
 
@@ -175,7 +175,7 @@ static void test_sig_Oversampler_roundTripTime(void) {
             for (size_t j = 0; j < NUM_TIMING_BLOCK_SIZES; j++) {
                 // Use a new oversampler for each block size. Its buffer
                 // lengths depend on the maximum block size.
-                struct sig_Oversampler* oversampler = newOversampler(i,
+                struct sig_filter_Oversampler* oversampler = newOversampler(i,
                     numStages, timingBlockSizes[j]);
                 uint32_t time = timeRoundTrip(oversampler,
                     timingBlockSizes[j]);
@@ -185,7 +185,7 @@ static void test_sig_Oversampler_roundTripTime(void) {
                         timingBlockSizes[j]));
                 TEST_MESSAGE(roundTripTimeMessage(i, numStages,
                     timingBlockSizes[j], time));
-                sig_Oversampler_destroy(&allocator, oversampler);
+                sig_filter_Oversampler_destroy(&allocator, oversampler);
             }
         }
     }
@@ -225,7 +225,7 @@ struct ladderChain {
 static struct ladderChain ladderChain;
 
 static void newLadderRegion(struct ladderChain* chain,
-    const struct sig_OversamplingDesign* design) {
+    const struct sig_filter_OversamplingDesign* design) {
     struct sig_Status status;
     sig_Status_init(&status);
 
@@ -247,7 +247,7 @@ static void newLadderRegion(struct ladderChain* chain,
 }
 
 static void newLadderChain(struct ladderChain* chain,
-    const struct sig_OversamplingDesign* design, size_t blockSize,
+    const struct sig_filter_OversamplingDesign* design, size_t blockSize,
     float resonance) {
     chain->audioSettings = sig_AudioSettings_new(&allocator);
     chain->audioSettings->blockSize = blockSize;
@@ -296,8 +296,8 @@ static void resetLadderChain(struct ladderChain* chain) {
     chain->ladder->previousFrequency = -1.0f;
 
     if (chain->region != NULL) {
-        sig_Upsampler_init(chain->upsample->upsampler);
-        sig_Downsampler_init(chain->downsample->downsampler);
+        sig_filter_Upsampler_init(chain->upsample->upsampler);
+        sig_filter_Downsampler_init(chain->downsample->downsampler);
     }
 }
 
@@ -359,7 +359,7 @@ static const char* const ladderChainNames[NUM_LADDER_CHAINS] = {
     "1 step in a 4x iir90 region"
 };
 
-static const struct sig_OversamplingDesign* ladderChainDesign(
+static const struct sig_filter_OversamplingDesign* ladderChainDesign(
     size_t chainIdx) {
     return chainIdx == 0 ? NULL : oversamplingDesigns[chainIdx - 1];
 }
@@ -471,10 +471,10 @@ int runOversamplingOnDeviceTests(microsecondClock clock) {
     UNITY_BEGIN();
 
     RUN_TEST(test_tickClock_read_continuesAcrossTimerWrap);
-    RUN_TEST(test_sig_Oversampler_passbandRipple);
-    RUN_TEST(test_sig_Oversampler_latency);
-    RUN_TEST(test_sig_Oversampler_aliasSweep);
-    RUN_TEST(test_sig_Oversampler_roundTripTime);
+    RUN_TEST(test_sig_filter_Oversampler_passbandRipple);
+    RUN_TEST(test_sig_filter_Oversampler_latency);
+    RUN_TEST(test_sig_filter_Oversampler_aliasSweep);
+    RUN_TEST(test_sig_filter_Oversampler_roundTripTime);
     RUN_TEST(test_sig_dsp_Ladder_regionAlias);
     RUN_TEST(test_sig_dsp_Ladder_regionTime);
 

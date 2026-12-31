@@ -45,9 +45,9 @@ struct sig_dsp_Schroeder1962ReverbMixer_Inputs {
  * is equally loud at any g.
  */
 struct sig_dsp_Schroeder1962ReverbMixer {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Schroeder1962ReverbMixer_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -135,13 +135,13 @@ const struct sig_spec_Signal sig_dsp_Schroeder1962ReverbMixer_spec = {
 
 struct sig_dsp_Schroeder1962ReverbMixer* sig_dsp_Schroeder1962ReverbMixer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return (struct sig_dsp_Schroeder1962ReverbMixer*) sig_spec_newSignal(
+    return (struct sig_dsp_Schroeder1962ReverbMixer*) sig_Signal_new(
         allocator, context, &sig_dsp_Schroeder1962ReverbMixer_spec, NULL);
 }
 
 void sig_dsp_Schroeder1962ReverbMixer_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context,
+    sig_Signal_init(signal, context,
         &sig_dsp_Schroeder1962ReverbMixer_spec);
 }
 
@@ -168,7 +168,7 @@ void sig_dsp_Schroeder1962ReverbMixer_generate(void* signal) {
 
 void sig_dsp_Schroeder1962ReverbMixer_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Schroeder1962ReverbMixer* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 struct sig_dsp_Reverb* sig_dsp_Schroeder1962Reverb_new(

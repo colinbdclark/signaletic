@@ -17,7 +17,7 @@ namespace bluemchen {
             OutputBank<PollingAnalogOutput, NUM_DAC_CHANNELS> dacOutputBank;
 
             void Init(struct sig_AudioSettings* audioSettings,
-                struct sig_dsp_SignalEvaluator* evaluator) {
+                struct sig_SignalEvaluator* evaluator) {
                 board.Init(audioSettings->blockSize, audioSettings->sampleRate);
                 audioSettings->sampleRate = board.audio.GetSampleRate();
                 InitADCController();

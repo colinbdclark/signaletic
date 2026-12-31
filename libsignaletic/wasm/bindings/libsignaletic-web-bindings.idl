@@ -213,24 +213,24 @@ enum sig_filter_HalfbandType {
     "SIG_FILTER_HALFBAND_IIR"
 };
 
-// sig_filter_HalfbandStage and sig_OversamplingDesign are opaque because
+// sig_filter_HalfbandStage and sig_filter_OversamplingDesign are opaque because
 // they contain const pointers to coefficient tables.
 interface sig_filter_HalfbandStage {
 };
 
-interface sig_OversamplingDesign {
+interface sig_filter_OversamplingDesign {
 };
 
-// sig_Upsampler and sig_Downsampler are opaque because they contain a
-// const pointer to a design and fixed C arrays, which the WebIDL binder
-// cannot marshal.
-interface sig_Upsampler {
+// sig_filter_Upsampler and sig_filter_Downsampler are opaque because they
+// contain a const pointer to a design and fixed C arrays, which the WebIDL
+// binder cannot marshal.
+interface sig_filter_Upsampler {
 };
 
-interface sig_Downsampler {
+interface sig_filter_Downsampler {
 };
 
-interface sig_Oversampler {
+interface sig_filter_Oversampler {
 };
 
 enum sig_spec_PortRate {
@@ -267,19 +267,19 @@ interface sig_json_BufferWriter {
 interface sig_design_RemezWorkspace {
 };
 
-interface sig_dsp_Signal {
+interface sig_Signal {
     attribute sig_AudioSettings audioSettings;
     void generate(any signal);
 };
 
-interface sig_dsp_Signal_SingleMonoOutput {
+interface sig_Signal_SingleMonoOutput {
     attribute any main;
 };
 
-interface sig_dsp_SignalEvaluator {
+interface sig_SignalEvaluator {
 };
 
-interface sig_dsp_SignalListEvaluator {
+interface sig_SignalListEvaluator {
     attribute sig_List signalList;
 };
 
@@ -288,27 +288,26 @@ interface sig_dsp_Value_Parameters {
 };
 
 interface sig_dsp_Value {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Value_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float lastSample;
 };
 
 interface sig_dsp_ConstantValue {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
-interface sig_dsp_Signal_SingleSourceInput {
+interface sig_Signal_SingleSourceInput {
     attribute any source;
 };
 
 interface sig_dsp_Abs {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
-
 
 interface sig_dsp_Clamp_Parameters {
     attribute float min;
@@ -316,10 +315,10 @@ interface sig_dsp_Clamp_Parameters {
 };
 
 interface sig_dsp_Clamp {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
     [Value] attribute sig_dsp_Clamp_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_Detent_Parameters {
@@ -327,10 +326,10 @@ interface sig_dsp_Detent_Parameters {
 };
 
 interface sig_dsp_Detent {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
     [Value] attribute sig_dsp_Detent_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_ScaleOffset_Parameters {
@@ -339,18 +338,17 @@ interface sig_dsp_ScaleOffset_Parameters {
 };
 
 interface sig_dsp_ScaleOffset {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
     [Value] attribute sig_dsp_ScaleOffset_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_Sine {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
-
 
 interface sig_dsp_BinaryOp_Inputs {
     attribute any left;
@@ -358,9 +356,9 @@ interface sig_dsp_BinaryOp_Inputs {
 };
 
 interface sig_dsp_BinaryOp {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_BinaryOp_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_Invert_Inputs {
@@ -368,9 +366,9 @@ interface sig_dsp_Invert_Inputs {
 };
 
 interface sig_dsp_Invert {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Invert_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_Accumulate_Inputs {
@@ -385,10 +383,10 @@ interface sig_dsp_Accumulate_Parameters {
 };
 
 interface sig_dsp_Accumulate {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Accumulate_Inputs inputs;
     [Value] attribute sig_dsp_Accumulate_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float accumulator;
     attribute float previousReset;
     attribute boolean hasStarted;
@@ -401,9 +399,9 @@ interface sig_dsp_GatedTimer_Inputs {
 };
 
 interface sig_dsp_GatedTimer {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_GatedTimer_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute unsigned long timer;
     attribute boolean hasFired;
     attribute float prevGate;
@@ -416,9 +414,9 @@ interface sig_dsp_TimedTriggerCounter_Inputs {
 };
 
 interface sig_dsp_TimedTriggerCounter {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_TimedTriggerCounter_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute long numTriggers;
     attribute long timer;
     attribute boolean isTimerActive;
@@ -430,9 +428,9 @@ interface sig_dsp_ToggleGate_Inputs {
 };
 
 interface sig_dsp_ToggleGate {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_ToggleGate_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute boolean isGateOpen;
     attribute float prevTrig;
 };
@@ -450,14 +448,14 @@ interface sig_dsp_Oscillator_Outputs {
 };
 
 interface sig_dsp_Oscillator {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Oscillator_Inputs inputs;
     [Value] attribute sig_dsp_Oscillator_Outputs outputs;
     [Value] attribute sig_osc_Oscillator state;
 };
 
 interface sig_dsp_WavetableOscillator {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Oscillator_Inputs inputs;
     [Value] attribute sig_dsp_Oscillator_Outputs outputs;
     [Value] attribute sig_osc_Wavetable state;
@@ -473,7 +471,7 @@ interface sig_dsp_WavetableBankOscillator_Inputs {
 };
 
 interface sig_dsp_WavetableBankOscillator {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_WavetableBankOscillator_Inputs inputs;
     [Value] attribute sig_dsp_Oscillator_Outputs outputs;
     [Value] attribute sig_osc_WavetableBank state;
@@ -481,7 +479,7 @@ interface sig_dsp_WavetableBankOscillator {
 };
 
 interface sig_dsp_AdditiveWavetableBankOscillator {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_WavetableBankOscillator_Inputs inputs;
     [Value] attribute sig_dsp_Oscillator_Outputs outputs;
     [Value] attribute sig_osc_AdditiveWavetableBank state;
@@ -493,9 +491,9 @@ interface sig_dsp_Phasor_Inputs {
 };
 
 interface sig_dsp_Phasor {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Phasor_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_osc_Oscillator state;
 };
 
@@ -512,10 +510,10 @@ interface sig_dsp_RatioPhasor_Parameters {
 };
 
 interface sig_dsp_RatioPhasor {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_RatioPhasor_Inputs inputs;
     [Value] attribute sig_dsp_RatioPhasor_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_osc_RatioPhasor state;
     attribute float previousGlide;
     attribute float previousMaxFrequency;
@@ -529,9 +527,9 @@ interface sig_dsp_WavetableReader_Inputs {
 };
 
 interface sig_dsp_WavetableReader {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_WavetableReader_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_Buffer wavetable;
 };
 
@@ -544,9 +542,9 @@ interface sig_dsp_WavetableBankReader_Inputs {
 };
 
 interface sig_dsp_WavetableBankReader {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_WavetableBankReader_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_WavetableBank wavetables;
 };
 
@@ -562,10 +560,10 @@ interface sig_dsp_AdditiveWavetableBankReader_Parameters {
 };
 
 interface sig_dsp_AdditiveWavetableBankReader {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_WavetableBankReader_Inputs inputs;
     [Value] attribute sig_dsp_AdditiveWavetableBankReader_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_osc_AdditiveWavetableBank state;
     [Value] attribute sig_osc_PeakFrequency peakFrequency;
     attribute float previousPeakRelease;
@@ -580,12 +578,11 @@ interface sig_dsp_FastLFSineOscillator_Inputs {
 };
 
 interface sig_dsp_FastLFSineOscillator {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_FastLFSineOscillator_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_osc_FastLFSine state;
 };
-
 
 interface sig_dsp_Smooth_Inputs {
     attribute any source;
@@ -596,10 +593,10 @@ interface sig_dsp_Smooth_Parameters {
 };
 
 interface sig_dsp_Smooth {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Smooth_Inputs inputs;
     [Value] attribute sig_dsp_Smooth_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float a1;
     attribute float previousTime;
     attribute float previousSample;
@@ -614,10 +611,10 @@ interface sig_dsp_DCBlock_Parameters {
 };
 
 interface sig_dsp_DCBlock {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_DCBlock_Inputs inputs;
     [Value] attribute sig_dsp_DCBlock_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_filter_DCBlock state;
 
     attribute float previousFrequency;
@@ -632,10 +629,10 @@ interface sig_dsp_EMA_Parameters {
 };
 
 interface sig_dsp_EMA {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_EMA_Inputs inputs;
     [Value] attribute sig_dsp_EMA_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float previousSample;
 };
 
@@ -644,9 +641,9 @@ interface sig_dsp_Tanh_Inputs {
 };
 
 interface sig_dsp_Tanh {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Tanh_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_SoftClip_Parameters {
@@ -658,27 +655,26 @@ interface sig_dsp_SoftClip_Inputs {
 };
 
 interface sig_dsp_SoftClip {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_SoftClip_Inputs inputs;
     [Value] attribute sig_dsp_SoftClip_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
-    attribute sig_Oversampler oversampler;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
+    attribute sig_filter_Oversampler oversampler;
 };
 
 interface sig_dsp_Upsample {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
-    attribute sig_Upsampler upsampler;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
+    attribute sig_filter_Upsampler upsampler;
 };
 
 interface sig_dsp_Downsample {
-    [Value] attribute sig_dsp_Signal signal;
-    [Value] attribute sig_dsp_Signal_SingleSourceInput inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
-    attribute sig_Downsampler downsampler;
+    [Value] attribute sig_Signal signal;
+    [Value] attribute sig_Signal_SingleSourceInput inputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
+    attribute sig_filter_Downsampler downsampler;
 };
-
 
 interface sig_dsp_Dust_Parameters {
     attribute float bipolar;
@@ -689,10 +685,10 @@ interface sig_dsp_Dust_Inputs {
 };
 
 interface sig_dsp_Dust {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Dust_Inputs inputs;
     [Value] attribute sig_dsp_Dust_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float sampleDuration;
     attribute float previousDensity;
     attribute float threshold;
@@ -710,10 +706,10 @@ interface sig_dsp_TimedGate_Inputs {
 };
 
 interface sig_dsp_TimedGate {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_TimedGate_Inputs inputs;
     [Value] attribute sig_dsp_TimedGate_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float previousTrigger;
     attribute float gateValue;
     attribute float previousDuration;
@@ -731,10 +727,10 @@ interface sig_dsp_DustGate_Parameters {
 };
 
 interface sig_dsp_DustGate {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_DustGate_Inputs inputs;
     [Value] attribute sig_dsp_DustGate_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_dsp_Dust dust;
     attribute sig_dsp_BinaryOp reciprocalDensity;
     attribute sig_dsp_BinaryOp densityDurationMultiplier;
@@ -751,10 +747,10 @@ interface sig_dsp_ClockSource_Inputs {
 };
 
 interface sig_dsp_ClockSource {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_ClockSource_Inputs inputs;
     [Value] attribute sig_dsp_Clock_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 
     attribute float previousTapValue;
     attribute unsigned short tapCount;
@@ -765,16 +761,15 @@ interface sig_dsp_ClockSource {
     attribute unsigned long latchedTapSamplesRemaining;
 };
 
-
 interface sig_dsp_ClockPhasor_Inputs {
     attribute any pulse;
 };
 
 interface sig_dsp_ClockPhasor {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_ClockPhasor_Inputs inputs;
     [Value] attribute sig_dsp_Clock_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_osc_ClockPhasor state;
 };
 
@@ -788,7 +783,7 @@ interface sig_dsp_ClockDetector_Outputs {
 };
 
 interface sig_dsp_ClockDetector {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_ClockDetector_Inputs inputs;
     [Value] attribute sig_dsp_Clock_Parameters parameters;
     [Value] attribute sig_dsp_ClockDetector_Outputs outputs;
@@ -809,10 +804,10 @@ interface sig_dsp_LinearToFreq_Parameters {
 };
 
 interface sig_dsp_LinearToFreq {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_LinearToFreq_Inputs inputs;
     [Value] attribute sig_dsp_LinearToFreq_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_Branch_Inputs {
@@ -822,9 +817,9 @@ interface sig_dsp_Branch_Inputs {
 };
 
 interface sig_dsp_Branch {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Branch_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_List_Outputs {
@@ -844,13 +839,12 @@ interface sig_dsp_List_Inputs {
 };
 
 interface sig_dsp_List {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_List_Inputs inputs;
     [Value] attribute sig_dsp_List_Parameters parameters;
     [Value] attribute sig_dsp_List_Outputs outputs;
     attribute sig_Buffer list;
 };
-
 
 interface sig_dsp_Sequencer_Inputs {
     attribute any mul;
@@ -869,7 +863,7 @@ interface sig_dsp_Sequencer_Parameters {
 };
 
 interface sig_dsp_Sequencer {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Sequencer_Inputs inputs;
     [Value] attribute sig_dsp_Sequencer_Parameters parameters;
     [Value] attribute sig_dsp_Sequencer_Outputs outputs;
@@ -879,7 +873,6 @@ interface sig_dsp_Sequencer {
     attribute long stepIndex;
     attribute float lastValue;
 };
-
 
 
 interface sig_dsp_LinearMap_Inputs {
@@ -894,10 +887,10 @@ interface sig_dsp_LinearMap_Parameters {
 };
 
 interface sig_dsp_LinearMap {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_LinearMap_Inputs inputs;
     [Value] attribute sig_dsp_LinearMap_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_TwoOpFM_Inputs {
@@ -917,7 +910,7 @@ interface sig_dsp_TwoOpFM_Outputs {
 };
 
 interface sig_dsp_TwoOpFM {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_TwoOpFM_Inputs inputs;
     [Value] attribute sig_dsp_TwoOpFM_Outputs outputs;
     [Value] attribute sig_osc_Wavetable carrierState;
@@ -933,9 +926,9 @@ interface sig_dsp_OnePole_Inputs {
 };
 
 interface sig_dsp_OnePole {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_OnePole_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float a1;
     attribute float previousFrequency;
     attribute float previousLow;
@@ -963,7 +956,7 @@ interface sig_dsp_Ladder_Parameters {
 };
 
 interface sig_dsp_Ladder {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_FourPoleFilter_Inputs inputs;
     [Value] attribute sig_dsp_Ladder_Parameters parameters;
     [Value] attribute sig_dsp_FourPoleFilter_Outputs outputs;
@@ -978,9 +971,9 @@ interface sig_dsp_TiltEQ_Inputs {
 };
 
 interface sig_dsp_TiltEQ {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_TiltEQ_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute float sr3;
     attribute float lpOut;
 };
@@ -1001,7 +994,7 @@ interface sig_dsp_SVF_Outputs {
 };
 
 interface sig_dsp_SVF {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_SVF_Inputs inputs;
     [Value] attribute sig_dsp_SVF_Outputs outputs;
     [Value] attribute sig_filter_SVF state;
@@ -1010,9 +1003,9 @@ interface sig_dsp_SVF {
 };
 
 interface sig_dsp_SVFLowPass {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_SVF_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_filter_SVF state;
     attribute float previousFrequency;
     attribute float previousResonance;
@@ -1024,9 +1017,9 @@ interface sig_dsp_Delay_Inputs {
 };
 
 interface sig_dsp_Delay {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Delay_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
 };
 
@@ -1035,9 +1028,9 @@ interface sig_dsp_DelayWrite_Inputs {
 };
 
 interface sig_dsp_DelayWrite {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_DelayWrite_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
 };
 
@@ -1049,9 +1042,9 @@ interface sig_dsp_Comb_Inputs {
 };
 
 interface sig_dsp_Comb {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Comb_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
     attribute float previousSample;
 };
@@ -1063,9 +1056,9 @@ interface sig_dsp_Allpass_Inputs {
 };
 
 interface sig_dsp_Allpass {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Allpass_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
 };
 
@@ -1085,7 +1078,7 @@ interface sig_dsp_Chorus_Outputs {
 };
 
 interface sig_dsp_Chorus {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Chorus_Inputs inputs;
     [Value] attribute sig_dsp_Chorus_Outputs outputs;
     attribute sig_DelayLine delayLine;
@@ -1101,9 +1094,9 @@ interface sig_dsp_LinearXFade_Inputs {
 };
 
 interface sig_dsp_LinearXFade {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_LinearXFade_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
 
 interface sig_dsp_SineWavefolder_Inputs {
@@ -1113,11 +1106,10 @@ interface sig_dsp_SineWavefolder_Inputs {
 };
 
 interface sig_dsp_SineWavefolder {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_SineWavefolder_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
-
 
 interface sig_dsp_NoiseGate_Inputs {
     attribute any source;
@@ -1125,12 +1117,11 @@ interface sig_dsp_NoiseGate_Inputs {
 };
 
 interface sig_dsp_NoiseGate {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_NoiseGate_Inputs inputs;
     [Value] attribute sig_dsp_ScaleOffset_Parameters parameters;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
 };
-
 
 interface sig_dsp_Calibrator_Inputs {
     attribute any source;
@@ -1148,9 +1139,9 @@ interface sig_dsp_Calibrator_Node {
 };
 
 interface sig_dsp_Calibrator {
-    [Value] attribute sig_dsp_Signal signal;
+    [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Calibrator_Inputs inputs;
-    [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
+    [Value] attribute sig_Signal_SingleMonoOutput outputs;
     [Value] attribute sig_dsp_Calibrator_Node[] nodes;
     attribute float previousGate;
     attribute unsigned long stage;
@@ -1158,26 +1149,6 @@ interface sig_dsp_Calibrator {
 
 interface Signals {
     [Const] sig_spec_Vocabulary vocabulary();
-
-    void Signal_SingleMonoOutput_newAudioBlocks(sig_Allocator allocator,
-        sig_AudioSettings audioSettings,
-        sig_dsp_Signal_SingleMonoOutput outputs);
-    void Signal_SingleMonoOutput_destroyAudioBlocks(sig_Allocator allocator,
-        sig_dsp_Signal_SingleMonoOutput outputs);
-
-    void Signal_set(any signal, DOMString name, float value,
-        sig_Status status);
-    void Signal_connect(any source, DOMString outputName, any reader,
-        DOMString inputName, sig_Status status);
-
-    void evaluateSignals(sig_List signalList);
-
-    sig_dsp_SignalListEvaluator SignalListEvaluator_new(
-        sig_Allocator allocator, sig_List signalList);
-    void SignalListEvaluator_init(sig_dsp_SignalListEvaluator evaluator,
-        sig_List signalList);
-    void SignalListEvaluator_evaluate(sig_dsp_SignalEvaluator evaluator);
-    void SignalListEvaluator_destroy(sig_Allocator allocator, sig_dsp_SignalListEvaluator evaluator);
 
     [Const] sig_spec_Signal Value_spec();
     sig_dsp_Value Value_new(sig_Allocator allocator, sig_SignalContext context);
@@ -1426,7 +1397,7 @@ interface Signals {
     sig_dsp_SoftClip SoftClip_new(sig_Allocator allocator,
         sig_SignalContext context);
     sig_dsp_SoftClip SoftClip_newOversampled(sig_Allocator allocator,
-        sig_SignalContext context, sig_OversamplingDesign design,
+        sig_SignalContext context, sig_filter_OversamplingDesign design,
         octet factor, sig_Status status);
     void SoftClip_generate(any signal);
     void SoftClip_destroy(sig_Allocator allocator, sig_dsp_SoftClip signal);
@@ -1434,7 +1405,7 @@ interface Signals {
     void Upsample_init(sig_dsp_Upsample signal, sig_SignalContext context);
     sig_dsp_Upsample Upsample_new(sig_Allocator allocator,
         sig_SignalContext context, sig_SignalContext oversampledContext,
-        sig_OversamplingDesign design, sig_Status status);
+        sig_filter_OversamplingDesign design, sig_Status status);
     void Upsample_generate(any signal);
     void Upsample_destroy(sig_Allocator allocator, sig_dsp_Upsample signal);
 
@@ -1442,7 +1413,7 @@ interface Signals {
         sig_SignalContext context, sig_SignalContext oversampledContext);
     sig_dsp_Downsample Downsample_new(sig_Allocator allocator,
         sig_SignalContext context, sig_SignalContext oversampledContext,
-        sig_OversamplingDesign design, sig_Status status);
+        sig_filter_OversamplingDesign design, sig_Status status);
     void Downsample_generate(any signal);
     void Downsample_destroy(sig_Allocator allocator, sig_dsp_Downsample signal);
 
@@ -2038,45 +2009,67 @@ interface Signaletic {
         float readPos, float g);
     void DelayLine_destroy(sig_Allocator allocator, sig_DelayLine delayLine);
 
-    void spec_initSignal(any signal, sig_SignalContext context,
+    void Signal_init(any signal, sig_SignalContext context,
         sig_spec_Signal spec);
-    any spec_newSignal(sig_Allocator allocator, sig_SignalContext context,
+    any Signal_new(sig_Allocator allocator, sig_SignalContext context,
         sig_spec_Signal spec, sig_Status status);
-    void spec_destroySignal(sig_Allocator allocator, any signal);
+    void Signal_destroy(sig_Allocator allocator, any signal);
 
-    [Const] sig_OversamplingDesign oversampling_fir60();
-    [Const] sig_OversamplingDesign oversampling_fir90();
-    [Const] sig_OversamplingDesign oversampling_iir60();
-    [Const] sig_OversamplingDesign oversampling_iir90();
+    void Signal_SingleMonoOutput_newAudioBlocks(sig_Allocator allocator,
+        sig_AudioSettings audioSettings,
+        sig_Signal_SingleMonoOutput outputs);
+    void Signal_SingleMonoOutput_destroyAudioBlocks(sig_Allocator allocator,
+        sig_Signal_SingleMonoOutput outputs);
 
-    sig_OversamplingDesign OversamplingDesign_new(sig_Allocator allocator,
+    void Signal_set(any signal, DOMString name, float value,
         sig_Status status);
-    void OversamplingDesign_destroy(sig_Allocator allocator,
-        sig_OversamplingDesign design);
+    void Signal_connect(any source, DOMString outputName, any reader,
+        DOMString inputName, sig_Status status);
 
-    sig_Upsampler Upsampler_new(sig_Allocator allocator,
-        sig_OversamplingDesign design, octet factor,
+    void evaluateSignals(sig_List signalList);
+
+    sig_SignalListEvaluator SignalListEvaluator_new(
+        sig_Allocator allocator, sig_List signalList);
+    void SignalListEvaluator_init(sig_SignalListEvaluator evaluator,
+        sig_List signalList);
+    void SignalListEvaluator_evaluate(sig_SignalEvaluator evaluator);
+    void SignalListEvaluator_destroy(sig_Allocator allocator, sig_SignalListEvaluator evaluator);
+
+
+    [Const] sig_filter_OversamplingDesign oversampling_fir60();
+    [Const] sig_filter_OversamplingDesign oversampling_fir90();
+    [Const] sig_filter_OversamplingDesign oversampling_iir60();
+    [Const] sig_filter_OversamplingDesign oversampling_iir90();
+
+    sig_filter_OversamplingDesign filter_OversamplingDesign_new(
+        sig_Allocator allocator, sig_Status status);
+    void filter_OversamplingDesign_destroy(sig_Allocator allocator,
+        sig_filter_OversamplingDesign design);
+
+    sig_filter_Upsampler filter_Upsampler_new(sig_Allocator allocator,
+        sig_filter_OversamplingDesign design, octet factor,
         unsigned long maxBlockSize, sig_Status status);
-    void Upsampler_init(sig_Upsampler upsampler);
-    void Upsampler_generate(sig_Upsampler upsampler, any input,
+    void filter_Upsampler_init(sig_filter_Upsampler upsampler);
+    void filter_Upsampler_generate(sig_filter_Upsampler upsampler, any input,
         unsigned long length, any out, sig_Status status);
-    void Upsampler_destroy(sig_Allocator allocator, sig_Upsampler upsampler);
+    void filter_Upsampler_destroy(sig_Allocator allocator,
+        sig_filter_Upsampler upsampler);
 
-    sig_Downsampler Downsampler_new(sig_Allocator allocator,
-        sig_OversamplingDesign design, octet factor,
+    sig_filter_Downsampler filter_Downsampler_new(sig_Allocator allocator,
+        sig_filter_OversamplingDesign design, octet factor,
         unsigned long maxBlockSize, sig_Status status);
-    void Downsampler_init(sig_Downsampler downsampler);
-    void Downsampler_generate(sig_Downsampler downsampler, any input,
-        unsigned long length, any out, sig_Status status);
-    void Downsampler_destroy(sig_Allocator allocator,
-        sig_Downsampler downsampler);
+    void filter_Downsampler_init(sig_filter_Downsampler downsampler);
+    void filter_Downsampler_generate(sig_filter_Downsampler downsampler,
+        any input, unsigned long length, any out, sig_Status status);
+    void filter_Downsampler_destroy(sig_Allocator allocator,
+        sig_filter_Downsampler downsampler);
 
-    sig_Oversampler Oversampler_new(sig_Allocator allocator,
-        sig_OversamplingDesign design, octet factor,
+    sig_filter_Oversampler filter_Oversampler_new(sig_Allocator allocator,
+        sig_filter_OversamplingDesign design, octet factor,
         unsigned long maxBlockSize, sig_Status status);
-    void Oversampler_init(sig_Oversampler oversampler);
-    void Oversampler_destroy(sig_Allocator allocator,
-        sig_Oversampler oversampler);
+    void filter_Oversampler_init(sig_filter_Oversampler oversampler);
+    void filter_Oversampler_destroy(sig_Allocator allocator,
+        sig_filter_Oversampler oversampler);
 
     sig_design_RemezWorkspace design_RemezWorkspace_new(
         sig_Allocator allocator, sig_Status status);
@@ -2104,11 +2097,11 @@ interface Signaletic {
         unsigned long capacity, sig_Status status);
     void design_oversamplingDesign(sig_design_RemezWorkspace workspace,
         sig_filter_HalfbandType type, double attenuation, any storage,
-        unsigned long capacity, sig_OversamplingDesign design,
+        unsigned long capacity, sig_filter_OversamplingDesign design,
         sig_Status status);
-    double design_roundTripGain(sig_OversamplingDesign design,
+    double design_roundTripGain(sig_filter_OversamplingDesign design,
         unsigned long numStages, double frequency);
-    double design_roundTripRipple(sig_OversamplingDesign design,
+    double design_roundTripRipple(sig_filter_OversamplingDesign design,
         unsigned long numStages);
 
     sig_json_BufferWriter json_BufferWriter_new(sig_Allocator allocator,
@@ -2145,7 +2138,7 @@ interface Signaletic {
     void json_writeVocabulary(sig_json_Writer writer,
         sig_spec_Vocabulary vocabulary, sig_Status status);
 
-    float linearXFade(float left, float right, float mix);
-    float sineWavefolder(float x, float gain, float factor);
-    float softClip(float x, float threshold);
+    float mix_linearXFade(float left, float right, float mix);
+    float shape_sineWavefolder(float x, float gain, float factor);
+    float shape_softClip(float x, float threshold);
 };

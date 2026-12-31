@@ -34,10 +34,10 @@ struct sig_dsp_FeedbackGain_Parameters {
  * Both inputs are read once per block.
  */
 struct sig_dsp_FeedbackGain {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_FeedbackGain_Inputs inputs;
     struct sig_dsp_FeedbackGain_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -103,13 +103,13 @@ const struct sig_spec_Signal sig_dsp_FeedbackGain_spec = {
 
 struct sig_dsp_FeedbackGain* sig_dsp_FeedbackGain_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return (struct sig_dsp_FeedbackGain*) sig_spec_newSignal(allocator,
+    return (struct sig_dsp_FeedbackGain*) sig_Signal_new(allocator,
         context, &sig_dsp_FeedbackGain_spec, NULL);
 }
 
 void sig_dsp_FeedbackGain_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_FeedbackGain_spec);
+    sig_Signal_init(signal, context, &sig_dsp_FeedbackGain_spec);
 }
 
 void sig_dsp_FeedbackGain_generate(void* signal) {
@@ -127,7 +127,7 @@ void sig_dsp_FeedbackGain_generate(void* signal) {
 
 void sig_dsp_FeedbackGain_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_FeedbackGain* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 #endif

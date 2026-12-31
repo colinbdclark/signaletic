@@ -29,9 +29,9 @@ struct sig_Allocator allocator = {
     .heap = &heap
 };
 
-struct sig_dsp_Signal* listStorage[MAX_NUM_SIGNALS];
+struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
 struct sig_List signals;
-struct sig_dsp_SignalListEvaluator* evaluator;
+struct sig_SignalListEvaluator* evaluator;
 
 lichen::freddie::FreddieDevice device;
 MidiUsbHandler usbMIDI;
@@ -134,7 +134,7 @@ inline void processButtons(size_t control) {
 void AudioCallback(daisy::AudioHandle::InputBuffer in,
     daisy::AudioHandle::OutputBuffer out, size_t size) {
 
-    evaluator->evaluate((struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator->evaluate((struct sig_SignalEvaluator*) evaluator);
 
     device.Read();
 
@@ -187,7 +187,7 @@ int main(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
-    evaluator = sig_dsp_SignalListEvaluator_new(&allocator, &signals);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
     device.Init(&audioSettings);
     initMIDI();
     initSliderFilters();

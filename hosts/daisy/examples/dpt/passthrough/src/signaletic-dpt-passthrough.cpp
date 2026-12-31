@@ -17,14 +17,14 @@ struct sig_Allocator allocator = {
 
 DaisyHost<dspcoffee::dpt::DPTDevice> host;
 
-struct sig_dsp_Signal* listStorage[MAX_NUM_SIGNALS];
+struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
 struct sig_List signals = {
     .items = (void**) &listStorage,
     .capacity = MAX_NUM_SIGNALS,
     .length = 0
 };
 
-struct sig_dsp_SignalListEvaluator* evaluator;
+struct sig_SignalListEvaluator* evaluator;
 struct sig_host_CVIn* cv1In;
 struct sig_host_CVIn* cv2In;
 struct sig_host_CVIn* cv3In;
@@ -173,8 +173,8 @@ int main(void) {
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
-    evaluator = sig_dsp_SignalListEvaluator_new(&allocator, &signals);
-    host.Init(&audioSettings, (struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     struct sig_SignalContext* context = sig_SignalContext_new(
         &allocator, &audioSettings);

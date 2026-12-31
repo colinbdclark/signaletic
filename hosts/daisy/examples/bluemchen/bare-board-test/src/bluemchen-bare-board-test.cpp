@@ -19,9 +19,9 @@ struct sig_Allocator allocator = {
     .heap = &heap
 };
 
-struct sig_dsp_Signal* listStorage[MAX_NUM_SIGNALS];
+struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
 struct sig_List signals;
-struct sig_dsp_SignalListEvaluator* evaluator;
+struct sig_SignalListEvaluator* evaluator;
 
 sig::libdaisy::seed::SeedBoard board;
 daisy::OledDisplay<daisy::SSD130xI2c64x32Driver> display;
@@ -123,7 +123,7 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
     buttonValue->parameters.value = buttonRawValue;
     encoderValue->parameters.value = encoderRawValue;
 
-    evaluator->evaluate((struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator->evaluate((struct sig_SignalEvaluator*) evaluator);
 
     for (size_t i = 0; i < size; i++) {
         float sig = attenuator->outputs.main[i];
@@ -177,7 +177,7 @@ int main(void) {
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
-    evaluator = sig_dsp_SignalListEvaluator_new(&allocator, &signals);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
     board.Init(audioSettings.blockSize, audioSettings.sampleRate);
 
     // TODO: Move ADC initialization out of the Init function

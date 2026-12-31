@@ -11,7 +11,7 @@ New code should match the style of the existing library. Where existing code doe
 - Put a single space between a type and its variable name.
 - Do not align declarations, `=` signs, or comments across lines.
 - Prefix every public function, struct, enum, and variable with `sig_`.
-- Declare structs as `struct foo {}`. Use `typedef` only to name a function pointer type, such as `sig_dsp_generateFn`, or when it is otherwise necessary.
+- Declare structs as `struct foo {}`. Use `typedef` only to name a function pointer type, such as `sig_generateFn`, or when it is otherwise necessary.
 - Do not encode units in identifier names. Name a variable `timeout`, not `timeoutMs`, and state the unit in its doc comment.
 
 ### Types and memory

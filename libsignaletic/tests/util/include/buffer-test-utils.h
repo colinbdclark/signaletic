@@ -54,18 +54,18 @@ void testAssertBufferValuesInRange(float* buffer, size_t len, float min,
 
 size_t countNonZeroSamples(float* buffer, size_t len);
 
-int16_t countNonZeroSamplesGenerated(struct sig_dsp_Signal* signal,
+int16_t countNonZeroSamplesGenerated(struct sig_Signal* signal,
     float_array_ptr output, int numRuns);
 
 void testAssertBufferContainsNumZeroSamples(float* buffer,
     size_t len, int16_t expectedNumNonZero);
 
 void testAssertGeneratedSignalContainsApproxNumNonZeroSamples(
-    struct sig_dsp_Signal* signal, float_array_ptr output,
+    struct sig_Signal* signal, float_array_ptr output,
     int16_t expectedNumNonZero, double errorFactor, int numRuns);
 
 void evaluateSignals(struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Signal** signals, size_t numSignals, float duration);
+    struct sig_Signal** signals, size_t numSignals, float duration);
 
 /**
  * A straight-through buffer player with no interpolation
@@ -77,8 +77,8 @@ void evaluateSignals(struct sig_AudioSettings* audioSettings,
  * might impact the determinism of the testing environment.
  */
 struct sig_test_BufferPlayer {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_Buffer* buffer;
     size_t currentSample;
 };
@@ -110,9 +110,9 @@ struct sig_test_BufferRecorder_Inputs {
  * might impact the determinism of the testing environment.
  */
 struct sig_test_BufferRecorder {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_test_BufferRecorder_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_Buffer* buffer;
     size_t currentSample;
 };

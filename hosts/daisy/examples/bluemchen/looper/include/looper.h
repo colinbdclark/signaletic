@@ -24,9 +24,9 @@ struct sig_dsp_Looper_Loop {
 };
 
 struct sig_dsp_Looper {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Looper_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_dsp_Looper_Loop loop;
     size_t loopLastIdx;
     float playbackPos;

@@ -1908,28 +1908,28 @@ void test_sig_BufferView(void) {
         "The subarray should contain the correct values.");
 }
 
-void test_sig_linearXFade(void) {
+void test_sig_mix_linearXFade(void) {
     float left = 0.66f;
     float right = 0.45f;
     float mix = -1.0f;
     float expected = left;
-    float actual = sig_linearXFade(left, right, mix);
+    float actual = sig_mix_linearXFade(left, right, mix);
     TEST_ASSERT_EQUAL_FLOAT_MESSAGE(expected, actual, "Left signal only.");
 
     mix = 1.0f;
     expected = right;
-    actual = sig_linearXFade(left, right, mix);
+    actual = sig_mix_linearXFade(left, right, mix);
     TEST_ASSERT_EQUAL_FLOAT_MESSAGE(expected, actual, "Right signal only.");
 
     mix = 0.0f;
     expected = 0.555f;
-    actual = sig_linearXFade(left, right, mix);
+    actual = sig_mix_linearXFade(left, right, mix);
     TEST_ASSERT_EQUAL_FLOAT_MESSAGE(expected, actual,
         "Both signals mixed evenly.");
 
     mix = -0.25f;
     expected = 0.58125f;
-    actual = sig_linearXFade(left, right, mix);
+    actual = sig_mix_linearXFade(left, right, mix);
     TEST_ASSERT_EQUAL_FLOAT_MESSAGE(expected, actual,
         "25 percent to the left.");
 
@@ -1937,13 +1937,13 @@ void test_sig_linearXFade(void) {
     right = 0.01f;
     mix = -0.5f;
     expected = 0.00325f;
-    actual = sig_linearXFade(left, right, mix);
+    actual = sig_mix_linearXFade(left, right, mix);
     TEST_ASSERT_EQUAL_FLOAT_MESSAGE(expected, actual,
         "50 percent to the left.");
 
     mix = 0.5f;
     expected = 0.00775f;
-    actual = sig_linearXFade(left, right, mix);
+    actual = sig_mix_linearXFade(left, right, mix);
     TEST_ASSERT_EQUAL_FLOAT_MESSAGE(expected, actual,
         "50 percent to the left.");
 }
@@ -2494,7 +2494,7 @@ void testClockDetector(struct sig_test_BufferPlayer* clockPlayer,
         &allocator, context);
     det->inputs.source = clockPlayer->outputs.main;
 
-    struct sig_dsp_Signal* signals[2] = {&clockPlayer->signal, &det->signal};
+    struct sig_Signal* signals[2] = {&clockPlayer->signal, &det->signal};
     evaluateSignals(audioSettings, signals, 2, duration);
 
     TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.0002,
@@ -2613,7 +2613,7 @@ void runTimedGate(struct sig_test_BufferPlayer* triggerPlayer,
         &allocator, context, recBuffer);
     recorder->inputs.source = timedGate->outputs.main;
 
-    struct sig_dsp_Signal* signals[3] = {
+    struct sig_Signal* signals[3] = {
         &triggerPlayer->signal, &timedGate->signal, &recorder->signal};
 
     evaluateSignals(audioSettings, signals, 3, recDuration);
@@ -3143,26 +3143,27 @@ void test_sig_dsp_DCBlock_DC(void) {
         -180.0f, 1.0f, context->audioSettings->blockSize);
 }
 
-void test_sig_softClip(void) {
+void test_sig_shape_softClip(void) {
     // Below the threshold the sample passes through unchanged.
-    TEST_ASSERT_EQUAL_FLOAT(0.5f, sig_softClip(0.5f, 0.8f));
-    TEST_ASSERT_EQUAL_FLOAT(-0.5f, sig_softClip(-0.5f, 0.8f));
-    TEST_ASSERT_EQUAL_FLOAT(0.8f, sig_softClip(0.8f, 0.8f));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, sig_shape_softClip(0.5f, 0.8f));
+    TEST_ASSERT_EQUAL_FLOAT(-0.5f, sig_shape_softClip(-0.5f, 0.8f));
+    TEST_ASSERT_EQUAL_FLOAT(0.8f, sig_shape_softClip(0.8f, 0.8f));
 
     // The response is odd symmetric.
-    TEST_ASSERT_EQUAL_FLOAT(sig_softClip(1.2f, 0.8f),
-        -sig_softClip(-1.2f, 0.8f));
+    TEST_ASSERT_EQUAL_FLOAT(sig_shape_softClip(1.2f, 0.8f),
+        -sig_shape_softClip(-1.2f, 0.8f));
 
     // Above the threshold the sample is compressed but keeps increasing.
-    TEST_ASSERT_TRUE(sig_softClip(1.0f, 0.8f) > 0.8f);
-    TEST_ASSERT_TRUE(sig_softClip(1.0f, 0.8f) < sig_softClip(1.2f, 0.8f));
+    TEST_ASSERT_TRUE(sig_shape_softClip(1.0f, 0.8f) > 0.8f);
+    TEST_ASSERT_TRUE(sig_shape_softClip(1.0f, 0.8f) < sig_shape_softClip(1.2f,
+        0.8f));
 
     // Large samples approach full scale without exceeding it.
-    TEST_ASSERT_TRUE(sig_softClip(100.0f, 0.8f) > 0.99f);
-    TEST_ASSERT_TRUE(sig_softClip(100.0f, 0.8f) <= 1.0f);
+    TEST_ASSERT_TRUE(sig_shape_softClip(100.0f, 0.8f) > 0.99f);
+    TEST_ASSERT_TRUE(sig_shape_softClip(100.0f, 0.8f) <= 1.0f);
 
     // The threshold is clamped to a usable range.
-    TEST_ASSERT_EQUAL_FLOAT(0.5f, sig_softClip(0.5f, 1.5f));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, sig_shape_softClip(0.5f, 1.5f));
 }
 
 void test_sig_dsp_SoftClip(void) {
@@ -3204,7 +3205,7 @@ static struct sig_test_BufferPlayer* newAlternatingSource(void) {
     return sig_test_BufferPlayer_new(&allocator, context, buffer);
 }
 
-static void generateSVF(struct sig_dsp_Signal* source,
+static void generateSVF(struct sig_Signal* source,
     struct sig_dsp_SVF* svf, size_t numBlocks) {
     for (size_t i = 0; i < numBlocks; i++) {
         source->generate(source);
@@ -5036,7 +5037,7 @@ void test_sig_filter_allpass_impulseResponse(void) {
 // Returns one stage of the two FIR designs, which together have tables of
 // 2 to 17 values.
 const struct sig_filter_HalfbandStage* halfbandFIRTestStage(size_t i) {
-    const struct sig_OversamplingDesign* design = i <
+    const struct sig_filter_OversamplingDesign* design = i <
         sig_OVERSAMPLING_MAX_STAGES ? &sig_oversampling_fir60 :
         &sig_oversampling_fir90;
 
@@ -5197,7 +5198,7 @@ void test_sig_filter_halfbandFIR_perSampleCalls(void) {
 // Returns one stage of the two IIR designs, which together have tables of
 // 1 to 6 values.
 const struct sig_filter_HalfbandStage* halfbandIIRTestStage(size_t i) {
-    const struct sig_OversamplingDesign* design = i <
+    const struct sig_filter_OversamplingDesign* design = i <
         sig_OVERSAMPLING_MAX_STAGES ? &sig_oversampling_iir60 :
         &sig_oversampling_iir90;
 
@@ -5345,12 +5346,12 @@ const uint8_t invalidOversamplingFactors[NUM_INVALID_OVERSAMPLING_FACTORS] = {
     0, 3, 6, 10, 12, 14, 32
 };
 
-void test_sig_OversamplingDesign_new_hasEmptyStages(void) {
+void test_sig_filter_OversamplingDesign_new_hasEmptyStages(void) {
     struct sig_Status status;
     sig_Status_init(&status);
 
-    struct sig_OversamplingDesign* design = sig_OversamplingDesign_new(
-        &allocator, &status);
+    struct sig_filter_OversamplingDesign* design =
+        sig_filter_OversamplingDesign_new(&allocator, &status);
 
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
     for (size_t i = 0; i < sig_OVERSAMPLING_MAX_STAGES; i++) {
@@ -5358,26 +5359,27 @@ void test_sig_OversamplingDesign_new_hasEmptyStages(void) {
         TEST_ASSERT_EQUAL_size_t(0, design->stages[i].numCoefficients);
     }
 
-    sig_OversamplingDesign_destroy(&allocator, design);
+    sig_filter_OversamplingDesign_destroy(&allocator, design);
 }
 
-void test_sig_Upsampler_new_rejectsInvalidArguments(void) {
+void test_sig_filter_Upsampler_new_rejectsInvalidArguments(void) {
     struct sig_Status status;
 
     sig_Status_init(&status);
-    TEST_ASSERT_NULL(sig_Upsampler_new(&allocator, NULL, 4, 48, &status));
+    TEST_ASSERT_NULL(sig_filter_Upsampler_new(&allocator, NULL, 4, 48,
+        &status));
     TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
 
     for (size_t i = 0; i < NUM_INVALID_OVERSAMPLING_FACTORS; i++) {
         sig_Status_init(&status);
-        TEST_ASSERT_NULL(sig_Upsampler_new(&allocator,
+        TEST_ASSERT_NULL(sig_filter_Upsampler_new(&allocator,
             &sig_oversampling_fir60, invalidOversamplingFactors[i], 48,
             &status));
         TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
     }
 
     sig_Status_init(&status);
-    TEST_ASSERT_NULL(sig_Upsampler_new(&allocator,
+    TEST_ASSERT_NULL(sig_filter_Upsampler_new(&allocator,
         &sig_oversampling_fir60, 4, 0, &status));
     TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
 }
@@ -5429,26 +5431,28 @@ void countingAllocator_reset(size_t failingRequest) {
 }
 
 typedef void* (*OversamplingConstructor)(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status);
 
 typedef void (*OversamplingDestructor)(struct sig_Allocator* allocator,
     void* object);
 
 void* newUpsampler(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
-    return sig_Upsampler_new(allocator, design, factor, maxBlockSize, status);
+    return sig_filter_Upsampler_new(allocator, design, factor, maxBlockSize,
+        status);
 }
 
 void destroyUpsampler(struct sig_Allocator* allocator, void* object) {
-    sig_Upsampler_destroy(allocator, (struct sig_Upsampler*) object);
+    sig_filter_Upsampler_destroy(allocator, (
+        struct sig_filter_Upsampler*) object);
 }
 
 // Refuses each of a constructor's allocations in turn, then lets it succeed.
 void testAssertConstructorReportsFailedAllocations(
     OversamplingConstructor construct, OversamplingDestructor destroy,
-    const struct sig_OversamplingDesign* design) {
+    const struct sig_filter_OversamplingDesign* design) {
     struct sig_Status status;
     void* object = NULL;
     size_t failingRequest = 0;
@@ -5477,85 +5481,89 @@ void testAssertConstructorReportsFailedAllocations(
         countingAllocator_numFrees);
 }
 
-void test_sig_Upsampler_new_reportsFailedAllocation(void) {
+void test_sig_filter_Upsampler_new_reportsFailedAllocation(void) {
     testAssertConstructorReportsFailedAllocations(newUpsampler,
         destroyUpsampler, &sig_oversampling_fir90);
     testAssertConstructorReportsFailedAllocations(newUpsampler,
         destroyUpsampler, &sig_oversampling_iir90);
 }
 
-void test_sig_Downsampler_new_rejectsInvalidArguments(void) {
+void test_sig_filter_Downsampler_new_rejectsInvalidArguments(void) {
     struct sig_Status status;
 
     sig_Status_init(&status);
-    TEST_ASSERT_NULL(sig_Downsampler_new(&allocator, NULL, 4, 48, &status));
+    TEST_ASSERT_NULL(sig_filter_Downsampler_new(&allocator, NULL, 4, 48,
+        &status));
     TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
 
     for (size_t i = 0; i < NUM_INVALID_OVERSAMPLING_FACTORS; i++) {
         sig_Status_init(&status);
-        TEST_ASSERT_NULL(sig_Downsampler_new(&allocator,
+        TEST_ASSERT_NULL(sig_filter_Downsampler_new(&allocator,
             &sig_oversampling_fir60, invalidOversamplingFactors[i], 48,
             &status));
         TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
     }
 
     sig_Status_init(&status);
-    TEST_ASSERT_NULL(sig_Downsampler_new(&allocator,
+    TEST_ASSERT_NULL(sig_filter_Downsampler_new(&allocator,
         &sig_oversampling_fir60, 4, 0, &status));
     TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
 }
 
 void* newDownsampler(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
-    return sig_Downsampler_new(allocator, design, factor, maxBlockSize,
+    return sig_filter_Downsampler_new(allocator, design, factor, maxBlockSize,
         status);
 }
 
 void destroyDownsampler(struct sig_Allocator* allocator, void* object) {
-    sig_Downsampler_destroy(allocator, (struct sig_Downsampler*) object);
+    sig_filter_Downsampler_destroy(allocator, (
+        struct sig_filter_Downsampler*) object);
 }
 
-void test_sig_Downsampler_new_reportsFailedAllocation(void) {
+void test_sig_filter_Downsampler_new_reportsFailedAllocation(void) {
     testAssertConstructorReportsFailedAllocations(newDownsampler,
         destroyDownsampler, &sig_oversampling_fir90);
     testAssertConstructorReportsFailedAllocations(newDownsampler,
         destroyDownsampler, &sig_oversampling_iir90);
 }
 
-void test_sig_Oversampler_new_rejectsInvalidArguments(void) {
+void test_sig_filter_Oversampler_new_rejectsInvalidArguments(void) {
     struct sig_Status status;
 
     sig_Status_init(&status);
-    TEST_ASSERT_NULL(sig_Oversampler_new(&allocator, NULL, 4, 48, &status));
+    TEST_ASSERT_NULL(sig_filter_Oversampler_new(&allocator, NULL, 4, 48,
+        &status));
     TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
 
     for (size_t i = 0; i < NUM_INVALID_OVERSAMPLING_FACTORS; i++) {
         sig_Status_init(&status);
-        TEST_ASSERT_NULL(sig_Oversampler_new(&allocator,
+        TEST_ASSERT_NULL(sig_filter_Oversampler_new(&allocator,
             &sig_oversampling_fir60, invalidOversamplingFactors[i], 48,
             &status));
         TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
     }
 
     sig_Status_init(&status);
-    TEST_ASSERT_NULL(sig_Oversampler_new(&allocator,
+    TEST_ASSERT_NULL(sig_filter_Oversampler_new(&allocator,
         &sig_oversampling_fir60, 4, 0, &status));
     TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
 }
 
 void* newOversampler(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
-    return sig_Oversampler_new(allocator, design, factor, maxBlockSize,
+    return sig_filter_Oversampler_new(allocator, design, factor, maxBlockSize,
         status);
 }
 
 void destroyOversampler(struct sig_Allocator* allocator, void* object) {
-    sig_Oversampler_destroy(allocator, (struct sig_Oversampler*) object);
+    sig_filter_Oversampler_destroy(allocator, (
+        struct sig_filter_Oversampler*) object);
 }
 
-void test_sig_Oversampler_new_reportsFailedAllocation(void) {
+void test_sig_filter_Oversampler_new_reportsFailedAllocation(void) {
     testAssertConstructorReportsFailedAllocations(newOversampler,
         destroyOversampler, &sig_oversampling_fir90);
     testAssertConstructorReportsFailedAllocations(newOversampler,
@@ -5586,7 +5594,7 @@ void delaySignal(double* signal, size_t length, size_t delay) {
 
 // Calculates an upsampler's expected output without using the library's
 // filters. Inserts zeros and filters at the higher rate, in double precision.
-void referenceUpsample(const struct sig_OversamplingDesign* design,
+void referenceUpsample(const struct sig_filter_OversamplingDesign* design,
     size_t numStages, size_t lastStageDelay, const float* in, size_t length,
     double* out) {
     double* current = referenceBlocks[0];
@@ -5627,15 +5635,15 @@ void referenceUpsample(const struct sig_OversamplingDesign* design,
     }
 }
 
-void test_sig_Upsampler_generate_matchesReference(void) {
+void test_sig_filter_Upsampler_generate_matchesReference(void) {
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
             const size_t outputLength = OVERSAMPLING_TEST_LENGTH << numStages;
             struct sig_Status status;
             sig_Status_init(&status);
-            struct sig_Upsampler* upsampler = sig_Upsampler_new(&allocator,
-                oversamplingDesigns[i], (uint8_t) (1 << numStages),
+            struct sig_filter_Upsampler* upsampler = sig_filter_Upsampler_new(
+                &allocator, oversamplingDesigns[i], (uint8_t) (1 << numStages),
                 OVERSAMPLING_TEST_LENGTH, &status);
             fillWithNoise(oversamplingTestInput, OVERSAMPLING_TEST_LENGTH,
                 8);
@@ -5645,7 +5653,7 @@ void test_sig_Upsampler_generate_matchesReference(void) {
                 oversamplingTestExpected);
 
             sig_Status_init(&status);
-            sig_Upsampler_generate(upsampler, oversamplingTestInput,
+            sig_filter_Upsampler_generate(upsampler, oversamplingTestInput,
                 OVERSAMPLING_TEST_LENGTH, oversamplingTestOutput, &status);
 
             TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
@@ -5656,7 +5664,7 @@ void test_sig_Upsampler_generate_matchesReference(void) {
                     oversamplingCaseMessage(i, numStages, "sample", n));
             }
 
-            sig_Upsampler_destroy(&allocator, upsampler);
+            sig_filter_Upsampler_destroy(&allocator, upsampler);
         }
     }
 }
@@ -5664,7 +5672,7 @@ void test_sig_Upsampler_generate_matchesReference(void) {
 // Calculates a downsampler's expected output without using the library's
 // filters. Filters at the higher rate in double precision, and discards every
 // second sample.
-void referenceDownsample(const struct sig_OversamplingDesign* design,
+void referenceDownsample(const struct sig_filter_OversamplingDesign* design,
     size_t numStages, const float* in, size_t length, double* out) {
     double* current = referenceBlocks[0];
     double* next = referenceBlocks[1];
@@ -5697,24 +5705,24 @@ void referenceDownsample(const struct sig_OversamplingDesign* design,
     }
 }
 
-void test_sig_Downsampler_generate_matchesReference(void) {
+void test_sig_filter_Downsampler_generate_matchesReference(void) {
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
             const size_t inputLength = OVERSAMPLING_TEST_LENGTH << numStages;
             struct sig_Status status;
             sig_Status_init(&status);
-            struct sig_Downsampler* downsampler = sig_Downsampler_new(
-                &allocator, oversamplingDesigns[i],
-                (uint8_t) (1 << numStages), OVERSAMPLING_TEST_LENGTH,
-                &status);
+            struct sig_filter_Downsampler* downsampler =
+                sig_filter_Downsampler_new(&allocator, oversamplingDesigns[i],
+                    (uint8_t) (1 << numStages), OVERSAMPLING_TEST_LENGTH,
+                    &status);
             fillWithNoise(oversamplingTestInput, inputLength, 9);
             referenceDownsample(oversamplingDesigns[i], numStages,
                 oversamplingTestInput, OVERSAMPLING_TEST_LENGTH,
                 oversamplingTestExpected);
 
             sig_Status_init(&status);
-            sig_Downsampler_generate(downsampler, oversamplingTestInput,
+            sig_filter_Downsampler_generate(downsampler, oversamplingTestInput,
                 OVERSAMPLING_TEST_LENGTH, oversamplingTestOutput, &status);
 
             TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
@@ -5725,7 +5733,7 @@ void test_sig_Downsampler_generate_matchesReference(void) {
                     oversamplingCaseMessage(i, numStages, "sample", n));
             }
 
-            sig_Downsampler_destroy(&allocator, downsampler);
+            sig_filter_Downsampler_destroy(&allocator, downsampler);
         }
     }
 }
@@ -5745,7 +5753,7 @@ size_t callLengthForCase(size_t caseIdx, size_t callIdx, size_t remaining) {
 
 float oversamplingTestChunkedOutput[OVERSAMPLING_TEST_MAX_LENGTH];
 
-void test_sig_Upsampler_generate_callLengths(void) {
+void test_sig_filter_Upsampler_generate_callLengths(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     fillWithNoise(oversamplingTestInput, OVERSAMPLING_TEST_LENGTH, 10);
@@ -5754,28 +5762,28 @@ void test_sig_Upsampler_generate_callLengths(void) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
             const uint8_t factor = (uint8_t) (1 << numStages);
-            struct sig_Upsampler* upsampler = sig_Upsampler_new(&allocator,
-                oversamplingDesigns[i], factor, OVERSAMPLING_TEST_LENGTH,
-                &status);
-            sig_Upsampler_generate(upsampler, oversamplingTestInput,
+            struct sig_filter_Upsampler* upsampler = sig_filter_Upsampler_new(
+                &allocator, oversamplingDesigns[i], factor,
+                OVERSAMPLING_TEST_LENGTH, &status);
+            sig_filter_Upsampler_generate(upsampler, oversamplingTestInput,
                 OVERSAMPLING_TEST_LENGTH, oversamplingTestOutput, &status);
-            sig_Upsampler_destroy(&allocator, upsampler);
+            sig_filter_Upsampler_destroy(&allocator, upsampler);
 
             for (size_t j = 0; j < NUM_CALL_LENGTH_CASES; j++) {
                 size_t n = 0;
-                upsampler = sig_Upsampler_new(&allocator,
+                upsampler = sig_filter_Upsampler_new(&allocator,
                     oversamplingDesigns[i], factor,
                     CALL_LENGTH_MAX_BLOCK_SIZE, &status);
                 for (size_t callIdx = 0; n < OVERSAMPLING_TEST_LENGTH;
                     callIdx++) {
                     const size_t length = callLengthForCase(j, callIdx,
                         OVERSAMPLING_TEST_LENGTH - n);
-                    sig_Upsampler_generate(upsampler,
+                    sig_filter_Upsampler_generate(upsampler,
                         &oversamplingTestInput[n], length,
                         &oversamplingTestChunkedOutput[n * factor], &status);
                     n += length;
                 }
-                sig_Upsampler_destroy(&allocator, upsampler);
+                sig_filter_Upsampler_destroy(&allocator, upsampler);
 
                 TEST_ASSERT_EQUAL_MEMORY_MESSAGE(oversamplingTestOutput,
                     oversamplingTestChunkedOutput,
@@ -5787,7 +5795,7 @@ void test_sig_Upsampler_generate_callLengths(void) {
     }
 }
 
-void test_sig_Downsampler_generate_callLengths(void) {
+void test_sig_filter_Downsampler_generate_callLengths(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     fillWithNoise(oversamplingTestInput, OVERSAMPLING_TEST_MAX_LENGTH, 11);
@@ -5796,28 +5804,28 @@ void test_sig_Downsampler_generate_callLengths(void) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
             const uint8_t factor = (uint8_t) (1 << numStages);
-            struct sig_Downsampler* downsampler = sig_Downsampler_new(
-                &allocator, oversamplingDesigns[i], factor,
-                OVERSAMPLING_TEST_LENGTH, &status);
-            sig_Downsampler_generate(downsampler, oversamplingTestInput,
+            struct sig_filter_Downsampler* downsampler =
+                sig_filter_Downsampler_new(&allocator, oversamplingDesigns[i],
+                    factor, OVERSAMPLING_TEST_LENGTH, &status);
+            sig_filter_Downsampler_generate(downsampler, oversamplingTestInput,
                 OVERSAMPLING_TEST_LENGTH, oversamplingTestOutput, &status);
-            sig_Downsampler_destroy(&allocator, downsampler);
+            sig_filter_Downsampler_destroy(&allocator, downsampler);
 
             for (size_t j = 0; j < NUM_CALL_LENGTH_CASES; j++) {
                 size_t n = 0;
-                downsampler = sig_Downsampler_new(&allocator,
+                downsampler = sig_filter_Downsampler_new(&allocator,
                     oversamplingDesigns[i], factor,
                     CALL_LENGTH_MAX_BLOCK_SIZE, &status);
                 for (size_t callIdx = 0; n < OVERSAMPLING_TEST_LENGTH;
                     callIdx++) {
                     const size_t length = callLengthForCase(j, callIdx,
                         OVERSAMPLING_TEST_LENGTH - n);
-                    sig_Downsampler_generate(downsampler,
+                    sig_filter_Downsampler_generate(downsampler,
                         &oversamplingTestInput[n * factor], length,
                         &oversamplingTestChunkedOutput[n], &status);
                     n += length;
                 }
-                sig_Downsampler_destroy(&allocator, downsampler);
+                sig_filter_Downsampler_destroy(&allocator, downsampler);
 
                 TEST_ASSERT_EQUAL_MEMORY_MESSAGE(oversamplingTestOutput,
                     oversamplingTestChunkedOutput,
@@ -5829,64 +5837,64 @@ void test_sig_Downsampler_generate_callLengths(void) {
     }
 }
 
-void test_sig_Upsampler_generate_doesNotAllocate(void) {
+void test_sig_filter_Upsampler_generate_doesNotAllocate(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     fillWithNoise(oversamplingTestInput, 48, 12);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         countingAllocator_reset(0);
-        struct sig_Upsampler* upsampler = sig_Upsampler_new(
+        struct sig_filter_Upsampler* upsampler = sig_filter_Upsampler_new(
             &countingAllocator, oversamplingDesigns[i], 16, 48, &status);
         TEST_ASSERT_NOT_NULL(upsampler);
         countingAllocator_reset(0);
 
         for (size_t j = 0; j < 100; j++) {
-            sig_Upsampler_generate(upsampler, oversamplingTestInput, 48,
+            sig_filter_Upsampler_generate(upsampler, oversamplingTestInput, 48,
                 oversamplingTestOutput, &status);
         }
 
         TEST_ASSERT_EQUAL_size_t(0, countingAllocator_numRequests);
         TEST_ASSERT_EQUAL_size_t(0, countingAllocator_numFrees);
-        sig_Upsampler_destroy(&countingAllocator, upsampler);
+        sig_filter_Upsampler_destroy(&countingAllocator, upsampler);
     }
 }
 
-void test_sig_Downsampler_generate_doesNotAllocate(void) {
+void test_sig_filter_Downsampler_generate_doesNotAllocate(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     fillWithNoise(oversamplingTestInput, 16 * 48, 13);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         countingAllocator_reset(0);
-        struct sig_Downsampler* downsampler = sig_Downsampler_new(
+        struct sig_filter_Downsampler* downsampler = sig_filter_Downsampler_new(
             &countingAllocator, oversamplingDesigns[i], 16, 48, &status);
         TEST_ASSERT_NOT_NULL(downsampler);
         countingAllocator_reset(0);
 
         for (size_t j = 0; j < 100; j++) {
-            sig_Downsampler_generate(downsampler, oversamplingTestInput, 48,
-                oversamplingTestOutput, &status);
+            sig_filter_Downsampler_generate(downsampler, oversamplingTestInput,
+                48, oversamplingTestOutput, &status);
         }
 
         TEST_ASSERT_EQUAL_size_t(0, countingAllocator_numRequests);
         TEST_ASSERT_EQUAL_size_t(0, countingAllocator_numFrees);
-        sig_Downsampler_destroy(&countingAllocator, downsampler);
+        sig_filter_Downsampler_destroy(&countingAllocator, downsampler);
     }
 }
 
-void test_sig_Upsampler_generate_exceedsCapacity(void) {
+void test_sig_filter_Upsampler_generate_exceedsCapacity(void) {
     struct sig_Status status;
     fillWithNoise(oversamplingTestInput, 49, 14);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         sig_Status_init(&status);
-        struct sig_Upsampler* upsampler = sig_Upsampler_new(&allocator,
-            oversamplingDesigns[i], 4, 48, &status);
+        struct sig_filter_Upsampler* upsampler = sig_filter_Upsampler_new(
+            &allocator, oversamplingDesigns[i], 4, 48, &status);
         sig_fillWithValue(oversamplingTestOutput, 4 * 49, 123.0f);
 
         sig_Status_init(&status);
-        sig_Upsampler_generate(upsampler, oversamplingTestInput, 49,
+        sig_filter_Upsampler_generate(upsampler, oversamplingTestInput, 49,
             oversamplingTestOutput, &status);
 
         TEST_ASSERT_EQUAL(SIG_ERROR_EXCEEDS_CAPACITY, status.result);
@@ -5894,22 +5902,22 @@ void test_sig_Upsampler_generate_exceedsCapacity(void) {
             TEST_ASSERT_EQUAL_FLOAT(123.0f, oversamplingTestOutput[n]);
         }
 
-        sig_Upsampler_destroy(&allocator, upsampler);
+        sig_filter_Upsampler_destroy(&allocator, upsampler);
     }
 }
 
-void test_sig_Downsampler_generate_exceedsCapacity(void) {
+void test_sig_filter_Downsampler_generate_exceedsCapacity(void) {
     struct sig_Status status;
     fillWithNoise(oversamplingTestInput, 4 * 49, 15);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         sig_Status_init(&status);
-        struct sig_Downsampler* downsampler = sig_Downsampler_new(&allocator,
-            oversamplingDesigns[i], 4, 48, &status);
+        struct sig_filter_Downsampler* downsampler = sig_filter_Downsampler_new(
+            &allocator, oversamplingDesigns[i], 4, 48, &status);
         sig_fillWithValue(oversamplingTestOutput, 49, 123.0f);
 
         sig_Status_init(&status);
-        sig_Downsampler_generate(downsampler, oversamplingTestInput, 49,
+        sig_filter_Downsampler_generate(downsampler, oversamplingTestInput, 49,
             oversamplingTestOutput, &status);
 
         TEST_ASSERT_EQUAL(SIG_ERROR_EXCEEDS_CAPACITY, status.result);
@@ -5917,11 +5925,11 @@ void test_sig_Downsampler_generate_exceedsCapacity(void) {
             TEST_ASSERT_EQUAL_FLOAT(123.0f, oversamplingTestOutput[n]);
         }
 
-        sig_Downsampler_destroy(&allocator, downsampler);
+        sig_filter_Downsampler_destroy(&allocator, downsampler);
     }
 }
 
-void test_sig_Oversampler_init_resetsState(void) {
+void test_sig_filter_Oversampler_init_resetsState(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     float* noise = oversamplingTestInput;
@@ -5935,24 +5943,26 @@ void test_sig_Oversampler_init_resetsState(void) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
             const uint8_t factor = (uint8_t) (1 << numStages);
-            struct sig_Oversampler* freshOversampler = sig_Oversampler_new(
-                &allocator, oversamplingDesigns[i], factor, 48, &status);
-            struct sig_Oversampler* usedOversampler = sig_Oversampler_new(
-                &allocator, oversamplingDesigns[i], factor, 48, &status);
+            struct sig_filter_Oversampler* freshOversampler =
+                sig_filter_Oversampler_new(&allocator, oversamplingDesigns[i],
+                    factor, 48, &status);
+            struct sig_filter_Oversampler* usedOversampler =
+                sig_filter_Oversampler_new(&allocator, oversamplingDesigns[i],
+                    factor, 48, &status);
             oversampleSignal(freshOversampler, signal,
                 OVERSAMPLING_TEST_LENGTH, 48, NULL, expected);
             oversampleSignal(usedOversampler, noise,
                 OVERSAMPLING_TEST_LENGTH, 7, NULL, actual);
 
-            sig_Oversampler_init(usedOversampler);
+            sig_filter_Oversampler_init(usedOversampler);
             oversampleSignal(usedOversampler, signal,
                 OVERSAMPLING_TEST_LENGTH, 48, NULL, actual);
 
             TEST_ASSERT_EQUAL_MEMORY_MESSAGE(expected, actual,
                 OVERSAMPLING_TEST_LENGTH * sizeof(float),
                 oversamplingCaseMessage(i, numStages, "block size", 48));
-            sig_Oversampler_destroy(&allocator, freshOversampler);
-            sig_Oversampler_destroy(&allocator, usedOversampler);
+            sig_filter_Oversampler_destroy(&allocator, freshOversampler);
+            sig_filter_Oversampler_destroy(&allocator, usedOversampler);
         }
     }
 }
@@ -5983,7 +5993,7 @@ size_t countSubnormalSamples(const float* buffer, size_t length) {
     return count;
 }
 
-void test_sig_Oversampler_iirSilenceReachesZero(void) {
+void test_sig_filter_Oversampler_iirSilenceReachesZero(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     fillWithNoise(silenceTestInput, SILENCE_TEST_NOISE_LENGTH, 18);
@@ -5999,9 +6009,10 @@ void test_sig_Oversampler_iirSilenceReachesZero(void) {
             numStages++) {
             for (size_t j = 0; j < NUM_SILENCE_TEST_BLOCK_SIZES; j++) {
                 const size_t blockSize = silenceTestBlockSizes[j];
-                struct sig_Oversampler* oversampler = sig_Oversampler_new(
-                    &allocator, oversamplingDesigns[i],
-                    (uint8_t) (1 << numStages), blockSize, &status);
+                struct sig_filter_Oversampler* oversampler =
+                    sig_filter_Oversampler_new(&allocator,
+                        oversamplingDesigns[i], (uint8_t) (1 << numStages),
+                        blockSize, &status);
 
                 oversampleSignal(oversampler, silenceTestInput,
                     SILENCE_TEST_LENGTH, blockSize, NULL, silenceTestOutput);
@@ -6020,7 +6031,7 @@ void test_sig_Oversampler_iirSilenceReachesZero(void) {
                         oversamplingCaseMessage(i, numStages, "sample", n));
                 }
 
-                sig_Oversampler_destroy(&allocator, oversampler);
+                sig_filter_Oversampler_destroy(&allocator, oversampler);
             }
         }
     }
@@ -6048,16 +6059,17 @@ void test_dftBinMagnitude_knownSine(void) {
 float measurementInput[MEASUREMENT_MAX_LENGTH];
 float measurementOutput[MEASUREMENT_MAX_LENGTH];
 
-void test_sig_Oversampler_passbandRipple(void) {
+void test_sig_filter_Oversampler_passbandRipple(void) {
     struct sig_Status status;
     sig_Status_init(&status);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Oversampler* oversampler = sig_Oversampler_new(
-                &allocator, oversamplingDesigns[i],
-                (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE, &status);
+            struct sig_filter_Oversampler* oversampler =
+                sig_filter_Oversampler_new(&allocator, oversamplingDesigns[i],
+                    (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE,
+                    &status);
 
             for (size_t j = 0; j < NUM_PASSBAND_BINS; j++) {
                 double gain = measureRoundTripGain(oversampler,
@@ -6069,7 +6081,7 @@ void test_sig_Oversampler_passbandRipple(void) {
                         "round-trip gain in dB", gain));
             }
 
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 }
@@ -6078,15 +6090,15 @@ void test_sig_Oversampler_passbandRipple(void) {
 
 const size_t rejectionBins[NUM_REJECTION_BINS] = {107, 211, 331, 419};
 
-void test_sig_Upsampler_imageRejection(void) {
+void test_sig_filter_Upsampler_imageRejection(void) {
     struct sig_Status status;
     sig_Status_init(&status);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Upsampler* upsampler = sig_Upsampler_new(&allocator,
-                oversamplingDesigns[i], (uint8_t) (1 << numStages),
+            struct sig_filter_Upsampler* upsampler = sig_filter_Upsampler_new(
+                &allocator, oversamplingDesigns[i], (uint8_t) (1 << numStages),
                 MEASUREMENT_BLOCK_SIZE, &status);
 
             for (size_t j = 0; j < NUM_REJECTION_BINS; j++) {
@@ -6098,21 +6110,22 @@ void test_sig_Upsampler_imageRejection(void) {
                         "worst image in dB", image));
             }
 
-            sig_Upsampler_destroy(&allocator, upsampler);
+            sig_filter_Upsampler_destroy(&allocator, upsampler);
         }
     }
 }
 
-void test_sig_Downsampler_aliasRejection(void) {
+void test_sig_filter_Downsampler_aliasRejection(void) {
     struct sig_Status status;
     sig_Status_init(&status);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Downsampler* downsampler = sig_Downsampler_new(
-                &allocator, oversamplingDesigns[i],
-                (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE, &status);
+            struct sig_filter_Downsampler* downsampler =
+                sig_filter_Downsampler_new(&allocator, oversamplingDesigns[i],
+                    (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE,
+                    &status);
 
             for (size_t j = 0; j < NUM_REJECTION_BINS; j++) {
                 double alias = measureWorstAlias(downsampler,
@@ -6123,21 +6136,22 @@ void test_sig_Downsampler_aliasRejection(void) {
                         "worst alias in dB", alias));
             }
 
-            sig_Downsampler_destroy(&allocator, downsampler);
+            sig_filter_Downsampler_destroy(&allocator, downsampler);
         }
     }
 }
 
-void test_sig_Oversampler_latency(void) {
+void test_sig_filter_Oversampler_latency(void) {
     struct sig_Status status;
     sig_Status_init(&status);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Oversampler* oversampler = sig_Oversampler_new(
-                &allocator, oversamplingDesigns[i],
-                (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE, &status);
+            struct sig_filter_Oversampler* oversampler =
+                sig_filter_Oversampler_new(&allocator, oversamplingDesigns[i],
+                    (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE,
+                    &status);
 
             double centroid = measureLatency(oversampler, measurementInput,
                 measurementOutput);
@@ -6168,21 +6182,22 @@ void test_sig_Oversampler_latency(void) {
                     "centroid of the downsampler's impulse response",
                     downsamplerCentroid));
 
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 }
 
-void test_sig_Oversampler_aliasSweep(void) {
+void test_sig_filter_Oversampler_aliasSweep(void) {
     struct sig_Status status;
     sig_Status_init(&status);
 
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            struct sig_Oversampler* oversampler = sig_Oversampler_new(
-                &allocator, oversamplingDesigns[i],
-                (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE, &status);
+            struct sig_filter_Oversampler* oversampler =
+                sig_filter_Oversampler_new(&allocator, oversamplingDesigns[i],
+                    (uint8_t) (1 << numStages), MEASUREMENT_BLOCK_SIZE,
+                    &status);
 
             double alias = measureAliasSweep(oversampler, saturateBlock,
                 measurementInput, measurementOutput);
@@ -6192,7 +6207,7 @@ void test_sig_Oversampler_aliasSweep(void) {
                 oversamplingMeasurementMessage(i, numStages,
                     "worst alias in dB", alias));
 
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 }
@@ -6208,7 +6223,7 @@ void test_sig_dsp_SoftClip_matchesSoftClipFunction(void) {
     fillWithNoise(in, 4 * blockSize, 19);
     for (size_t n = 0; n < 4 * blockSize; n++) {
         in[n] *= 2.0f;
-        expected[n] = sig_softClip(in[n], 0.5f);
+        expected[n] = sig_shape_softClip(in[n], 0.5f);
     }
 
     for (size_t n = 0; n < 4 * blockSize; n += blockSize) {
@@ -6246,7 +6261,7 @@ void processWithSoftClip(void* signal, const float* in, size_t length,
     const size_t blockSize = softClip->signal.audioSettings->blockSize;
 
     if (softClip->oversampler != NULL) {
-        sig_Oversampler_init(softClip->oversampler);
+        sig_filter_Oversampler_init(softClip->oversampler);
     }
 
     for (size_t n = 0; n < length; n += blockSize) {
@@ -6308,7 +6323,7 @@ float softClipBlockThreshold = 0.5f;
 
 void softClipBlock(float* block, size_t length) {
     for (size_t i = 0; i < length; i++) {
-        block[i] = sig_softClip(block[i], softClipBlockThreshold);
+        block[i] = sig_shape_softClip(block[i], softClipBlockThreshold);
     }
 }
 
@@ -6328,9 +6343,9 @@ void test_sig_dsp_SoftClip_newOversampled_matchesOversampler(void) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
             const uint8_t factor = (uint8_t) (1 << numStages);
-            struct sig_Oversampler* oversampler = sig_Oversampler_new(
-                &allocator, oversamplingDesigns[i], factor,
-                MEASUREMENT_BLOCK_SIZE, &status);
+            struct sig_filter_Oversampler* oversampler =
+                sig_filter_Oversampler_new(&allocator, oversamplingDesigns[i],
+                    factor, MEASUREMENT_BLOCK_SIZE, &status);
             struct sig_dsp_SoftClip* softClip =
                 sig_dsp_SoftClip_newOversampled(&allocator,
                     measurementContext, oversamplingDesigns[i], factor,
@@ -6338,7 +6353,7 @@ void test_sig_dsp_SoftClip_newOversampled_matchesOversampler(void) {
 
             for (size_t j = 0; j < NUM_SOFT_CLIP_THRESHOLDS; j++) {
                 softClipBlockThreshold = softClipThresholds[j];
-                sig_Oversampler_init(oversampler);
+                sig_filter_Oversampler_init(oversampler);
                 oversampleSignal(oversampler, in, MEASUREMENT_LENGTH,
                     MEASUREMENT_BLOCK_SIZE, softClipBlock, expected);
 
@@ -6352,7 +6367,7 @@ void test_sig_dsp_SoftClip_newOversampled_matchesOversampler(void) {
             }
 
             sig_dsp_SoftClip_destroy(&allocator, softClip);
-            sig_Oversampler_destroy(&allocator, oversampler);
+            sig_filter_Oversampler_destroy(&allocator, oversampler);
         }
     }
 
@@ -6410,7 +6425,7 @@ void test_sig_SignalContext_newOversampled_reportsFailedAllocation(void) {
 }
 
 void* newOversampledSoftClip(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
     (void) maxBlockSize;
 
@@ -6515,7 +6530,7 @@ void test_sig_dsp_Downsample_new_rejectsInvalidArguments(void) {
 // SoftClip placed between an Upsample and a Downsample Signal.
 void testAssertRegionMatchesOversampledSoftClip(size_t designIdx,
     size_t numStages, float threshold) {
-    const struct sig_OversamplingDesign* design =
+    const struct sig_filter_OversamplingDesign* design =
         oversamplingDesigns[designIdx];
     const uint8_t factor = (uint8_t) (1 << numStages);
     float* in = measurementInput;
@@ -6550,7 +6565,7 @@ void testAssertRegionMatchesOversampledSoftClip(size_t designIdx,
 
     for (size_t n = 0; n < MEASUREMENT_LENGTH; n += MEASUREMENT_BLOCK_SIZE) {
         upsample->inputs.source = &in[n];
-        sig_dsp_evaluateSignals(signals);
+        sig_evaluateSignals(signals);
         for (size_t j = 0; j < MEASUREMENT_BLOCK_SIZE; j++) {
             actual[n + j] = FLOAT_ARRAY(downsample->outputs.main)[j];
         }
@@ -6596,7 +6611,7 @@ void test_sig_dsp_oversampledRegion_matchesOversampledSoftClip(void) {
 struct sig_SignalContext* boundaryTestOversampledContext;
 
 void* newUpsampleSignal(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
     (void) factor;
     (void) maxBlockSize;
@@ -6610,7 +6625,7 @@ void destroyUpsampleSignal(struct sig_Allocator* allocator, void* object) {
 }
 
 void* newDownsampleSignal(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
     (void) factor;
     (void) maxBlockSize;
@@ -6679,7 +6694,7 @@ void test_sig_dsp_oversampledRegion_unconnectedInputsAreSilent(void) {
 // Returns the number of bytes that a constructor allocates.
 size_t countRequestedBytes(OversamplingConstructor construct,
     OversamplingDestructor destroy,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize) {
     struct sig_Status status;
     sig_Status_init(&status);
@@ -6702,7 +6717,7 @@ void test_sig_dsp_boundarySignals_allocateForBaseBlockSize(void) {
     for (size_t i = 0; i < NUM_OVERSAMPLING_DESIGNS; i++) {
         for (size_t numStages = 1; numStages <= sig_OVERSAMPLING_MAX_STAGES;
             numStages++) {
-            const struct sig_OversamplingDesign* design =
+            const struct sig_filter_OversamplingDesign* design =
                 oversamplingDesigns[i];
             const uint8_t factor = (uint8_t) (1 << numStages);
             boundaryTestOversampledContext =
@@ -6775,7 +6790,7 @@ struct sig_test_Amplifier_Outputs {
 
 // Scales and offsets a signal.
 struct sig_test_Amplifier {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_test_Amplifier_Inputs inputs;
     struct sig_test_Amplifier_Parameters parameters;
     struct sig_test_Amplifier_Outputs outputs;
@@ -6784,7 +6799,7 @@ struct sig_test_Amplifier {
 extern const struct sig_spec_Signal sig_test_Amplifier_spec;
 
 void sig_test_Amplifier_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_test_Amplifier_spec);
+    sig_Signal_init(signal, context, &sig_test_Amplifier_spec);
 }
 
 void sig_test_Amplifier_generate(void* signal) {
@@ -6821,7 +6836,7 @@ const struct sig_spec_Signal sig_test_Amplifier_spec = {
 };
 
 struct sig_test_Amplifier* newAmplifier(void) {
-    return sig_spec_newSignal(&allocator, context, &sig_test_Amplifier_spec,
+    return sig_Signal_new(&allocator, context, &sig_test_Amplifier_spec,
         NULL);
 }
 
@@ -6830,10 +6845,10 @@ void testAssertBlockContainsValueOnly(float expected, float_array_ptr actual) {
         audioSettings->blockSize);
 }
 
-void test_sig_spec_newSignal_setsDefaults(void) {
+void test_sig_Signal_new_setsDefaults(void) {
     struct sig_Status status;
     sig_Status_init(&status);
-    struct sig_test_Amplifier* amplifier = sig_spec_newSignal(&allocator,
+    struct sig_test_Amplifier* amplifier = sig_Signal_new(&allocator,
         context, &sig_test_Amplifier_spec, &status);
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
 
@@ -6849,10 +6864,10 @@ void test_sig_spec_newSignal_setsDefaults(void) {
     testAssertBlockContainsValueOnly(2.25f, amplifier->outputs.main);
 }
 
-void test_sig_spec_newSignal_setsDefaultsOfEveryType(void) {
+void test_sig_Signal_new_setsDefaultsOfEveryType(void) {
     for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
         const struct sig_spec_Signal* spec = sig_dsp_vocabulary.entries[i].spec;
-        void* signal = sig_spec_newSignal(&allocator, context, spec, NULL);
+        void* signal = sig_Signal_new(&allocator, context, spec, NULL);
 
         for (size_t j = 0; j < spec->numInputs; j++) {
             const struct sig_spec_Port* input = &spec->inputs[j];
@@ -6868,17 +6883,17 @@ void test_sig_spec_newSignal_setsDefaultsOfEveryType(void) {
                 message);
         }
 
-        sig_spec_destroySignal(&allocator, signal);
+        sig_Signal_destroy(&allocator, signal);
     }
 }
 
-void test_sig_spec_destroySignal_freesSignalAndOutputs(void) {
+void test_sig_Signal_destroy_freesSignalAndOutputs(void) {
     struct sig_Status status;
     countingAllocator_reset(0);
-    void* amplifier = sig_spec_newSignal(&countingAllocator, context,
+    void* amplifier = sig_Signal_new(&countingAllocator, context,
         &sig_test_Amplifier_spec, &status);
 
-    sig_spec_destroySignal(&countingAllocator, amplifier);
+    sig_Signal_destroy(&countingAllocator, amplifier);
 
     // The Signal's struct and its two outputs.
     TEST_ASSERT_EQUAL_size_t(3, countingAllocator_numAllocations);
@@ -6898,7 +6913,7 @@ void test_sig_dsp_Oscillator_destroy_freesSignalAndOutputs(void) {
     TEST_ASSERT_EQUAL_size_t(6, countingAllocator_numFrees);
 }
 
-void test_sig_spec_newSignal_reportsFailedAllocations(void) {
+void test_sig_Signal_new_reportsFailedAllocations(void) {
     // The Signal's struct and its two outputs.
     const size_t numRequests = 3;
 
@@ -6907,7 +6922,7 @@ void test_sig_spec_newSignal_reportsFailedAllocations(void) {
         sig_Status_init(&status);
         countingAllocator_reset(i);
 
-        TEST_ASSERT_NULL(sig_spec_newSignal(&countingAllocator, context,
+        TEST_ASSERT_NULL(sig_Signal_new(&countingAllocator, context,
             &sig_test_Amplifier_spec, &status));
         TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
         TEST_ASSERT_EQUAL_size_t(i - 1, countingAllocator_numAllocations);
@@ -6947,13 +6962,13 @@ void test_sig_dsp_vocabulary_createsAndDestroysEveryType(void) {
         struct sig_Status status;
         countingAllocator_reset(0);
 
-        void* signal = sig_spec_newSignal(&countingAllocator, context, spec,
+        void* signal = sig_Signal_new(&countingAllocator, context, spec,
             &status);
         TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result,
             spec->name);
         TEST_ASSERT_NOT_NULL_MESSAGE(signal, spec->name);
 
-        sig_spec_destroySignal(&countingAllocator, signal);
+        sig_Signal_destroy(&countingAllocator, signal);
         TEST_ASSERT_EQUAL_size_t_MESSAGE(countingAllocator_numAllocations,
             countingAllocator_numFrees, spec->name);
     }
@@ -6962,9 +6977,9 @@ void test_sig_dsp_vocabulary_createsAndDestroysEveryType(void) {
 void test_sig_dsp_vocabulary_everyTypeGeneratesFiniteDefaultOutput(void) {
     for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
         const struct sig_spec_Signal* spec = sig_dsp_vocabulary.entries[i].spec;
-        void* signal = sig_spec_newSignal(&allocator, context, spec, NULL);
+        void* signal = sig_Signal_new(&allocator, context, spec, NULL);
 
-        ((struct sig_dsp_Signal*) signal)->generate(signal);
+        ((struct sig_Signal*) signal)->generate(signal);
 
         for (size_t j = 0; j < spec->numOutputs; j++) {
             const struct sig_spec_Port* output = &spec->outputs[j];
@@ -6978,16 +6993,16 @@ void test_sig_dsp_vocabulary_everyTypeGeneratesFiniteDefaultOutput(void) {
             }
         }
 
-        sig_spec_destroySignal(&allocator, signal);
+        sig_Signal_destroy(&allocator, signal);
     }
 }
 
-void test_sig_dsp_Signal_set(void) {
+void test_sig_Signal_set(void) {
     struct sig_Status status;
     struct sig_test_Amplifier* amplifier = newAmplifier();
 
     sig_Status_init(&status);
-    sig_dsp_Signal_set(amplifier, "offset", 0.5f, &status);
+    sig_Signal_set(amplifier, "offset", 0.5f, &status);
 
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
     amplifier->signal.generate(amplifier);
@@ -7003,11 +7018,11 @@ void setAndAssertResult(enum sig_Result expected, void* signal,
     const char* name) {
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_dsp_Signal_set(signal, name, 42.0f, &status);
+    sig_Signal_set(signal, name, 42.0f, &status);
     TEST_ASSERT_EQUAL_MESSAGE(expected, status.result, name);
 }
 
-void test_sig_dsp_Signal_set_rejectsInvalidArguments(void) {
+void test_sig_Signal_set_rejectsInvalidArguments(void) {
     struct sig_test_Amplifier* amplifier = newAmplifier();
     // This input is audio rate.
     setAndAssertResult(SIG_ERROR_INVALID_ARGUMENT, amplifier, "gain");
@@ -7020,20 +7035,20 @@ void test_sig_dsp_Signal_set_rejectsInvalidArguments(void) {
         "offset");
 }
 
-void test_sig_dsp_Signal_set_reportsMissingName(void) {
+void test_sig_Signal_set_reportsMissingName(void) {
     struct sig_test_Amplifier* amplifier = newAmplifier();
     setAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, amplifier, "missing");
     // This is the name of an output.
     setAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, amplifier, "main");
 }
 
-void test_sig_dsp_Signal_connect(void) {
+void test_sig_Signal_connect(void) {
     struct sig_Status status;
     struct sig_test_Amplifier* source = newAmplifier();
     struct sig_test_Amplifier* reader = newAmplifier();
 
     sig_Status_init(&status);
-    sig_dsp_Signal_connect(source, "inverted", reader, "source", &status);
+    sig_Signal_connect(source, "inverted", reader, "source", &status);
 
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
     source->parameters.offset = 2.0f;
@@ -7046,11 +7061,11 @@ void connectAndAssertResult(enum sig_Result expected, void* source,
     const char* outputName, void* reader, const char* inputName) {
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_dsp_Signal_connect(source, outputName, reader, inputName, &status);
+    sig_Signal_connect(source, outputName, reader, inputName, &status);
     TEST_ASSERT_EQUAL(expected, status.result);
 }
 
-void test_sig_dsp_Signal_connect_rejectsInvalidArguments(void) {
+void test_sig_Signal_connect_rejectsInvalidArguments(void) {
     struct sig_test_Amplifier* source = newAmplifier();
     struct sig_test_Amplifier* reader = newAmplifier();
     // This parameter is control rate.
@@ -7067,7 +7082,7 @@ void test_sig_dsp_Signal_connect_rejectsInvalidArguments(void) {
     testAssertBlockContainsValueOnly(0.25f, reader->outputs.main);
 }
 
-void test_sig_dsp_Signal_connect_reportsMissingName(void) {
+void test_sig_Signal_connect_reportsMissingName(void) {
     struct sig_test_Amplifier* source = newAmplifier();
     struct sig_test_Amplifier* reader = newAmplifier();
     connectAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, source, "missing",
@@ -7082,7 +7097,7 @@ void test_sig_dsp_Signal_connect_reportsMissingName(void) {
 void setAndAssertSuccess(void* signal, const char* name, float value) {
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_dsp_Signal_set(signal, name, value, &status);
+    sig_Signal_set(signal, name, value, &status);
     TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, name);
 }
 
@@ -7090,7 +7105,7 @@ void connectAndAssertSuccess(void* source, const char* outputName, void* reader,
     const char* inputName) {
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_dsp_Signal_connect(source, outputName, reader, inputName, &status);
+    sig_Signal_connect(source, outputName, reader, inputName, &status);
     TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, inputName);
 }
 
@@ -7640,7 +7655,7 @@ void test_sig_dsp_EMA_unconnectedSourceIsSilent(void) {
 void generateAndAssertLastSample(float expected, size_t numBlocks,
     void* signal, float_array_ptr output) {
     for (size_t i = 0; i < numBlocks; i++) {
-        ((struct sig_dsp_Signal*) signal)->generate(signal);
+        ((struct sig_Signal*) signal)->generate(signal);
     }
 
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, expected,
@@ -7734,7 +7749,7 @@ void generateAndAssertTriggerAt(size_t index, void* signal,
         audioSettings);
     FLOAT_ARRAY(expected)[index] = 1.0f;
 
-    ((struct sig_dsp_Signal*) signal)->generate(signal);
+    ((struct sig_Signal*) signal)->generate(signal);
 
     TEST_ASSERT_EQUAL_FLOAT_ARRAY(FLOAT_ARRAY(expected), FLOAT_ARRAY(output),
         audioSettings->blockSize);
@@ -8195,7 +8210,7 @@ void test_sig_dsp_ClockDetector_unconnectedSourceIsSilent(void) {
 
 void generateAndAssertPulses(size_t expectedNumPulses,
     size_t expectedNumHighSamples, void* signal, float_array_ptr output) {
-    ((struct sig_dsp_Signal*) signal)->generate(signal);
+    ((struct sig_Signal*) signal)->generate(signal);
 
     const size_t blockSize = audioSettings->blockSize;
     size_t numPulses = 0;
@@ -8795,7 +8810,7 @@ void generateAndAssertEOC(size_t samplesPerCycle, void* signal,
     const size_t blockSize = audioSettings->blockSize;
 
     for (size_t block = 0; block < 4; block++) {
-        ((struct sig_dsp_Signal*) signal)->generate(signal);
+        ((struct sig_Signal*) signal)->generate(signal);
         for (size_t i = 0; i < blockSize; i++) {
             size_t sample = block * blockSize + i;
             bool startsCycle = sample > 0 && sample % samplesPerCycle == 0;
@@ -8881,7 +8896,7 @@ void generateAndAssertCyclesPerSecond(size_t expected, void* signal,
     size_t numCycles = 0;
 
     for (size_t block = 0; block < numBlocks; block++) {
-        ((struct sig_dsp_Signal*) signal)->generate(signal);
+        ((struct sig_Signal*) signal)->generate(signal);
         for (size_t i = 0; i < audioSettings->blockSize; i++) {
             numCycles += FLOAT_ARRAY(eoc)[i] > 0.0f;
         }
@@ -9048,7 +9063,7 @@ void test_sig_dsp_TiltEQ_negativeGainBoostsLows(void) {
 
 struct sig_dsp_OnePole* newOnePole(const struct sig_spec_Signal* spec,
     float frequency) {
-    struct sig_dsp_OnePole* filter = sig_spec_newSignal(&allocator, context,
+    struct sig_dsp_OnePole* filter = sig_Signal_new(&allocator, context,
         spec, NULL);
     filter->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, frequency);
@@ -9087,7 +9102,7 @@ void generateAndAssertSineLevel(float expected, float frequency,
     float sum = 0.0f;
     for (size_t block = 0; block < numBlocks * 2; block++) {
         sine->signal.generate(sine);
-        ((struct sig_dsp_Signal*) filter)->generate(filter);
+        ((struct sig_Signal*) filter)->generate(filter);
         for (size_t i = 0; block >= numBlocks && i < blockSize; i++) {
             float sample = FLOAT_ARRAY(output)[i] / level;
             sum += sample * sample;
@@ -9282,7 +9297,7 @@ void generateAndAssertScaledOscillator(void* oscillator,
     connectAndAssertSuccess(oscillator, "main", reader, "source");
     connectAndAssertSuccess(oscillator, "eoc", reader, "gain");
 
-    ((struct sig_dsp_Signal*) oscillator)->generate(oscillator);
+    ((struct sig_Signal*) oscillator)->generate(oscillator);
 
     // Each cycle is 48 samples long.
     float_array_ptr out = reader->inputs.source;
@@ -10216,7 +10231,7 @@ void test_sig_dsp_Chorus_spec(void) {
 
 
 void initAndAssertSilence(void* signal, const char* outputName) {
-    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    struct sig_Signal* self = (struct sig_Signal*) signal;
     struct sig_test_Amplifier* reader = newAmplifier();
     connectAndAssertSuccess(signal, outputName, reader, "source");
     sig_fillWithValue(reader->inputs.source, audioSettings->blockSize, 1.0f);
@@ -10372,7 +10387,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator);
     RUN_TEST(test_sig_Buffer);
     RUN_TEST(test_sig_BufferView);
-    RUN_TEST(test_sig_linearXFade);
+    RUN_TEST(test_sig_mix_linearXFade);
     RUN_TEST(test_sig_DelayLine_linearComb_fractionalDelay);
     RUN_TEST(test_sig_DelayLine_linearComb_feedback);
     RUN_TEST(test_sig_DelayLine_cubicReadAt_interpolatesSamples);
@@ -10413,7 +10428,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_List_noList);
     RUN_TEST(test_sig_dsp_DCBlock_AC);
     RUN_TEST(test_sig_dsp_DCBlock_DC);
-    RUN_TEST(test_sig_softClip);
+    RUN_TEST(test_sig_shape_softClip);
     RUN_TEST(test_sig_dsp_SoftClip);
     RUN_TEST(test_sig_filter_svf_shapes);
     RUN_TEST(test_sig_filter_SVF_generate);
@@ -10486,29 +10501,29 @@ int main(void) {
     RUN_TEST(test_sig_filter_halfbandIIR_interpolate_matchesTransferFunction);
     RUN_TEST(test_sig_filter_halfbandIIR_decimate_matchesTransferFunction);
     RUN_TEST(test_sig_filter_halfbandIIR_perSampleCalls);
-    RUN_TEST(test_sig_OversamplingDesign_new_hasEmptyStages);
-    RUN_TEST(test_sig_Upsampler_new_rejectsInvalidArguments);
-    RUN_TEST(test_sig_Upsampler_new_reportsFailedAllocation);
-    RUN_TEST(test_sig_Downsampler_new_rejectsInvalidArguments);
-    RUN_TEST(test_sig_Downsampler_new_reportsFailedAllocation);
-    RUN_TEST(test_sig_Oversampler_new_rejectsInvalidArguments);
-    RUN_TEST(test_sig_Oversampler_new_reportsFailedAllocation);
-    RUN_TEST(test_sig_Upsampler_generate_matchesReference);
-    RUN_TEST(test_sig_Downsampler_generate_matchesReference);
-    RUN_TEST(test_sig_Upsampler_generate_callLengths);
-    RUN_TEST(test_sig_Downsampler_generate_callLengths);
-    RUN_TEST(test_sig_Upsampler_generate_doesNotAllocate);
-    RUN_TEST(test_sig_Downsampler_generate_doesNotAllocate);
-    RUN_TEST(test_sig_Upsampler_generate_exceedsCapacity);
-    RUN_TEST(test_sig_Downsampler_generate_exceedsCapacity);
-    RUN_TEST(test_sig_Oversampler_init_resetsState);
-    RUN_TEST(test_sig_Oversampler_iirSilenceReachesZero);
+    RUN_TEST(test_sig_filter_OversamplingDesign_new_hasEmptyStages);
+    RUN_TEST(test_sig_filter_Upsampler_new_rejectsInvalidArguments);
+    RUN_TEST(test_sig_filter_Upsampler_new_reportsFailedAllocation);
+    RUN_TEST(test_sig_filter_Downsampler_new_rejectsInvalidArguments);
+    RUN_TEST(test_sig_filter_Downsampler_new_reportsFailedAllocation);
+    RUN_TEST(test_sig_filter_Oversampler_new_rejectsInvalidArguments);
+    RUN_TEST(test_sig_filter_Oversampler_new_reportsFailedAllocation);
+    RUN_TEST(test_sig_filter_Upsampler_generate_matchesReference);
+    RUN_TEST(test_sig_filter_Downsampler_generate_matchesReference);
+    RUN_TEST(test_sig_filter_Upsampler_generate_callLengths);
+    RUN_TEST(test_sig_filter_Downsampler_generate_callLengths);
+    RUN_TEST(test_sig_filter_Upsampler_generate_doesNotAllocate);
+    RUN_TEST(test_sig_filter_Downsampler_generate_doesNotAllocate);
+    RUN_TEST(test_sig_filter_Upsampler_generate_exceedsCapacity);
+    RUN_TEST(test_sig_filter_Downsampler_generate_exceedsCapacity);
+    RUN_TEST(test_sig_filter_Oversampler_init_resetsState);
+    RUN_TEST(test_sig_filter_Oversampler_iirSilenceReachesZero);
     RUN_TEST(test_dftBinMagnitude_knownSine);
-    RUN_TEST(test_sig_Oversampler_passbandRipple);
-    RUN_TEST(test_sig_Upsampler_imageRejection);
-    RUN_TEST(test_sig_Downsampler_aliasRejection);
-    RUN_TEST(test_sig_Oversampler_latency);
-    RUN_TEST(test_sig_Oversampler_aliasSweep);
+    RUN_TEST(test_sig_filter_Oversampler_passbandRipple);
+    RUN_TEST(test_sig_filter_Upsampler_imageRejection);
+    RUN_TEST(test_sig_filter_Downsampler_aliasRejection);
+    RUN_TEST(test_sig_filter_Oversampler_latency);
+    RUN_TEST(test_sig_filter_Oversampler_aliasSweep);
     RUN_TEST(test_sig_dsp_SoftClip_matchesSoftClipFunction);
     RUN_TEST(test_sig_dsp_SoftClip_newOversampled_aliasSweep);
     RUN_TEST(test_sig_dsp_SoftClip_newOversampled_matchesOversampler);
@@ -10523,21 +10538,21 @@ int main(void) {
     RUN_TEST(test_sig_dsp_oversampledRegion_unconnectedInputsAreSilent);
     RUN_TEST(test_sig_dsp_boundarySignals_allocateForBaseBlockSize);
     RUN_TEST(test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent);
-    RUN_TEST(test_sig_spec_newSignal_setsDefaults);
-    RUN_TEST(test_sig_spec_newSignal_setsDefaultsOfEveryType);
-    RUN_TEST(test_sig_spec_destroySignal_freesSignalAndOutputs);
+    RUN_TEST(test_sig_Signal_new_setsDefaults);
+    RUN_TEST(test_sig_Signal_new_setsDefaultsOfEveryType);
+    RUN_TEST(test_sig_Signal_destroy_freesSignalAndOutputs);
     RUN_TEST(test_sig_dsp_Oscillator_destroy_freesSignalAndOutputs);
-    RUN_TEST(test_sig_spec_newSignal_reportsFailedAllocations);
+    RUN_TEST(test_sig_Signal_new_reportsFailedAllocations);
     RUN_TEST(test_sig_dsp_vocabulary_describesType);
     RUN_TEST(test_sig_dsp_vocabulary_namesAreUnique);
     RUN_TEST(test_sig_dsp_vocabulary_createsAndDestroysEveryType);
     RUN_TEST(test_sig_dsp_vocabulary_everyTypeGeneratesFiniteDefaultOutput);
-    RUN_TEST(test_sig_dsp_Signal_set);
-    RUN_TEST(test_sig_dsp_Signal_set_rejectsInvalidArguments);
-    RUN_TEST(test_sig_dsp_Signal_set_reportsMissingName);
-    RUN_TEST(test_sig_dsp_Signal_connect);
-    RUN_TEST(test_sig_dsp_Signal_connect_rejectsInvalidArguments);
-    RUN_TEST(test_sig_dsp_Signal_connect_reportsMissingName);
+    RUN_TEST(test_sig_Signal_set);
+    RUN_TEST(test_sig_Signal_set_rejectsInvalidArguments);
+    RUN_TEST(test_sig_Signal_set_reportsMissingName);
+    RUN_TEST(test_sig_Signal_connect);
+    RUN_TEST(test_sig_Signal_connect_rejectsInvalidArguments);
+    RUN_TEST(test_sig_Signal_connect_reportsMissingName);
     RUN_TEST(test_sig_dsp_Abs);
     RUN_TEST(test_sig_dsp_Abs_unconnectedSourceIsSilent);
     RUN_TEST(test_sig_dsp_Abs_spec);

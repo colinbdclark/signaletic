@@ -754,7 +754,7 @@ template<typename T> class DaisyHost {
         struct sig_AudioSettings* audioSettings;
 
         void Init(struct sig_AudioSettings* inAudioSettings,
-            struct sig_dsp_SignalEvaluator* evaluator) {
+            struct sig_SignalEvaluator* evaluator) {
             audioSettings = inAudioSettings;
             device.Init(audioSettings, evaluator);
             sig_host_registerGlobalHardwareInterface(&device.hardware);

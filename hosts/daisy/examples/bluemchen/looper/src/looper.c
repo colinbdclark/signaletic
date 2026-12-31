@@ -31,7 +31,7 @@ struct sig_dsp_Looper* sig_dsp_Looper_new(struct sig_Allocator* allocator,
     struct sig_dsp_Looper* self = sig_MALLOC(allocator,
         struct sig_dsp_Looper);
     sig_dsp_Looper_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -198,7 +198,7 @@ void sig_dsp_Looper_generate(void* signal) {
 
 void sig_dsp_Looper_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Looper* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, self);
 }

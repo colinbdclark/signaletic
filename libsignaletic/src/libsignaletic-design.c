@@ -540,7 +540,7 @@ size_t sig_design_halfband_designStage(
 void sig_design_oversamplingDesign(
     struct sig_design_RemezWorkspace* workspace,
     enum sig_filter_HalfbandType type, double attenuation, float* storage,
-    size_t capacity, struct sig_OversamplingDesign* design,
+    size_t capacity, struct sig_filter_OversamplingDesign* design,
     struct sig_Status* status) {
     struct sig_Status stageStatus;
     size_t numStored = 0;
@@ -565,7 +565,7 @@ void sig_design_oversamplingDesign(
 }
 
 double sig_design_roundTripGain(
-    const struct sig_OversamplingDesign* design, size_t numStages,
+    const struct sig_filter_OversamplingDesign* design, size_t numStages,
     double frequency) {
     double gain = 0.0;
 
@@ -580,8 +580,8 @@ double sig_design_roundTripGain(
     return gain;
 }
 
-double sig_design_roundTripRipple(const struct sig_OversamplingDesign* design,
-    size_t numStages) {
+double sig_design_roundTripRipple(
+    const struct sig_filter_OversamplingDesign* design, size_t numStages) {
     const double edge = 2.0 * sig_design_PI * sig_design_PASSBAND_EDGE;
     double ripple = 0.0;
 

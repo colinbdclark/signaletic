@@ -46,7 +46,7 @@ struct sig_dsp_ReverbSelector_Outputs {
  * selection is changed.
  */
 struct sig_dsp_ReverbSelector {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_ReverbSelector_Inputs inputs;
     struct sig_dsp_ReverbSelector_Parameters parameters;
     struct sig_dsp_ReverbSelector_Outputs outputs;

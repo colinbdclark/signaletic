@@ -11,10 +11,10 @@ struct sig_dsp_MultiTapDelay_Inputs {
 
 // FIXME: Need multichannel inputs so these delay taps can be modulatable.
 struct sig_dsp_MultiTapDelay {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_MultiTapDelay_Inputs inputs;
     struct sig_dsp_ScaleOffset_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     struct sig_DelayLine* delayLine;
     struct sig_Buffer* tapTimes;
@@ -39,7 +39,7 @@ struct sig_dsp_MultiTapDelay* sig_dsp_MultiTapDelay_new(
     self->tapGains = context->emptyBuffer;
 
     sig_dsp_MultiTapDelay_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
 
     return self;
@@ -82,7 +82,7 @@ void sig_dsp_MultiTapDelay_generate(void* signal) {
 void sig_dsp_MultiTapDelay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_MultiTapDelay* self) {
     // Don't destroy the delay line or the buffers; they're not owned.
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, self);
 }

@@ -119,7 +119,7 @@ void sig::libdaisy::DaisyHostAudioCallback(daisy::AudioHandle::InputBuffer in,
     hardware->onEvaluateSignals(size, hardware);
 
     // Evaluate the signal graph.
-    struct sig_dsp_SignalEvaluator* evaluator = hardware->evaluator;
+    struct sig_SignalEvaluator* evaluator = hardware->evaluator;
     evaluator->evaluate(evaluator);
 
     // Invoke the after callback.

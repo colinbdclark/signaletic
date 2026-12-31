@@ -27,7 +27,7 @@
 
 #define NUM_OVERSAMPLING_DESIGNS 4
 
-extern const struct sig_OversamplingDesign* const oversamplingDesigns[
+extern const struct sig_filter_OversamplingDesign* const oversamplingDesigns[
     NUM_OVERSAMPLING_DESIGNS];
 
 extern const char* const oversamplingDesignNames[NUM_OVERSAMPLING_DESIGNS];
@@ -114,9 +114,9 @@ typedef void (*oversampledProcessor)(float* block, size_t length);
  * for none
  * @param out the output samples
  */
-void oversampleSignal(struct sig_Oversampler* oversampler, const float* in,
-    size_t length, size_t blockSize, oversampledProcessor processor,
-    float* out);
+void oversampleSignal(struct sig_filter_Oversampler* oversampler,
+    const float* in, size_t length, size_t blockSize,
+    oversampledProcessor processor, float* out);
 
 /**
  * @brief Measures the gain of a round trip through an oversampler at one
@@ -130,8 +130,8 @@ void oversampleSignal(struct sig_Oversampler* oversampler, const float* in,
  * @param out a scratch buffer of MEASUREMENT_LENGTH samples
  * @return the gain in decibels
  */
-double measureRoundTripGain(struct sig_Oversampler* oversampler, size_t bin,
-    float* in, float* out);
+double measureRoundTripGain(struct sig_filter_Oversampler* oversampler,
+    size_t bin, float* in, float* out);
 
 /**
  * @brief Measures the largest image left by an upsampler for one tone.
@@ -145,7 +145,7 @@ double measureRoundTripGain(struct sig_Oversampler* oversampler, size_t bin,
  * @param out a scratch buffer of MEASUREMENT_LENGTH * factor samples
  * @return the level of the largest image in decibels relative to the tone
  */
-double measureWorstImage(struct sig_Upsampler* upsampler, size_t bin,
+double measureWorstImage(struct sig_filter_Upsampler* upsampler, size_t bin,
     float* in, float* out);
 
 /**
@@ -161,7 +161,7 @@ double measureWorstImage(struct sig_Upsampler* upsampler, size_t bin,
  * @param out a scratch buffer of MEASUREMENT_LENGTH samples
  * @return the level of the largest alias in decibels relative to its tone
  */
-double measureWorstAlias(struct sig_Downsampler* downsampler, size_t bin,
+double measureWorstAlias(struct sig_filter_Downsampler* downsampler, size_t bin,
     float* in, float* out);
 
 /**
@@ -176,7 +176,7 @@ double measureWorstAlias(struct sig_Downsampler* downsampler, size_t bin,
  * @param out a scratch buffer of MEASUREMENT_LENGTH samples
  * @return the latency in samples at the base rate
  */
-double measureLatency(struct sig_Oversampler* oversampler, float* in,
+double measureLatency(struct sig_filter_Oversampler* oversampler, float* in,
     float* out);
 
 /**
@@ -190,8 +190,8 @@ double measureLatency(struct sig_Oversampler* oversampler, float* in,
  * @param out a scratch buffer of MEASUREMENT_LENGTH * factor samples
  * @return the latency in samples at the base rate
  */
-double measureUpsamplerLatency(struct sig_Upsampler* upsampler, float* in,
-    float* out);
+double measureUpsamplerLatency(struct sig_filter_Upsampler* upsampler,
+    float* in, float* out);
 
 /**
  * @brief Measures the latency of a downsampler.
@@ -206,7 +206,7 @@ double measureUpsamplerLatency(struct sig_Upsampler* upsampler, float* in,
  * @param out a scratch buffer of MEASUREMENT_LENGTH samples
  * @return the latency in samples at the base rate
  */
-double measureDownsamplerLatency(struct sig_Downsampler* downsampler,
+double measureDownsamplerLatency(struct sig_filter_Downsampler* downsampler,
     float* in, float* out);
 
 /**
@@ -226,7 +226,7 @@ double measureDownsamplerLatency(struct sig_Downsampler* downsampler,
  * @return the level of the largest such component over the sweep, in
  * decibels relative to its tone's fundamental in the output
  */
-double measureAliasSweep(struct sig_Oversampler* oversampler,
+double measureAliasSweep(struct sig_filter_Oversampler* oversampler,
     oversampledProcessor processor, float* in, float* out);
 
 /**

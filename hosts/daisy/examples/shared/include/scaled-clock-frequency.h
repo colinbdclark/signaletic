@@ -20,9 +20,9 @@ struct sig_dsp_ScaledClockFrequency_Inputs {
  *  - main: the scaled frequency, in Hz
  */
 struct sig_dsp_ScaledClockFrequency {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_ScaledClockFrequency_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_dsp_ClockDetector* clockFrequency;
     struct sig_dsp_BinaryOp* scaledFrequency;
 };

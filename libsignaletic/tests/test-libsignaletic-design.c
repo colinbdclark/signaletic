@@ -233,7 +233,7 @@ const struct DesignCase designCases[NUM_DESIGNS] = {
 float storage[sig_OVERSAMPLING_MAX_STAGES * sig_design_MAX_COEFFICIENTS];
 
 void generateDesign(const struct DesignCase* designCase,
-    struct sig_OversamplingDesign* design) {
+    struct sig_filter_OversamplingDesign* design) {
     struct sig_Status status;
     sig_Status_init(&status);
 
@@ -249,7 +249,7 @@ void test_sig_design_oversamplingDesign_matchesReferenceTables(void) {
     for (size_t i = 0; i < NUM_DESIGNS; i++) {
         const struct DesignCase* designCase = &designCases[i];
         const float* reference = designCase->reference;
-        struct sig_OversamplingDesign design;
+        struct sig_filter_OversamplingDesign design;
         generateDesign(designCase, &design);
 
         for (size_t k = 0; k < sig_OVERSAMPLING_MAX_STAGES; k++) {
@@ -264,7 +264,7 @@ void test_sig_design_oversamplingDesign_matchesReferenceTables(void) {
 
 void test_sig_design_oversamplingDesign_sizes(void) {
     for (size_t i = 0; i < NUM_DESIGNS; i++) {
-        struct sig_OversamplingDesign design;
+        struct sig_filter_OversamplingDesign design;
         generateDesign(&designCases[i], &design);
 
         for (size_t k = 0; k < sig_OVERSAMPLING_MAX_STAGES; k++) {
@@ -276,7 +276,7 @@ void test_sig_design_oversamplingDesign_sizes(void) {
 
 void test_sig_design_oversamplingDesign_stopbands(void) {
     for (size_t i = 0; i < NUM_DESIGNS; i++) {
-        struct sig_OversamplingDesign design;
+        struct sig_filter_OversamplingDesign design;
         generateDesign(&designCases[i], &design);
 
         for (size_t k = 0; k < sig_OVERSAMPLING_MAX_STAGES; k++) {
@@ -295,7 +295,7 @@ void test_sig_design_roundTripRipple_oneTapFIR(void) {
     // stage 0 and at 37.5 degrees in stage 1. A round trip passes through
     // each stage twice.
     float taps[1] = {0.5f};
-    struct sig_OversamplingDesign design = {
+    struct sig_filter_OversamplingDesign design = {
         .type = SIG_FILTER_HALFBAND_FIR,
         .stages = {{taps, 1}, {taps, 1}, {taps, 1}, {taps, 1}}
     };
@@ -310,7 +310,7 @@ void test_sig_design_roundTripRipple_oneTapFIR(void) {
 
 void test_sig_design_roundTripRipple_meetsTargets(void) {
     for (size_t i = 0; i < NUM_DESIGNS; i++) {
-        struct sig_OversamplingDesign design;
+        struct sig_filter_OversamplingDesign design;
         generateDesign(&designCases[i], &design);
 
         for (size_t k = 1; k <= sig_OVERSAMPLING_MAX_STAGES; k++) {
@@ -321,7 +321,7 @@ void test_sig_design_roundTripRipple_meetsTargets(void) {
 }
 
 void test_sig_oversampling_designsMatchGenerator(void) {
-    const struct sig_OversamplingDesign* libraryDesigns[NUM_DESIGNS] = {
+    const struct sig_filter_OversamplingDesign* libraryDesigns[NUM_DESIGNS] = {
         &sig_oversampling_fir60,
         &sig_oversampling_fir90,
         &sig_oversampling_iir60,
@@ -329,8 +329,9 @@ void test_sig_oversampling_designsMatchGenerator(void) {
     };
 
     for (size_t i = 0; i < NUM_DESIGNS; i++) {
-        const struct sig_OversamplingDesign* expected = libraryDesigns[i];
-        struct sig_OversamplingDesign design;
+        const struct sig_filter_OversamplingDesign* expected =
+            libraryDesigns[i];
+        struct sig_filter_OversamplingDesign design;
         generateDesign(&designCases[i], &design);
 
         TEST_ASSERT_EQUAL(design.type, expected->type);
@@ -409,7 +410,7 @@ void test_sig_design_roundTripGain(void) {
     // The response of a one-tap filter is 0.5 at half of its Nyquist
     // frequency, and a round trip applies it twice.
     float taps[1] = {0.5f};
-    struct sig_OversamplingDesign design = {
+    struct sig_filter_OversamplingDesign design = {
         .type = SIG_FILTER_HALFBAND_FIR,
         .stages = {{taps, 1}}
     };

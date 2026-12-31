@@ -17,9 +17,9 @@ struct sig_Allocator allocator = {
     .heap = &heap
 };
 
-struct sig_dsp_Signal* listStorage[MAX_NUM_SIGNALS];
+struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
 struct sig_List signals;
-struct sig_dsp_SignalListEvaluator* evaluator;
+struct sig_SignalListEvaluator* evaluator;
 
 lichen::medium::MediumDevice medium;
 struct sig_dsp_Value* freq;
@@ -96,7 +96,7 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
     buttonValue->parameters.value = medium.buttonBank.values[0];
     switchValue->parameters.value = medium.switchBank.values[0];
 
-    evaluator->evaluate((struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator->evaluate((struct sig_SignalEvaluator*) evaluator);
 
     for (size_t i = 0; i < size; i++) {
         float sig = attenuator->outputs.main[i];
@@ -121,8 +121,8 @@ int main(void) {
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
-    evaluator = sig_dsp_SignalListEvaluator_new(&allocator, &signals);
-    medium.Init(&audioSettings, (struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    medium.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
         &audioSettings);

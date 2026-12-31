@@ -83,7 +83,7 @@ float echoAt(float* output, float time) {
 }
 
 void setAndAssertSuccess(void* signal, const char* name, float value) {
-    sig_dsp_Signal_set(signal, name, value, &status);
+    sig_Signal_set(signal, name, value, &status);
     TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, name);
 }
 
@@ -93,7 +93,7 @@ void connectValueAndAssertSuccess(float value, void* signal,
         context);
     source->parameters.offset = value;
     source->signal.generate(source);
-    sig_dsp_Signal_connect(source, "main", signal, name, &status);
+    sig_Signal_connect(source, "main", signal, name, &status);
     TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, name);
 }
 

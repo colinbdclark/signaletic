@@ -189,9 +189,9 @@ const struct sig_WaveformShape shapes[sig_StandardWaveform_COUNT] = {
     sig_SINE_PHASE_WAVEFORMS[sig_StandardWaveform_SAW]
 };
 
-struct sig_dsp_Signal* listStorage[MAX_NUM_SIGNALS];
+struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
 struct sig_List signals;
-struct sig_dsp_SignalListEvaluator* evaluator;
+struct sig_SignalListEvaluator* evaluator;
 DaisyHost<BifocalsDevice> host;
 
 struct sig_Buffer* sineTable;
@@ -622,8 +622,8 @@ int main(void) {
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
         &audioSettings);
-    evaluator = sig_dsp_SignalListEvaluator_new(&allocator, &signals);
-    host.Init(&audioSettings, (struct sig_dsp_SignalEvaluator*) evaluator);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     // The SDRAM is only available after the board has been initialized.
     wavetableAllocator.impl->init(&wavetableAllocator);

@@ -124,7 +124,7 @@ size_t countNonZeroSamples(float* buffer, size_t len) {
 // TODO: Need to provide some generalized means of accessing a
 // signal's output. Having to pass the output as an argument here
 // is a workaround until that is resolved.
-int16_t countNonZeroSamplesGenerated(struct sig_dsp_Signal* signal,
+int16_t countNonZeroSamplesGenerated(struct sig_Signal* signal,
     float_array_ptr output, int numRuns) {
     int16_t numNonZero = 0;
     for (int i = 0; i < numRuns; i++) {
@@ -146,7 +146,7 @@ void testAssertBufferContainsNumZeroSamples(float* buffer,
 }
 
 void testAssertGeneratedSignalContainsApproxNumNonZeroSamples(
-    struct sig_dsp_Signal* signal, float_array_ptr output,
+    struct sig_Signal* signal, float_array_ptr output,
     int16_t expectedNumNonZero, double errorFactor, int numRuns) {
     double expectedNumNonZeroD = (double) expectedNumNonZero;
     double errorNumSamps = expectedNumNonZeroD * errorFactor;
@@ -163,13 +163,13 @@ void testAssertGeneratedSignalContainsApproxNumNonZeroSamples(
 }
 
 void evaluateSignals(struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Signal** signals, size_t numSignals, float duration) {
+    struct sig_Signal** signals, size_t numSignals, float duration) {
     size_t numBlocks = (size_t) (duration *
         (audioSettings->sampleRate / audioSettings->blockSize));
 
     for (size_t i = 0; i < numBlocks; i++) {
         for (size_t j = 0; j < numSignals; j++) {
-            struct sig_dsp_Signal* signal = signals[j];
+            struct sig_Signal* signal = signals[j];
             signal->generate(signal);
         }
     }

@@ -7,9 +7,9 @@ struct sig_dsp_DynamicScaleOffset_Inputs {
 };
 
 struct sig_dsp_DynamicScaleOffset {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_DynamicScaleOffset_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 void sig_dsp_DynamicScaleOffset_generate(void* signal) {
@@ -37,7 +37,7 @@ struct sig_dsp_DynamicScaleOffset* sig_dsp_DynamicScaleOffset_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     struct sig_dsp_DynamicScaleOffset* self = sig_MALLOC(allocator,
         struct sig_dsp_DynamicScaleOffset);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
     sig_dsp_DynamicScaleOffset_init(self, context);
 
@@ -46,7 +46,7 @@ struct sig_dsp_DynamicScaleOffset* sig_dsp_DynamicScaleOffset_new(
 
 void sig_dsp_DynamicScaleOffset_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DynamicScaleOffset* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }

@@ -66,7 +66,7 @@ struct sig_dsp_ReverbControls_Outputs {
  * Pressing without turning switches the original settings on or off.
  */
 struct sig_dsp_ReverbControls {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_ReverbControls_Inputs inputs;
     struct sig_dsp_ReverbControls_Parameters parameters;
     struct sig_dsp_ReverbControls_Outputs outputs;
@@ -170,7 +170,7 @@ const struct sig_spec_Signal sig_dsp_ReverbControls_spec = {
 
 struct sig_dsp_ReverbControls* sig_dsp_ReverbControls_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return (struct sig_dsp_ReverbControls*) sig_spec_newSignal(allocator,
+    return (struct sig_dsp_ReverbControls*) sig_Signal_new(allocator,
         context, &sig_dsp_ReverbControls_spec, NULL);
 }
 
@@ -178,7 +178,7 @@ void sig_dsp_ReverbControls_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_ReverbControls* self =
         (struct sig_dsp_ReverbControls*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_ReverbControls_spec);
+    sig_Signal_init(self, context, &sig_dsp_ReverbControls_spec);
 
     self->selection = 0.0f;
     self->mix = 0.5f;
@@ -232,7 +232,7 @@ void sig_dsp_ReverbControls_generate(void* signal) {
 
 void sig_dsp_ReverbControls_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ReverbControls* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 #ifdef __cplusplus

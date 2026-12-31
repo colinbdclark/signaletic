@@ -410,7 +410,7 @@ void sig_filter_halfbandIIR_decimate(
 
 #define sig_HALFBAND_STAGE(table) {table, sizeof(table) / sizeof(float)}
 
-const struct sig_OversamplingDesign sig_oversampling_fir60 = {
+const struct sig_filter_OversamplingDesign sig_oversampling_fir60 = {
     .type = SIG_FILTER_HALFBAND_FIR,
     .stages = {
         sig_HALFBAND_STAGE(sig_oversampling_fir60_stage0),
@@ -420,7 +420,7 @@ const struct sig_OversamplingDesign sig_oversampling_fir60 = {
     }
 };
 
-const struct sig_OversamplingDesign sig_oversampling_fir90 = {
+const struct sig_filter_OversamplingDesign sig_oversampling_fir90 = {
     .type = SIG_FILTER_HALFBAND_FIR,
     .stages = {
         sig_HALFBAND_STAGE(sig_oversampling_fir90_stage0),
@@ -430,7 +430,7 @@ const struct sig_OversamplingDesign sig_oversampling_fir90 = {
     }
 };
 
-const struct sig_OversamplingDesign sig_oversampling_iir60 = {
+const struct sig_filter_OversamplingDesign sig_oversampling_iir60 = {
     .type = SIG_FILTER_HALFBAND_IIR,
     .stages = {
         sig_HALFBAND_STAGE(sig_oversampling_iir60_stage0),
@@ -440,7 +440,7 @@ const struct sig_OversamplingDesign sig_oversampling_iir60 = {
     }
 };
 
-const struct sig_OversamplingDesign sig_oversampling_iir90 = {
+const struct sig_filter_OversamplingDesign sig_oversampling_iir90 = {
     .type = SIG_FILTER_HALFBAND_IIR,
     .stages = {
         sig_HALFBAND_STAGE(sig_oversampling_iir90_stage0),
@@ -1631,7 +1631,7 @@ static inline size_t sig_oversampling_numStages(uint8_t factor) {
 // Returns the delay at DC of a half-band stage in one direction,
 // in samples at the stage's higher rate.
 static inline float sig_oversampling_stageDelay(
-    const struct sig_OversamplingDesign* design, size_t stageIdx) {
+    const struct sig_filter_OversamplingDesign* design, size_t stageIdx) {
     const struct sig_filter_HalfbandStage* stage = &design->stages[stageIdx];
 
     if (design->type == SIG_FILTER_HALFBAND_FIR) {
@@ -1650,7 +1650,7 @@ static inline float sig_oversampling_stageDelay(
 // Returns the delay at DC of a cascade's first stages in one direction,
 // in samples at the lowest rate.
 static inline float sig_oversampling_cascadeDelay(
-    const struct sig_OversamplingDesign* design, size_t numStages) {
+    const struct sig_filter_OversamplingDesign* design, size_t numStages) {
     float delay = 0.0f;
 
     for (size_t i = 0; i < numStages; i++) {
@@ -1665,7 +1665,7 @@ static inline float sig_oversampling_cascadeDelay(
 // last stage. It makes the latency of a round trip a whole number of samples
 // at the lowest rate.
 static inline size_t sig_oversampling_lastStageDelay(
-    const struct sig_OversamplingDesign* design, size_t numStages) {
+    const struct sig_filter_OversamplingDesign* design, size_t numStages) {
     if (design->type != SIG_FILTER_HALFBAND_FIR) {
         return 0;
     }
@@ -1703,8 +1703,8 @@ static inline void sig_oversampling_freeBuffers(
     }
 }
 
-static inline size_t sig_Upsampler_historyLength(struct sig_Upsampler* self,
-    size_t stageIdx) {
+static inline size_t sig_filter_Upsampler_historyLength(
+    struct sig_filter_Upsampler* self, size_t stageIdx) {
     const size_t filterHistoryLength =
         2 * self->design->stages[stageIdx].numCoefficients - 1;
 
@@ -1712,8 +1712,8 @@ static inline size_t sig_Upsampler_historyLength(struct sig_Upsampler* self,
         filterHistoryLength + self->lastStageDelay : filterHistoryLength;
 }
 
-static inline size_t sig_Upsampler_stateLength(struct sig_Upsampler* self,
-    size_t stageIdx) {
+static inline size_t sig_filter_Upsampler_stateLength(
+    struct sig_filter_Upsampler* self, size_t stageIdx) {
     const size_t numCoefficients =
         self->design->stages[stageIdx].numCoefficients;
 
@@ -1721,18 +1721,17 @@ static inline size_t sig_Upsampler_stateLength(struct sig_Upsampler* self,
         return numCoefficients + 2;
     }
 
-    return sig_oversampling_lineLength(
-        sig_Upsampler_historyLength(self, stageIdx), 2 * numCoefficients - 1,
-        self->maxBlockSize << stageIdx);
+    return sig_oversampling_lineLength(sig_filter_Upsampler_historyLength(self,
+        stageIdx), 2 * numCoefficients - 1, self->maxBlockSize << stageIdx);
 }
 
-static inline bool sig_Upsampler_allocateBuffers(
-    struct sig_Allocator* allocator, struct sig_Upsampler* self) {
+static inline bool sig_filter_Upsampler_allocateBuffers(
+    struct sig_Allocator* allocator, struct sig_filter_Upsampler* self) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
 
     for (size_t i = 0; i < numStages; i++) {
         self->state[i] = sig_samples_new(allocator,
-            sig_Upsampler_stateLength(self, i));
+            sig_filter_Upsampler_stateLength(self, i));
         if (self->state[i] == NULL) {
             return false;
         }
@@ -1751,10 +1750,10 @@ static inline bool sig_Upsampler_allocateBuffers(
     return true;
 }
 
-struct sig_OversamplingDesign* sig_OversamplingDesign_new(
+struct sig_filter_OversamplingDesign* sig_filter_OversamplingDesign_new(
     struct sig_Allocator* allocator, struct sig_Status* status) {
-    struct sig_OversamplingDesign* self = sig_MALLOC(allocator,
-        struct sig_OversamplingDesign);
+    struct sig_filter_OversamplingDesign* self = sig_MALLOC(allocator,
+        struct sig_filter_OversamplingDesign);
     if (self == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
@@ -1771,13 +1770,14 @@ struct sig_OversamplingDesign* sig_OversamplingDesign_new(
     return self;
 }
 
-void sig_OversamplingDesign_destroy(struct sig_Allocator* allocator,
-    struct sig_OversamplingDesign* self) {
+void sig_filter_OversamplingDesign_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_OversamplingDesign* self) {
     allocator->impl->free(allocator, self);
 }
 
-struct sig_Upsampler* sig_Upsampler_new(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+struct sig_filter_Upsampler* sig_filter_Upsampler_new(
+    struct sig_Allocator* allocator,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
     const size_t numStages = sig_oversampling_numStages(factor);
     if (design == NULL || numStages == 0 || maxBlockSize == 0) {
@@ -1785,7 +1785,8 @@ struct sig_Upsampler* sig_Upsampler_new(struct sig_Allocator* allocator,
         return NULL;
     }
 
-    struct sig_Upsampler* self = sig_MALLOC(allocator, struct sig_Upsampler);
+    struct sig_filter_Upsampler* self = sig_MALLOC(allocator,
+        struct sig_filter_Upsampler);
     if (self == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
@@ -1800,24 +1801,24 @@ struct sig_Upsampler* sig_Upsampler_new(struct sig_Allocator* allocator,
     sig_oversampling_clearBuffers(self->state);
     sig_oversampling_clearBuffers(self->blocks);
 
-    if (!sig_Upsampler_allocateBuffers(allocator, self)) {
-        sig_Upsampler_destroy(allocator, self);
+    if (!sig_filter_Upsampler_allocateBuffers(allocator, self)) {
+        sig_filter_Upsampler_destroy(allocator, self);
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
     }
 
-    sig_Upsampler_init(self);
+    sig_filter_Upsampler_init(self);
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
 
-void sig_Upsampler_init(struct sig_Upsampler* self) {
+void sig_filter_Upsampler_init(struct sig_filter_Upsampler* self) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
 
     for (size_t i = 0; i < numStages; i++) {
         sig_fillWithSilence(self->state[i],
-            sig_Upsampler_stateLength(self, i));
+            sig_filter_Upsampler_stateLength(self, i));
         self->historyStart[i] = 0;
     }
 
@@ -1877,16 +1878,19 @@ static inline bool sig_oversampling_isDenormalCheckDue(
 }
 
 
-typedef void (*sig_Upsampler_generateStageFn)(struct sig_Upsampler* self,
-    size_t stageIdx, float_array_ptr in, size_t length, float_array_ptr out);
+typedef void (*sig_filter_Upsampler_generateStageFn)(
+    struct sig_filter_Upsampler* self, size_t stageIdx, float_array_ptr in,
+    size_t length, float_array_ptr out);
 
-static inline void sig_Upsampler_generateFIRStage(struct sig_Upsampler* self,
-    size_t stageIdx, float_array_ptr SIG_RESTRICT in, size_t length,
+static inline void sig_filter_Upsampler_generateFIRStage(
+    struct sig_filter_Upsampler* self, size_t stageIdx,
+    float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out) {
     const struct sig_filter_HalfbandStage* stage =
         &self->design->stages[stageIdx];
-    const size_t historyLength = sig_Upsampler_historyLength(self, stageIdx);
-    const size_t freeLength = sig_Upsampler_stateLength(self, stageIdx) -
+    const size_t historyLength = sig_filter_Upsampler_historyLength(self,
+        stageIdx);
+    const size_t freeLength = sig_filter_Upsampler_stateLength(self, stageIdx) -
         historyLength;
     float* line = FLOAT_ARRAY(self->state[stageIdx]);
 
@@ -1900,8 +1904,9 @@ static inline void sig_Upsampler_generateFIRStage(struct sig_Upsampler* self,
     self->historyStart[stageIdx] = historyStart + length;
 }
 
-static inline void sig_Upsampler_generateIIRStage(struct sig_Upsampler* self,
-    size_t stageIdx, float_array_ptr SIG_RESTRICT in, size_t length,
+static inline void sig_filter_Upsampler_generateIIRStage(
+    struct sig_filter_Upsampler* self, size_t stageIdx,
+    float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out) {
     const struct sig_filter_HalfbandStage* stage =
         &self->design->stages[stageIdx];
@@ -1910,10 +1915,10 @@ static inline void sig_Upsampler_generateIIRStage(struct sig_Upsampler* self,
         stage->numCoefficients, self->state[stageIdx], in, length, out);
 }
 
-static inline void sig_Upsampler_generateStages(struct sig_Upsampler* self,
-    float_array_ptr SIG_RESTRICT in, size_t length,
-    float_array_ptr SIG_RESTRICT out,
-    sig_Upsampler_generateStageFn generateStage) {
+static inline void sig_filter_Upsampler_generateStages(
+    struct sig_filter_Upsampler* self, float_array_ptr SIG_RESTRICT in,
+    size_t length, float_array_ptr SIG_RESTRICT out,
+    sig_filter_Upsampler_generateStageFn generateStage) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
     float_array_ptr stageIn = in;
 
@@ -1926,18 +1931,19 @@ static inline void sig_Upsampler_generateStages(struct sig_Upsampler* self,
     }
 }
 
-static inline void sig_Upsampler_flushState(struct sig_Upsampler* self) {
+static inline void sig_filter_Upsampler_flushState(
+    struct sig_filter_Upsampler* self) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
 
     for (size_t i = 0; i < numStages; i++) {
         sig_oversampling_flushState(FLOAT_ARRAY(self->state[i]),
-            sig_Upsampler_stateLength(self, i));
+            sig_filter_Upsampler_stateLength(self, i));
     }
 }
 
-static inline void sig_Upsampler_generateIIR(struct sig_Upsampler* self,
-    float_array_ptr SIG_RESTRICT in, size_t length,
-    float_array_ptr SIG_RESTRICT out) {
+static inline void sig_filter_Upsampler_generateIIR(
+    struct sig_filter_Upsampler* self, float_array_ptr SIG_RESTRICT in,
+    size_t length, float_array_ptr SIG_RESTRICT out) {
     const size_t factor = self->factor;
     const size_t interval = sig_OVERSAMPLING_DENORMAL_CHECK_INTERVAL;
 
@@ -1945,16 +1951,17 @@ static inline void sig_Upsampler_generateIIR(struct sig_Upsampler* self,
         const size_t remaining = length - i;
         const size_t partLength = remaining < interval ? remaining : interval;
 
-        sig_Upsampler_generateStages(self, FLOAT_ARRAY(in) + i, partLength,
-            FLOAT_ARRAY(out) + i * factor, sig_Upsampler_generateIIRStage);
+        sig_filter_Upsampler_generateStages(self, FLOAT_ARRAY(in) + i,
+            partLength, FLOAT_ARRAY(out) + i * factor,
+            sig_filter_Upsampler_generateIIRStage);
         if (sig_oversampling_isDenormalCheckDue(
             &self->samplesSinceDenormalCheck, partLength)) {
-            sig_Upsampler_flushState(self);
+            sig_filter_Upsampler_flushState(self);
         }
     }
 }
 
-void sig_Upsampler_generate(struct sig_Upsampler* self,
+void sig_filter_Upsampler_generate(struct sig_filter_Upsampler* self,
     float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out, struct sig_Status* status) {
     if (length > self->maxBlockSize) {
@@ -1963,24 +1970,24 @@ void sig_Upsampler_generate(struct sig_Upsampler* self,
     }
 
     if (self->design->type == SIG_FILTER_HALFBAND_FIR) {
-        sig_Upsampler_generateStages(self, in, length, out,
-            sig_Upsampler_generateFIRStage);
+        sig_filter_Upsampler_generateStages(self, in, length, out,
+            sig_filter_Upsampler_generateFIRStage);
     } else {
-        sig_Upsampler_generateIIR(self, in, length, out);
+        sig_filter_Upsampler_generateIIR(self, in, length, out);
     }
 
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-void sig_Upsampler_destroy(struct sig_Allocator* allocator,
-    struct sig_Upsampler* self) {
+void sig_filter_Upsampler_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_Upsampler* self) {
     sig_oversampling_freeBuffers(allocator, self->state);
     sig_oversampling_freeBuffers(allocator, self->blocks);
     allocator->impl->free(allocator, self);
 }
 
-static inline size_t sig_Downsampler_evenLineLength(
-    struct sig_Downsampler* self, size_t stageIdx) {
+static inline size_t sig_filter_Downsampler_evenLineLength(
+    struct sig_filter_Downsampler* self, size_t stageIdx) {
     const size_t historyLength =
         2 * self->design->stages[stageIdx].numCoefficients - 1;
 
@@ -1988,8 +1995,8 @@ static inline size_t sig_Downsampler_evenLineLength(
         self->maxBlockSize << stageIdx);
 }
 
-static inline size_t sig_Downsampler_oddLineLength(
-    struct sig_Downsampler* self, size_t stageIdx) {
+static inline size_t sig_filter_Downsampler_oddLineLength(
+    struct sig_filter_Downsampler* self, size_t stageIdx) {
     const size_t historyLength =
         self->design->stages[stageIdx].numCoefficients;
 
@@ -1999,23 +2006,23 @@ static inline size_t sig_Downsampler_oddLineLength(
 
 // Returns the number of samples in a stage's filter memory. For an FIR stage,
 // it contains a line of even samples, followed by a line of odd samples.
-static inline size_t sig_Downsampler_stateLength(struct sig_Downsampler* self,
-    size_t stageIdx) {
+static inline size_t sig_filter_Downsampler_stateLength(
+    struct sig_filter_Downsampler* self, size_t stageIdx) {
     if (self->design->type == SIG_FILTER_HALFBAND_IIR) {
         return self->design->stages[stageIdx].numCoefficients + 3;
     }
 
-    return sig_Downsampler_evenLineLength(self, stageIdx) +
-        sig_Downsampler_oddLineLength(self, stageIdx);
+    return sig_filter_Downsampler_evenLineLength(self, stageIdx) +
+        sig_filter_Downsampler_oddLineLength(self, stageIdx);
 }
 
-static inline bool sig_Downsampler_allocateBuffers(
-    struct sig_Allocator* allocator, struct sig_Downsampler* self) {
+static inline bool sig_filter_Downsampler_allocateBuffers(
+    struct sig_Allocator* allocator, struct sig_filter_Downsampler* self) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
 
     for (size_t i = 0; i < numStages; i++) {
         self->state[i] = sig_samples_new(allocator,
-            sig_Downsampler_stateLength(self, i));
+            sig_filter_Downsampler_stateLength(self, i));
         if (self->state[i] == NULL) {
             return false;
         }
@@ -2033,8 +2040,9 @@ static inline bool sig_Downsampler_allocateBuffers(
     return true;
 }
 
-struct sig_Downsampler* sig_Downsampler_new(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+struct sig_filter_Downsampler* sig_filter_Downsampler_new(
+    struct sig_Allocator* allocator,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
     const size_t numStages = sig_oversampling_numStages(factor);
     if (design == NULL || numStages == 0 || maxBlockSize == 0) {
@@ -2042,8 +2050,8 @@ struct sig_Downsampler* sig_Downsampler_new(struct sig_Allocator* allocator,
         return NULL;
     }
 
-    struct sig_Downsampler* self = sig_MALLOC(allocator,
-        struct sig_Downsampler);
+    struct sig_filter_Downsampler* self = sig_MALLOC(allocator,
+        struct sig_filter_Downsampler);
     if (self == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
@@ -2056,24 +2064,24 @@ struct sig_Downsampler* sig_Downsampler_new(struct sig_Allocator* allocator,
     sig_oversampling_clearBuffers(self->state);
     sig_oversampling_clearBuffers(self->blocks);
 
-    if (!sig_Downsampler_allocateBuffers(allocator, self)) {
-        sig_Downsampler_destroy(allocator, self);
+    if (!sig_filter_Downsampler_allocateBuffers(allocator, self)) {
+        sig_filter_Downsampler_destroy(allocator, self);
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
     }
 
-    sig_Downsampler_init(self);
+    sig_filter_Downsampler_init(self);
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
 
-void sig_Downsampler_init(struct sig_Downsampler* self) {
+void sig_filter_Downsampler_init(struct sig_filter_Downsampler* self) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
 
     for (size_t i = 0; i < numStages; i++) {
         sig_fillWithSilence(self->state[i],
-            sig_Downsampler_stateLength(self, i));
+            sig_filter_Downsampler_stateLength(self, i));
         self->evenHistoryStart[i] = 0;
         self->oddHistoryStart[i] = 0;
     }
@@ -2081,20 +2089,21 @@ void sig_Downsampler_init(struct sig_Downsampler* self) {
     self->samplesSinceDenormalCheck = 0;
 }
 
-typedef void (*sig_Downsampler_generateStageFn)(struct sig_Downsampler* self,
-    size_t stageIdx, float_array_ptr in, size_t length, float_array_ptr out);
+typedef void (*sig_filter_Downsampler_generateStageFn)(
+    struct sig_filter_Downsampler* self, size_t stageIdx, float_array_ptr in,
+    size_t length, float_array_ptr out);
 
-static inline void sig_Downsampler_generateFIRStage(
-    struct sig_Downsampler* self, size_t stageIdx,
+static inline void sig_filter_Downsampler_generateFIRStage(
+    struct sig_filter_Downsampler* self, size_t stageIdx,
     float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out) {
     const struct sig_filter_HalfbandStage* stage =
         &self->design->stages[stageIdx];
     const size_t evenHistoryLength = 2 * stage->numCoefficients - 1;
     const size_t oddHistoryLength = stage->numCoefficients;
-    const size_t evenLineLength = sig_Downsampler_evenLineLength(self,
+    const size_t evenLineLength = sig_filter_Downsampler_evenLineLength(self,
         stageIdx);
-    const size_t oddLineLength = sig_Downsampler_oddLineLength(self,
+    const size_t oddLineLength = sig_filter_Downsampler_oddLineLength(self,
         stageIdx);
     float* evenLine = FLOAT_ARRAY(self->state[stageIdx]);
     float* oddLine = evenLine + evenLineLength;
@@ -2125,8 +2134,8 @@ static inline void sig_Downsampler_generateFIRStage(
     self->oddHistoryStart[stageIdx] = oddHistoryStart + length;
 }
 
-static inline void sig_Downsampler_generateIIRStage(
-    struct sig_Downsampler* self, size_t stageIdx,
+static inline void sig_filter_Downsampler_generateIIRStage(
+    struct sig_filter_Downsampler* self, size_t stageIdx,
     float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out) {
     const struct sig_filter_HalfbandStage* stage =
@@ -2136,10 +2145,10 @@ static inline void sig_Downsampler_generateIIRStage(
         stage->numCoefficients, self->state[stageIdx], in, length, out);
 }
 
-static inline void sig_Downsampler_generateStages(
-    struct sig_Downsampler* self, float_array_ptr SIG_RESTRICT in,
+static inline void sig_filter_Downsampler_generateStages(
+    struct sig_filter_Downsampler* self, float_array_ptr SIG_RESTRICT in,
     size_t length, float_array_ptr SIG_RESTRICT out,
-    sig_Downsampler_generateStageFn generateStage) {
+    sig_filter_Downsampler_generateStageFn generateStage) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
     float_array_ptr stageIn = in;
 
@@ -2153,18 +2162,19 @@ static inline void sig_Downsampler_generateStages(
     }
 }
 
-static inline void sig_Downsampler_flushState(struct sig_Downsampler* self) {
+static inline void sig_filter_Downsampler_flushState(
+    struct sig_filter_Downsampler* self) {
     const size_t numStages = sig_oversampling_numStages(self->factor);
 
     for (size_t i = 0; i < numStages; i++) {
         sig_oversampling_flushState(FLOAT_ARRAY(self->state[i]),
-            sig_Downsampler_stateLength(self, i));
+            sig_filter_Downsampler_stateLength(self, i));
     }
 }
 
-static inline void sig_Downsampler_generateIIR(struct sig_Downsampler* self,
-    float_array_ptr SIG_RESTRICT in, size_t length,
-    float_array_ptr SIG_RESTRICT out) {
+static inline void sig_filter_Downsampler_generateIIR(
+    struct sig_filter_Downsampler* self, float_array_ptr SIG_RESTRICT in,
+    size_t length, float_array_ptr SIG_RESTRICT out) {
     const size_t factor = self->factor;
     const size_t interval = sig_OVERSAMPLING_DENORMAL_CHECK_INTERVAL;
 
@@ -2172,17 +2182,17 @@ static inline void sig_Downsampler_generateIIR(struct sig_Downsampler* self,
         const size_t remaining = length - i;
         const size_t partLength = remaining < interval ? remaining : interval;
 
-        sig_Downsampler_generateStages(self, FLOAT_ARRAY(in) + i * factor,
-            partLength, FLOAT_ARRAY(out) + i,
-            sig_Downsampler_generateIIRStage);
+        sig_filter_Downsampler_generateStages(self, FLOAT_ARRAY(
+            in) + i * factor, partLength, FLOAT_ARRAY(out) + i,
+            sig_filter_Downsampler_generateIIRStage);
         if (sig_oversampling_isDenormalCheckDue(
             &self->samplesSinceDenormalCheck, partLength)) {
-            sig_Downsampler_flushState(self);
+            sig_filter_Downsampler_flushState(self);
         }
     }
 }
 
-void sig_Downsampler_generate(struct sig_Downsampler* self,
+void sig_filter_Downsampler_generate(struct sig_filter_Downsampler* self,
     float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out, struct sig_Status* status) {
     if (length > self->maxBlockSize) {
@@ -2191,33 +2201,33 @@ void sig_Downsampler_generate(struct sig_Downsampler* self,
     }
 
     if (self->design->type == SIG_FILTER_HALFBAND_FIR) {
-        sig_Downsampler_generateStages(self, in, length, out,
-            sig_Downsampler_generateFIRStage);
+        sig_filter_Downsampler_generateStages(self, in, length, out,
+            sig_filter_Downsampler_generateFIRStage);
     } else {
-        sig_Downsampler_generateIIR(self, in, length, out);
+        sig_filter_Downsampler_generateIIR(self, in, length, out);
     }
 
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-void sig_Downsampler_destroy(struct sig_Allocator* allocator,
-    struct sig_Downsampler* self) {
+void sig_filter_Downsampler_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_Downsampler* self) {
     sig_oversampling_freeBuffers(allocator, self->state);
     sig_oversampling_freeBuffers(allocator, self->blocks);
     allocator->impl->free(allocator, self);
 }
 
-static inline bool sig_Oversampler_allocateMembers(
-    struct sig_Allocator* allocator, struct sig_Oversampler* self,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+static inline bool sig_filter_Oversampler_allocateMembers(
+    struct sig_Allocator* allocator, struct sig_filter_Oversampler* self,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
-    self->upsampler = sig_Upsampler_new(allocator, design, factor,
+    self->upsampler = sig_filter_Upsampler_new(allocator, design, factor,
         maxBlockSize, status);
     if (self->upsampler == NULL) {
         return false;
     }
 
-    self->downsampler = sig_Downsampler_new(allocator, design, factor,
+    self->downsampler = sig_filter_Downsampler_new(allocator, design, factor,
         maxBlockSize, status);
     if (self->downsampler == NULL) {
         return false;
@@ -2228,8 +2238,9 @@ static inline bool sig_Oversampler_allocateMembers(
     return self->block != NULL;
 }
 
-struct sig_Oversampler* sig_Oversampler_new(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+struct sig_filter_Oversampler* sig_filter_Oversampler_new(
+    struct sig_Allocator* allocator,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status) {
     if (design == NULL || sig_oversampling_numStages(factor) == 0 ||
         maxBlockSize == 0) {
@@ -2237,8 +2248,8 @@ struct sig_Oversampler* sig_Oversampler_new(struct sig_Allocator* allocator,
         return NULL;
     }
 
-    struct sig_Oversampler* self = sig_MALLOC(allocator,
-        struct sig_Oversampler);
+    struct sig_filter_Oversampler* self = sig_MALLOC(allocator,
+        struct sig_filter_Oversampler);
     if (self == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
@@ -2248,11 +2259,11 @@ struct sig_Oversampler* sig_Oversampler_new(struct sig_Allocator* allocator,
     self->downsampler = NULL;
     self->block = NULL;
 
-    bool didAllocate = sig_Oversampler_allocateMembers(allocator, self, design,
-        factor, maxBlockSize, status);
+    bool didAllocate = sig_filter_Oversampler_allocateMembers(allocator, self,
+        design, factor, maxBlockSize, status);
 
     if (!didAllocate) {
-        sig_Oversampler_destroy(allocator, self);
+        sig_filter_Oversampler_destroy(allocator, self);
         sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
         return NULL;
     }
@@ -2263,19 +2274,19 @@ struct sig_Oversampler* sig_Oversampler_new(struct sig_Allocator* allocator,
     return self;
 }
 
-void sig_Oversampler_init(struct sig_Oversampler* self) {
-    sig_Upsampler_init(self->upsampler);
-    sig_Downsampler_init(self->downsampler);
+void sig_filter_Oversampler_init(struct sig_filter_Oversampler* self) {
+    sig_filter_Upsampler_init(self->upsampler);
+    sig_filter_Downsampler_init(self->downsampler);
 }
 
-void sig_Oversampler_destroy(struct sig_Allocator* allocator,
-    struct sig_Oversampler* self) {
+void sig_filter_Oversampler_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_Oversampler* self) {
     if (self->upsampler != NULL) {
-        sig_Upsampler_destroy(allocator, self->upsampler);
+        sig_filter_Upsampler_destroy(allocator, self->upsampler);
     }
 
     if (self->downsampler != NULL) {
-        sig_Downsampler_destroy(allocator, self->downsampler);
+        sig_filter_Downsampler_destroy(allocator, self->downsampler);
     }
 
     if (self->block != NULL) {
@@ -2317,25 +2328,25 @@ void sig_SignalContext_destroyOversampled(struct sig_Allocator* allocator,
     sig_AudioSettings_destroy(allocator, audioSettings);
 }
 
-extern inline float sig_linearXFade(float left, float right,
+extern inline float sig_mix_linearXFade(float left, float right,
     float mix);
 
-extern inline float sig_sineWavefolder(float x, float gain,
+extern inline float sig_shape_sineWavefolder(float x, float gain,
     float factor);
 
-extern inline float sig_softClip(float x, float threshold);
+extern inline float sig_shape_softClip(float x, float threshold);
 
 void sig_dsp_Signal_init(void* signal,
     struct sig_SignalContext* context,
-    sig_dsp_generateFn generate) {
-    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    sig_generateFn generate) {
+    struct sig_Signal* self = (struct sig_Signal*) signal;
 
     self->audioSettings = context->audioSettings;
     self->generate = generate;
     self->spec = NULL;
 }
 
-void sig_dsp_Signal_noOp(void* signal) {};
+void sig_Signal_noOp(void* signal) {};
 
 static float* sig_spec_valueAt(void* signal, size_t offset) {
     return (float*) ((char*) signal + offset);
@@ -2346,7 +2357,7 @@ static float_array_ptr* sig_spec_blockAt(void* signal, size_t offset) {
 }
 
 static void sig_spec_silenceOutputs(void* signal) {
-    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    struct sig_Signal* self = (struct sig_Signal*) signal;
     for (size_t i = 0; i < self->spec->numOutputs; i++) {
         sig_fillWithSilence(
             *sig_spec_blockAt(signal, self->spec->outputs[i].offset),
@@ -2375,9 +2386,9 @@ static float_array_ptr sig_spec_defaultBlock(
     return context->silence->outputs.main;
 }
 
-void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
+void sig_Signal_init(void* signal, struct sig_SignalContext* context,
     const struct sig_spec_Signal* spec) {
-    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    struct sig_Signal* self = (struct sig_Signal*) signal;
     sig_dsp_Signal_init(self, context, spec->generate);
     self->spec = spec;
 
@@ -2416,7 +2427,7 @@ static const struct sig_spec_Port* sig_spec_findInput(void* signal,
     const char* name, enum sig_spec_PortRate rate,
     struct sig_Status* status) {
     const struct sig_spec_Signal* spec =
-        ((struct sig_dsp_Signal*) signal)->spec;
+        ((struct sig_Signal*) signal)->spec;
     if (spec == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
 
@@ -2430,7 +2441,7 @@ static const struct sig_spec_Port* sig_spec_findInput(void* signal,
 static const struct sig_spec_Port* sig_spec_findOutput(void* signal,
     const char* name, struct sig_Status* status) {
     const struct sig_spec_Signal* spec =
-        ((struct sig_dsp_Signal*) signal)->spec;
+        ((struct sig_Signal*) signal)->spec;
     if (spec == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
 
@@ -2441,7 +2452,7 @@ static const struct sig_spec_Port* sig_spec_findOutput(void* signal,
         SIG_SPEC_PORT_RATE_AUDIO, status);
 }
 
-void sig_dsp_Signal_set(void* signal, const char* name, float value,
+void sig_Signal_set(void* signal, const char* name, float value,
     struct sig_Status* status) {
     const struct sig_spec_Port* parameter = sig_spec_findInput(signal, name,
         SIG_SPEC_PORT_RATE_CONTROL, status);
@@ -2453,7 +2464,7 @@ void sig_dsp_Signal_set(void* signal, const char* name, float value,
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-void sig_dsp_Signal_connect(void* source, const char* outputName,
+void sig_Signal_connect(void* source, const char* outputName,
     void* reader, const char* inputName, struct sig_Status* status) {
     const struct sig_spec_Port* output = sig_spec_findOutput(source,
         outputName, status);
@@ -2472,7 +2483,7 @@ void sig_dsp_Signal_connect(void* source, const char* outputName,
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
-void* sig_spec_newSignal(struct sig_Allocator* allocator,
+void* sig_Signal_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context, const struct sig_spec_Signal* spec,
     struct sig_Status* status) {
     void* self = allocator->impl->malloc(allocator, spec->size);
@@ -2503,9 +2514,9 @@ void* sig_spec_newSignal(struct sig_Allocator* allocator,
     return self;
 }
 
-void sig_spec_destroySignal(struct sig_Allocator* allocator, void* signal) {
+void sig_Signal_destroy(struct sig_Allocator* allocator, void* signal) {
     const struct sig_spec_Signal* spec =
-        ((struct sig_dsp_Signal*) signal)->spec;
+        ((struct sig_Signal*) signal)->spec;
 
     sig_spec_destroyOutputs(allocator, signal, spec->outputs,
         spec->numOutputs);
@@ -2515,61 +2526,61 @@ void sig_spec_destroySignal(struct sig_Allocator* allocator, void* signal) {
 // TODO: Should self be defined as a struct_dsp_Signal* in the signature?
 void sig_dsp_Signal_destroy(struct sig_Allocator* allocator,
     void* self) {
-    struct sig_dsp_Signal* signal = (struct sig_dsp_Signal*) self;
+    struct sig_Signal* signal = (struct sig_Signal*) self;
     allocator->impl->free(allocator, signal);
 }
 
 
-void sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(
+void sig_Signal_SingleMonoOutput_newAudioBlocks(
     struct sig_Allocator* allocator,
     struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Signal_SingleMonoOutput* outputs) {
+    struct sig_Signal_SingleMonoOutput* outputs) {
     outputs->main = sig_AudioBlock_newSilent(allocator, audioSettings);
 }
 
-void sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(
+void sig_Signal_SingleMonoOutput_destroyAudioBlocks(
     struct sig_Allocator* allocator,
-    struct sig_dsp_Signal_SingleMonoOutput* outputs) {
+    struct sig_Signal_SingleMonoOutput* outputs) {
     sig_AudioBlock_destroy(allocator, outputs->main);
 }
 
 
-extern inline void sig_dsp_evaluateSignals(
+extern inline void sig_evaluateSignals(
     struct sig_List* signalList) {
     for (size_t i = 0; i < signalList->length; i++) {
-        struct sig_dsp_Signal* signal =
-            (struct sig_dsp_Signal*) signalList->items[i];
+        struct sig_Signal* signal =
+            (struct sig_Signal*) signalList->items[i];
         signal->generate(signal);
     }
 }
 
-struct sig_dsp_SignalListEvaluator* sig_dsp_SignalListEvaluator_new(
+struct sig_SignalListEvaluator* sig_SignalListEvaluator_new(
     struct sig_Allocator* allocator, struct sig_List* signalList) {
-    struct sig_dsp_SignalListEvaluator* self = sig_MALLOC(allocator,
-        struct sig_dsp_SignalListEvaluator);
-    sig_dsp_SignalListEvaluator_init(self, signalList);
+    struct sig_SignalListEvaluator* self = sig_MALLOC(allocator,
+        struct sig_SignalListEvaluator);
+    sig_SignalListEvaluator_init(self, signalList);
 
     return self;
 }
 
-void sig_dsp_SignalListEvaluator_init(
-    struct sig_dsp_SignalListEvaluator* self,
+void sig_SignalListEvaluator_init(
+    struct sig_SignalListEvaluator* self,
     struct sig_List* signalList) {
-    self->evaluate = sig_dsp_SignalListEvaluator_evaluate;
+    self->evaluate = sig_SignalListEvaluator_evaluate;
     self->signalList = signalList;
 }
 
-void sig_dsp_SignalListEvaluator_evaluate(
-    struct sig_dsp_SignalEvaluator* evaluator) {
-    struct sig_dsp_SignalListEvaluator* self =
-        (struct sig_dsp_SignalListEvaluator*) evaluator;
+void sig_SignalListEvaluator_evaluate(
+    struct sig_SignalEvaluator* evaluator) {
+    struct sig_SignalListEvaluator* self =
+        (struct sig_SignalListEvaluator*) evaluator;
 
-    sig_dsp_evaluateSignals(self->signalList);
+    sig_evaluateSignals(self->signalList);
 }
 
-void sig_dsp_SignalListEvaluator_destroy(
+void sig_SignalListEvaluator_destroy(
     struct sig_Allocator* allocator,
-    struct sig_dsp_SignalListEvaluator* self) {
+    struct sig_SignalListEvaluator* self) {
     allocator->impl->free(allocator, self);
 }
 
@@ -2595,19 +2606,19 @@ const struct sig_spec_Signal sig_dsp_Value_spec = {
 struct sig_dsp_Value* sig_dsp_Value_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Value_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Value_spec, NULL);
 }
 
 void sig_dsp_Value_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Value* self = (struct sig_dsp_Value*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Value_spec);
+    sig_Signal_init(self, context, &sig_dsp_Value_spec);
 
     self->lastSample = NAN;
 }
 
 void sig_dsp_Value_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Value* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 void sig_dsp_Value_generate(void* signal) {
@@ -2634,7 +2645,7 @@ struct sig_dsp_ConstantValue* sig_dsp_ConstantValue_new(
     float value) {
     struct sig_dsp_ConstantValue* self = sig_MALLOC(allocator,
         struct sig_dsp_ConstantValue);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
         context->audioSettings, &self->outputs);
     sig_dsp_ConstantValue_init(self, context, value);
 
@@ -2643,14 +2654,14 @@ struct sig_dsp_ConstantValue* sig_dsp_ConstantValue_new(
 
 void sig_dsp_ConstantValue_init(struct sig_dsp_ConstantValue* self,
     struct sig_SignalContext* context, float value) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Signal_noOp);
+    sig_dsp_Signal_init(self, context, *sig_Signal_noOp);
     sig_fillWithValue(self->outputs.main, context->audioSettings->blockSize,
         value);
 };
 
 void sig_dsp_ConstantValue_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ConstantValue* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 };
@@ -2678,11 +2689,11 @@ const struct sig_spec_Signal sig_dsp_Abs_spec = {
 struct sig_dsp_Abs* sig_dsp_Abs_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Abs_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Abs_spec, NULL);
 }
 
 void sig_dsp_Abs_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Abs_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Abs_spec);
 }
 
 void sig_dsp_Abs_generate(void* signal) {
@@ -2698,7 +2709,7 @@ void sig_dsp_Abs_generate(void* signal) {
 
 void sig_dsp_Abs_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Abs* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -2726,11 +2737,11 @@ const struct sig_spec_Signal sig_dsp_Clamp_spec = {
 struct sig_dsp_Clamp* sig_dsp_Clamp_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Clamp_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Clamp_spec, NULL);
 }
 
 void sig_dsp_Clamp_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Clamp_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Clamp_spec);
 }
 
 void sig_dsp_Clamp_generate(void* signal) {
@@ -2748,7 +2759,7 @@ void sig_dsp_Clamp_generate(void* signal) {
 
 void sig_dsp_Clamp_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Clamp* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_Detent_inputs[] = {
@@ -2774,11 +2785,11 @@ const struct sig_spec_Signal sig_dsp_Detent_spec = {
 struct sig_dsp_Detent* sig_dsp_Detent_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Detent_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Detent_spec, NULL);
 }
 
 void sig_dsp_Detent_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Detent_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Detent_spec);
 }
 
 void sig_dsp_Detent_generate(void* signal) {
@@ -2795,7 +2806,7 @@ void sig_dsp_Detent_generate(void* signal) {
 
 void sig_dsp_Detent_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Detent* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -2823,12 +2834,12 @@ const struct sig_spec_Signal sig_dsp_ScaleOffset_spec = {
 struct sig_dsp_ScaleOffset* sig_dsp_ScaleOffset_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_ScaleOffset_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_ScaleOffset_spec,
         NULL);
 }
 
 void sig_dsp_ScaleOffset_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_ScaleOffset_spec);
+    sig_Signal_init(signal, context, &sig_dsp_ScaleOffset_spec);
 }
 
 void sig_dsp_ScaleOffset_generate(void* signal) {
@@ -2846,7 +2857,7 @@ void sig_dsp_ScaleOffset_generate(void* signal) {
 
 void sig_dsp_ScaleOffset_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ScaleOffset* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -2872,11 +2883,11 @@ const struct sig_spec_Signal sig_dsp_Sine_spec = {
 struct sig_dsp_Sine* sig_dsp_Sine_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Sine_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Sine_spec, NULL);
 }
 
 void sig_dsp_Sine_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Sine_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Sine_spec);
 }
 
 void sig_dsp_Sine_generate(void* signal) {
@@ -2892,13 +2903,13 @@ void sig_dsp_Sine_generate(void* signal) {
 
 void sig_dsp_Sine_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Sine* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
 void sig_dsp_BinaryOp_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
@@ -2932,11 +2943,11 @@ const struct sig_spec_Signal sig_dsp_Add_spec = {
 struct sig_dsp_BinaryOp* sig_dsp_Add_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Add_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Add_spec, NULL);
 }
 
 void sig_dsp_Add_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Add_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Add_spec);
 }
 
 void sig_dsp_Add_generate(void* signal) {
@@ -2971,11 +2982,11 @@ const struct sig_spec_Signal sig_dsp_Sub_spec = {
 struct sig_dsp_BinaryOp* sig_dsp_Sub_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Sub_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Sub_spec, NULL);
 }
 
 void sig_dsp_Sub_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Sub_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Sub_spec);
 }
 
 void sig_dsp_Sub_generate(void* signal) {
@@ -3010,11 +3021,11 @@ const struct sig_spec_Signal sig_dsp_Mul_spec = {
 struct sig_dsp_BinaryOp* sig_dsp_Mul_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Mul_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Mul_spec, NULL);
 }
 
 void sig_dsp_Mul_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Mul_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Mul_spec);
 };
 
 void sig_dsp_Mul_destroy(struct sig_Allocator* allocator,
@@ -3049,11 +3060,11 @@ const struct sig_spec_Signal sig_dsp_Div_spec = {
 struct sig_dsp_BinaryOp* sig_dsp_Div_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Div_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Div_spec, NULL);
 }
 
 void sig_dsp_Div_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Div_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Div_spec);
 }
 
 void sig_dsp_Div_generate(void* signal) {
@@ -3096,11 +3107,11 @@ const struct sig_spec_Signal sig_dsp_Invert_spec = {
 struct sig_dsp_Invert* sig_dsp_Invert_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Invert_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Invert_spec, NULL);
 }
 
 void sig_dsp_Invert_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Invert_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Invert_spec);
 }
 
 void sig_dsp_Invert_generate(void* signal) {
@@ -3116,7 +3127,7 @@ void sig_dsp_Invert_generate(void* signal) {
 
 void sig_dsp_Invert_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Invert* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -3146,13 +3157,13 @@ const struct sig_spec_Signal sig_dsp_Accumulate_spec = {
 struct sig_dsp_Accumulate* sig_dsp_Accumulate_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Accumulate_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_Accumulate_spec,
         NULL);
 }
 
 void sig_dsp_Accumulate_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Accumulate* self = (struct sig_dsp_Accumulate*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Accumulate_spec);
+    sig_Signal_init(self, context, &sig_dsp_Accumulate_spec);
 
     self->accumulator = 0.0f;
     self->previousReset = 0.0f;
@@ -3198,7 +3209,7 @@ void sig_dsp_Accumulate_generate(void* signal) {
 
 void sig_dsp_Accumulate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Accumulate* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -3226,13 +3237,13 @@ const struct sig_spec_Signal sig_dsp_GatedTimer_spec = {
 struct sig_dsp_GatedTimer* sig_dsp_GatedTimer_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_GatedTimer_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_GatedTimer_spec,
         NULL);
 }
 
 void sig_dsp_GatedTimer_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_GatedTimer* self = (struct sig_dsp_GatedTimer*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_GatedTimer_spec);
+    sig_Signal_init(self, context, &sig_dsp_GatedTimer_spec);
 
     self->timer = 0;
     self->hasFired = false;
@@ -3294,7 +3305,7 @@ void sig_dsp_GatedTimer_generate(void* signal) {
 
 void sig_dsp_GatedTimer_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_GatedTimer* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_TimedTriggerCounter_inputs[] = {
@@ -3321,7 +3332,7 @@ const struct sig_spec_Signal sig_dsp_TimedTriggerCounter_spec = {
 struct sig_dsp_TimedTriggerCounter* sig_dsp_TimedTriggerCounter_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_TimedTriggerCounter_spec, NULL);
 }
 
@@ -3329,7 +3340,7 @@ void sig_dsp_TimedTriggerCounter_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_TimedTriggerCounter* self =
         (struct sig_dsp_TimedTriggerCounter*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_TimedTriggerCounter_spec);
+    sig_Signal_init(self, context, &sig_dsp_TimedTriggerCounter_spec);
 
     self->numTriggers = 0;
     self->timer = 0;
@@ -3406,7 +3417,7 @@ void sig_dsp_TimedTriggerCounter_generate(void* signal) {
 
 void sig_dsp_TimedTriggerCounter_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TimedTriggerCounter* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -3432,13 +3443,13 @@ const struct sig_spec_Signal sig_dsp_ToggleGate_spec = {
 struct sig_dsp_ToggleGate* sig_dsp_ToggleGate_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_ToggleGate_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_ToggleGate_spec,
         NULL);
 }
 
 void sig_dsp_ToggleGate_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_ToggleGate* self = (struct sig_dsp_ToggleGate*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_ToggleGate_spec);
+    sig_Signal_init(self, context, &sig_dsp_ToggleGate_spec);
 
     self->isGateOpen = false;
     self->prevTrig = 0.0f;
@@ -3473,12 +3484,12 @@ void sig_dsp_ToggleGate_generate(void* signal) {
 
 void sig_dsp_ToggleGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ToggleGate* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 void sig_dsp_Oscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_Oscillator_inputs[] = {
@@ -3508,14 +3519,14 @@ const struct sig_spec_Signal sig_dsp_SineOscillator_spec = {
 struct sig_dsp_Oscillator* sig_dsp_SineOscillator_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_SineOscillator_spec, NULL);
 }
 
 void sig_dsp_SineOscillator_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_SineOscillator_spec);
+    sig_Signal_init(self, context, &sig_dsp_SineOscillator_spec);
     sig_osc_Oscillator_init(&self->state);
 }
 
@@ -3583,7 +3594,7 @@ const struct sig_spec_Signal sig_dsp_FastLFSineOscillator_spec = {
 struct sig_dsp_FastLFSineOscillator* sig_dsp_FastLFSineOscillator_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_FastLFSineOscillator_spec, NULL);
 }
 
@@ -3591,7 +3602,7 @@ void sig_dsp_FastLFSineOscillator_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_FastLFSineOscillator* self =
         (struct sig_dsp_FastLFSineOscillator*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_FastLFSineOscillator_spec);
+    sig_Signal_init(self, context, &sig_dsp_FastLFSineOscillator_spec);
     sig_osc_FastLFSine_init(&self->state, context->audioSettings->sampleRate);
 }
 
@@ -3620,7 +3631,7 @@ void sig_dsp_FastLFSineOscillator_generate(void* signal) {
 void sig_dsp_FastLFSineOscillator_destroy(
     struct sig_Allocator* allocator,
     struct sig_dsp_FastLFSineOscillator* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -3645,13 +3656,13 @@ const struct sig_spec_Signal sig_dsp_LFTriangle_spec = {
 struct sig_dsp_Oscillator* sig_dsp_LFTriangle_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_LFTriangle_spec, NULL);
 }
 
 void sig_dsp_LFTriangle_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_LFTriangle_spec);
+    sig_Signal_init(self, context, &sig_dsp_LFTriangle_spec);
     sig_osc_Oscillator_init(&self->state);
 }
 
@@ -3721,7 +3732,7 @@ const struct sig_spec_Signal sig_dsp_WavetableOscillator_spec = {
 
 struct sig_dsp_WavetableOscillator* sig_dsp_WavetableOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_WavetableOscillator_spec, NULL);
 }
 
@@ -3729,7 +3740,7 @@ void sig_dsp_WavetableOscillator_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_WavetableOscillator* self =
         (struct sig_dsp_WavetableOscillator*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_WavetableOscillator_spec);
+    sig_Signal_init(self, context, &sig_dsp_WavetableOscillator_spec);
     self->wavetable = NULL;
     sig_osc_Wavetable_init(&self->state, self->wavetable);
 }
@@ -3770,7 +3781,7 @@ void sig_dsp_WavetableOscillator_generate(void* signal) {
 
 void sig_dsp_WavetableOscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableOscillator* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -3801,7 +3812,7 @@ const struct sig_spec_Signal sig_dsp_WavetableBankOscillator_spec = {
 
 struct sig_dsp_WavetableBankOscillator* sig_dsp_WavetableBankOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_WavetableBankOscillator_spec, NULL);
 }
 
@@ -3809,7 +3820,7 @@ void sig_dsp_WavetableBankOscillator_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_WavetableBankOscillator* self =
         (struct sig_dsp_WavetableBankOscillator*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_WavetableBankOscillator_spec);
+    sig_Signal_init(self, context, &sig_dsp_WavetableBankOscillator_spec);
     self->wavetables = NULL;
     sig_osc_WavetableBank_init(&self->state, self->wavetables);
 }
@@ -3850,7 +3861,7 @@ extern inline void sig_dsp_WavetableBankOscillator_generate(
 
 void sig_dsp_WavetableBankOscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableBankOscillator* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port
@@ -3885,7 +3896,7 @@ const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankOscillator_spec = {
 struct sig_dsp_AdditiveWavetableBankOscillator*
     sig_dsp_AdditiveWavetableBankOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_AdditiveWavetableBankOscillator_spec, NULL);
 }
 
@@ -3893,7 +3904,7 @@ void sig_dsp_AdditiveWavetableBankOscillator_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_AdditiveWavetableBankOscillator* self =
         (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
-    sig_spec_initSignal(self, context,
+    sig_Signal_init(self, context,
         &sig_dsp_AdditiveWavetableBankOscillator_spec);
     self->wavetables = NULL;
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
@@ -3936,7 +3947,7 @@ extern inline void sig_dsp_AdditiveWavetableBankOscillator_generate(
 void sig_dsp_AdditiveWavetableBankOscillator_destroy(
     struct sig_Allocator* allocator,
     struct sig_dsp_AdditiveWavetableBankOscillator* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_Phasor_inputs[] = {
@@ -3961,12 +3972,12 @@ const struct sig_spec_Signal sig_dsp_Phasor_spec = {
 struct sig_dsp_Phasor* sig_dsp_Phasor_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Phasor_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Phasor_spec, NULL);
 }
 
 void sig_dsp_Phasor_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Phasor* self = (struct sig_dsp_Phasor*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Phasor_spec);
+    sig_Signal_init(self, context, &sig_dsp_Phasor_spec);
     sig_osc_Oscillator_init(&self->state);
 }
 
@@ -3989,7 +4000,7 @@ void sig_dsp_Phasor_generate(void* signal) {
 
 void sig_dsp_Phasor_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Phasor* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_RatioPhasor_inputs[] = {
@@ -4019,13 +4030,13 @@ const struct sig_spec_Signal sig_dsp_RatioPhasor_spec = {
 struct sig_dsp_RatioPhasor* sig_dsp_RatioPhasor_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_RatioPhasor_spec, NULL);
 }
 
 void sig_dsp_RatioPhasor_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_RatioPhasor* self = (struct sig_dsp_RatioPhasor*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_RatioPhasor_spec);
+    sig_Signal_init(self, context, &sig_dsp_RatioPhasor_spec);
     sig_osc_RatioPhasor_init(&self->state);
     sig_osc_RatioPhasor_calculateCoefficient(&self->state,
         self->parameters.glide, context->audioSettings->sampleRate);
@@ -4072,7 +4083,7 @@ void sig_dsp_RatioPhasor_generate(void* signal) {
 
 void sig_dsp_RatioPhasor_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_RatioPhasor* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_WavetableReader_inputs[] = {
@@ -4099,7 +4110,7 @@ const struct sig_spec_Signal sig_dsp_WavetableReader_spec = {
 
 struct sig_dsp_WavetableReader* sig_dsp_WavetableReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_WavetableReader_spec, NULL);
 }
 
@@ -4107,7 +4118,7 @@ void sig_dsp_WavetableReader_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_WavetableReader* self =
         (struct sig_dsp_WavetableReader*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_WavetableReader_spec);
+    sig_Signal_init(self, context, &sig_dsp_WavetableReader_spec);
     self->wavetable = NULL;
 }
 
@@ -4138,7 +4149,7 @@ void sig_dsp_WavetableReader_generate(void* signal) {
 
 void sig_dsp_WavetableReader_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableReader* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_WavetableBankReader_inputs[] = {
@@ -4166,7 +4177,7 @@ const struct sig_spec_Signal sig_dsp_WavetableBankReader_spec = {
 
 struct sig_dsp_WavetableBankReader* sig_dsp_WavetableBankReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_WavetableBankReader_spec, NULL);
 }
 
@@ -4174,7 +4185,7 @@ void sig_dsp_WavetableBankReader_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_WavetableBankReader* self =
         (struct sig_dsp_WavetableBankReader*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_WavetableBankReader_spec);
+    sig_Signal_init(self, context, &sig_dsp_WavetableBankReader_spec);
     self->wavetables = NULL;
 }
 
@@ -4209,7 +4220,7 @@ void sig_dsp_WavetableBankReader_generate(void* signal) {
 
 void sig_dsp_WavetableBankReader_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableBankReader* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port
@@ -4242,7 +4253,7 @@ const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankReader_spec = {
 struct sig_dsp_AdditiveWavetableBankReader*
     sig_dsp_AdditiveWavetableBankReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_AdditiveWavetableBankReader_spec, NULL);
 }
 
@@ -4250,7 +4261,7 @@ void sig_dsp_AdditiveWavetableBankReader_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_AdditiveWavetableBankReader* self =
         (struct sig_dsp_AdditiveWavetableBankReader*) signal;
-    sig_spec_initSignal(self, context,
+    sig_Signal_init(self, context,
         &sig_dsp_AdditiveWavetableBankReader_spec);
     self->wavetables = NULL;
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
@@ -4313,7 +4324,7 @@ void sig_dsp_AdditiveWavetableBankReader_generate(void* signal) {
 void sig_dsp_AdditiveWavetableBankReader_destroy(
     struct sig_Allocator* allocator,
     struct sig_dsp_AdditiveWavetableBankReader* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4339,7 +4350,7 @@ const struct sig_spec_Signal sig_dsp_Smooth_spec = {
 
 void sig_dsp_Smooth_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Smooth* self = (struct sig_dsp_Smooth*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Smooth_spec);
+    sig_Signal_init(self, context, &sig_dsp_Smooth_spec);
 
     self->a1 = 0.0f;
     self->previousTime = -1.0f;
@@ -4349,7 +4360,7 @@ void sig_dsp_Smooth_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_Smooth* sig_dsp_Smooth_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Smooth_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Smooth_spec, NULL);
 }
 
 void sig_dsp_Smooth_generate(void* signal) {
@@ -4379,7 +4390,7 @@ void sig_dsp_Smooth_generate(void* signal) {
 
 void sig_dsp_Smooth_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Smooth* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4405,7 +4416,7 @@ const struct sig_spec_Signal sig_dsp_DCBlock_spec = {
 
 void sig_dsp_DCBlock_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_DCBlock* self = (struct sig_dsp_DCBlock*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_DCBlock_spec);
+    sig_Signal_init(self, context, &sig_dsp_DCBlock_spec);
 
     self->previousFrequency = 0.0f;
     sig_filter_DCBlock_init(&self->state, self->parameters.frequency,
@@ -4415,7 +4426,7 @@ void sig_dsp_DCBlock_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_DCBlock* sig_dsp_DCBlock_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_DCBlock_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_DCBlock_spec, NULL);
 }
 
 void sig_dsp_DCBlock_generate(void* signal) {
@@ -4442,7 +4453,7 @@ void sig_dsp_DCBlock_generate(void* signal) {
 
 void sig_dsp_DCBlock_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DCBlock* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4469,14 +4480,14 @@ const struct sig_spec_Signal sig_dsp_OnePoleLowPass_spec = {
 struct sig_dsp_OnePole* sig_dsp_OnePoleLowPass_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_OnePoleLowPass_spec, NULL);
 }
 
 void sig_dsp_OnePoleLowPass_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_OnePoleLowPass_spec);
+    sig_Signal_init(self, context, &sig_dsp_OnePoleLowPass_spec);
     self->a1 = 0.0f;
     self->previousFrequency = -1.0f;
     self->previousLow = 0.0f;
@@ -4513,7 +4524,7 @@ void sig_dsp_OnePoleLowPass_generate(void* signal) {
 
 void sig_dsp_OnePoleLowPass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_OnePole* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4531,14 +4542,14 @@ const struct sig_spec_Signal sig_dsp_OnePoleHighPass_spec = {
 struct sig_dsp_OnePole* sig_dsp_OnePoleHighPass_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_OnePoleHighPass_spec, NULL);
 }
 
 void sig_dsp_OnePoleHighPass_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_OnePoleHighPass_spec);
+    sig_Signal_init(self, context, &sig_dsp_OnePoleHighPass_spec);
     self->a1 = 0.0f;
     self->previousFrequency = -1.0f;
     self->previousLow = 0.0f;
@@ -4575,7 +4586,7 @@ void sig_dsp_OnePoleHighPass_generate(void* signal) {
 
 void sig_dsp_OnePoleHighPass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_OnePole* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4601,7 +4612,7 @@ const struct sig_spec_Signal sig_dsp_EMA_spec = {
 
 void sig_dsp_EMA_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_EMA* self = (struct sig_dsp_EMA*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_EMA_spec);
+    sig_Signal_init(self, context, &sig_dsp_EMA_spec);
 
     self->previousSample = 0.0f;
 }
@@ -4609,7 +4620,7 @@ void sig_dsp_EMA_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_EMA* sig_dsp_EMA_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_EMA_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_EMA_spec, NULL);
 }
 void sig_dsp_EMA_generate(void* signal) {
     struct sig_dsp_EMA* self = (struct sig_dsp_EMA*) signal;
@@ -4629,7 +4640,7 @@ void sig_dsp_EMA_generate(void* signal) {
 
 void sig_dsp_EMA_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_EMA* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4653,13 +4664,13 @@ const struct sig_spec_Signal sig_dsp_Tanh_spec = {
 };
 
 void sig_dsp_Tanh_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Tanh_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Tanh_spec);
 }
 
 struct sig_dsp_Tanh* sig_dsp_Tanh_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Tanh_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Tanh_spec, NULL);
 }
 
 void sig_dsp_Tanh_generate(void* signal) {
@@ -4675,7 +4686,7 @@ void sig_dsp_Tanh_generate(void* signal) {
 
 void sig_dsp_Tanh_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Tanh* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4701,7 +4712,7 @@ const struct sig_spec_Signal sig_dsp_SoftClip_spec = {
 
 void sig_dsp_SoftClip_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SoftClip* self = (struct sig_dsp_SoftClip*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_SoftClip_spec);
+    sig_Signal_init(self, context, &sig_dsp_SoftClip_spec);
 
     self->oversampler = NULL;
 }
@@ -4709,20 +4720,20 @@ void sig_dsp_SoftClip_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_SoftClip_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_SoftClip_spec, NULL);
 }
 
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_newOversampled(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     struct sig_Status* status) {
-    struct sig_dsp_SoftClip* self = sig_spec_newSignal(allocator, context,
+    struct sig_dsp_SoftClip* self = sig_Signal_new(allocator, context,
         &sig_dsp_SoftClip_spec, status);
     if (self == NULL) {
         return NULL;
     }
 
-    self->oversampler = sig_Oversampler_new(allocator, design, factor,
+    self->oversampler = sig_filter_Oversampler_new(allocator, design, factor,
         context->audioSettings->blockSize, status);
     if (self->oversampler == NULL) {
         sig_dsp_SoftClip_destroy(allocator, self);
@@ -4736,18 +4747,18 @@ static inline void sig_dsp_SoftClip_generateOversampled(
     struct sig_dsp_SoftClip* self) {
     const float threshold = self->parameters.threshold;
     const size_t blockSize = self->signal.audioSettings->blockSize;
-    struct sig_Oversampler* oversampler = self->oversampler;
+    struct sig_filter_Oversampler* oversampler = self->oversampler;
     const size_t oversampledBlockSize = blockSize *
         oversampler->upsampler->factor;
     float* SIG_RESTRICT block = FLOAT_ARRAY(oversampler->block);
 
-    sig_Upsampler_generate(oversampler->upsampler, self->inputs.source,
+    sig_filter_Upsampler_generate(oversampler->upsampler, self->inputs.source,
         blockSize, oversampler->block, NULL);
     for (size_t i = 0; i < oversampledBlockSize; i++) {
-        block[i] = sig_softClip(block[i], threshold);
+        block[i] = sig_shape_softClip(block[i], threshold);
     }
-    sig_Downsampler_generate(oversampler->downsampler, oversampler->block,
-        blockSize, self->outputs.main, NULL);
+    sig_filter_Downsampler_generate(oversampler->downsampler,
+        oversampler->block, blockSize, self->outputs.main, NULL);
 }
 
 void sig_dsp_SoftClip_generate(void* signal) {
@@ -4764,17 +4775,17 @@ void sig_dsp_SoftClip_generate(void* signal) {
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
 
     for (size_t i = 0; i < blockSize; i++) {
-        out[i] = sig_softClip(in[i], threshold);
+        out[i] = sig_shape_softClip(in[i], threshold);
     }
 }
 
 void sig_dsp_SoftClip_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_SoftClip* self) {
     if (self->oversampler != NULL) {
-        sig_Oversampler_destroy(allocator, self->oversampler);
+        sig_filter_Oversampler_destroy(allocator, self->oversampler);
     }
 
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -4807,7 +4818,7 @@ void sig_dsp_Upsample_init(struct sig_dsp_Upsample* self,
 struct sig_dsp_Upsample* sig_dsp_Upsample_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_SignalContext* oversampledContext,
-    const struct sig_OversamplingDesign* design,
+    const struct sig_filter_OversamplingDesign* design,
     struct sig_Status* status) {
     const uint8_t factor = sig_dsp_oversamplingFactor(context,
         oversampledContext);
@@ -4834,7 +4845,7 @@ struct sig_dsp_Upsample* sig_dsp_Upsample_new(
 
     sig_fillWithSilence(self->outputs.main,
         oversampledContext->audioSettings->blockSize);
-    self->upsampler = sig_Upsampler_new(allocator, design, factor,
+    self->upsampler = sig_filter_Upsampler_new(allocator, design, factor,
         context->audioSettings->blockSize, status);
     if (self->upsampler == NULL) {
         sig_dsp_Upsample_destroy(allocator, self);
@@ -4847,17 +4858,17 @@ struct sig_dsp_Upsample* sig_dsp_Upsample_new(
 void sig_dsp_Upsample_generate(void* signal) {
     struct sig_dsp_Upsample* self = (struct sig_dsp_Upsample*) signal;
 
-    sig_Upsampler_generate(self->upsampler, self->inputs.source,
+    sig_filter_Upsampler_generate(self->upsampler, self->inputs.source,
         self->signal.audioSettings->blockSize, self->outputs.main, NULL);
 }
 
 void sig_dsp_Upsample_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Upsample* self) {
     if (self->upsampler != NULL) {
-        sig_Upsampler_destroy(allocator, self->upsampler);
+        sig_filter_Upsampler_destroy(allocator, self->upsampler);
     }
 
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, self);
 }
@@ -4874,7 +4885,7 @@ void sig_dsp_Downsample_init(struct sig_dsp_Downsample* self,
 struct sig_dsp_Downsample* sig_dsp_Downsample_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_SignalContext* oversampledContext,
-    const struct sig_OversamplingDesign* design,
+    const struct sig_filter_OversamplingDesign* design,
     struct sig_Status* status) {
     const uint8_t factor = sig_dsp_oversamplingFactor(context,
         oversampledContext);
@@ -4901,7 +4912,7 @@ struct sig_dsp_Downsample* sig_dsp_Downsample_new(
 
     sig_fillWithSilence(self->outputs.main,
         context->audioSettings->blockSize);
-    self->downsampler = sig_Downsampler_new(allocator, design, factor,
+    self->downsampler = sig_filter_Downsampler_new(allocator, design, factor,
         context->audioSettings->blockSize, status);
     if (self->downsampler == NULL) {
         sig_dsp_Downsample_destroy(allocator, self);
@@ -4914,17 +4925,17 @@ struct sig_dsp_Downsample* sig_dsp_Downsample_new(
 void sig_dsp_Downsample_generate(void* signal) {
     struct sig_dsp_Downsample* self = (struct sig_dsp_Downsample*) signal;
 
-    sig_Downsampler_generate(self->downsampler, self->inputs.source,
+    sig_filter_Downsampler_generate(self->downsampler, self->inputs.source,
         self->signal.audioSettings->blockSize, self->outputs.main, NULL);
 }
 
 void sig_dsp_Downsample_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Downsample* self) {
     if (self->downsampler != NULL) {
-        sig_Downsampler_destroy(allocator, self->downsampler);
+        sig_filter_Downsampler_destroy(allocator, self->downsampler);
     }
 
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+    sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
         &self->outputs);
     sig_dsp_Signal_destroy(allocator, self);
 }
@@ -4952,7 +4963,7 @@ const struct sig_spec_Signal sig_dsp_Dust_spec = {
 
 void sig_dsp_Dust_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Dust* self = (struct sig_dsp_Dust*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Dust_spec);
+    sig_Signal_init(self, context, &sig_dsp_Dust_spec);
 
     self->sampleDuration = 1.0 / context->audioSettings->sampleRate;
     self->previousDensity = 0.0;
@@ -4962,7 +4973,7 @@ void sig_dsp_Dust_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_Dust* sig_dsp_Dust_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Dust_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Dust_spec, NULL);
 }
 
 void sig_dsp_Dust_generate(void* signal) {
@@ -5000,7 +5011,7 @@ void sig_dsp_Dust_generate(void* signal) {
 
 void sig_dsp_Dust_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Dust* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5028,7 +5039,7 @@ const struct sig_spec_Signal sig_dsp_TimedGate_spec = {
 
 void sig_dsp_TimedGate_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_TimedGate* self = (struct sig_dsp_TimedGate*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_TimedGate_spec);
+    sig_Signal_init(self, context, &sig_dsp_TimedGate_spec);
 
     self->previousTrigger = 0.0f;
     self->previousDuration = 0.0f;
@@ -5040,7 +5051,7 @@ void sig_dsp_TimedGate_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_TimedGate* sig_dsp_TimedGate_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_TimedGate_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_TimedGate_spec,
         NULL);
 }
 
@@ -5107,7 +5118,7 @@ void sig_dsp_TimedGate_generate(void* signal) {
 
 void sig_dsp_TimedGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TimedGate* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5204,7 +5215,7 @@ const struct sig_spec_Signal sig_dsp_ClockSource_spec = {
 
 void sig_dsp_ClockSource_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_ClockSource* self = (struct sig_dsp_ClockSource*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_ClockSource_spec);
+    sig_Signal_init(self, context, &sig_dsp_ClockSource_spec);
 
     self->previousTapValue = 0.0f;
     self->tapCount = 0;
@@ -5218,7 +5229,7 @@ void sig_dsp_ClockSource_init(void* signal, struct sig_SignalContext* context) {
 struct sig_dsp_ClockSource* sig_dsp_ClockSource_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_ClockSource_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_ClockSource_spec,
         NULL);
 }
 
@@ -5320,7 +5331,7 @@ void sig_dsp_ClockSource_generate(void* signal) {
 
 void sig_dsp_ClockSource_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ClockSource* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5349,7 +5360,7 @@ const struct sig_spec_Signal sig_dsp_ClockDetector_spec = {
 void sig_dsp_ClockDetector_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_ClockDetector* self = (struct sig_dsp_ClockDetector*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_ClockDetector_spec);
+    sig_Signal_init(self, context, &sig_dsp_ClockDetector_spec);
 
     self->previousTrigger = 0.0f;
     self->isRisingEdge = false;
@@ -5362,7 +5373,7 @@ void sig_dsp_ClockDetector_init(void* signal,
 
 struct sig_dsp_ClockDetector* sig_dsp_ClockDetector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_ClockDetector_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_ClockDetector_spec,
         NULL);
 }
 
@@ -5437,7 +5448,7 @@ void sig_dsp_ClockDetector_generate(void* signal) {
 
 void sig_dsp_ClockDetector_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ClockDetector* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_ClockPhasor_inputs[] = {
@@ -5463,13 +5474,13 @@ const struct sig_spec_Signal sig_dsp_ClockPhasor_spec = {
 
 struct sig_dsp_ClockPhasor* sig_dsp_ClockPhasor_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_ClockPhasor_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_ClockPhasor_spec,
         NULL);
 }
 
 void sig_dsp_ClockPhasor_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_ClockPhasor* self = (struct sig_dsp_ClockPhasor*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_ClockPhasor_spec);
+    sig_Signal_init(self, context, &sig_dsp_ClockPhasor_spec);
 
     sig_osc_ClockPhasor_init(&self->state);
 }
@@ -5492,7 +5503,7 @@ void sig_dsp_ClockPhasor_generate(void* signal) {
 
 void sig_dsp_ClockPhasor_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_ClockPhasor* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5519,13 +5530,13 @@ const struct sig_spec_Signal sig_dsp_LinearToFreq_spec = {
 struct sig_dsp_LinearToFreq* sig_dsp_LinearToFreq_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_LinearToFreq_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_LinearToFreq_spec,
         NULL);
 }
 
 void sig_dsp_LinearToFreq_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_LinearToFreq_spec);
+    sig_Signal_init(signal, context, &sig_dsp_LinearToFreq_spec);
 }
 
 void sig_dsp_LinearToFreq_generate(void* signal) {
@@ -5542,7 +5553,7 @@ void sig_dsp_LinearToFreq_generate(void* signal) {
 
 void sig_dsp_LinearToFreq_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_LinearToFreq* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5570,11 +5581,11 @@ const struct sig_spec_Signal sig_dsp_Branch_spec = {
 struct sig_dsp_Branch* sig_dsp_Branch_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Branch_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Branch_spec, NULL);
 }
 
 void sig_dsp_Branch_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_Branch_spec);
+    sig_Signal_init(signal, context, &sig_dsp_Branch_spec);
 }
 
 void sig_dsp_Branch_generate(void* signal) {
@@ -5592,7 +5603,7 @@ void sig_dsp_Branch_generate(void* signal) {
 
 void sig_dsp_Branch_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Branch* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5622,12 +5633,12 @@ const struct sig_spec_Signal sig_dsp_List_spec = {
 
 struct sig_dsp_List* sig_dsp_List_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_List_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_List_spec, NULL);
 }
 
 void sig_dsp_List_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_List* self = (struct sig_dsp_List*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_List_spec);
+    sig_Signal_init(self, context, &sig_dsp_List_spec);
     self->list = NULL;
 }
 
@@ -5708,7 +5719,7 @@ void sig_dsp_List_generate(void* signal) {
 
 void sig_dsp_List_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_List* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5738,13 +5749,13 @@ const struct sig_spec_Signal sig_dsp_Sequencer_spec = {
 
 struct sig_dsp_Sequencer* sig_dsp_Sequencer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_Sequencer_spec, NULL);
 }
 
 void sig_dsp_Sequencer_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Sequencer* self = (struct sig_dsp_Sequencer*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Sequencer_spec);
+    sig_Signal_init(self, context, &sig_dsp_Sequencer_spec);
     self->durations = NULL;
     self->values = NULL;
     self->samplesRemaining = 0;
@@ -5813,7 +5824,7 @@ void sig_dsp_Sequencer_generate(void* signal) {
 
 void sig_dsp_Sequencer_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Sequencer* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -5843,12 +5854,12 @@ const struct sig_spec_Signal sig_dsp_LinearMap_spec = {
 struct sig_dsp_LinearMap* sig_dsp_LinearMap_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_LinearMap_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_LinearMap_spec,
         NULL);
 }
 
 void sig_dsp_LinearMap_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_LinearMap_spec);
+    sig_Signal_init(signal, context, &sig_dsp_LinearMap_spec);
 }
 
 void sig_dsp_LinearMap_generate(void* signal) {
@@ -5868,7 +5879,7 @@ void sig_dsp_LinearMap_generate(void* signal) {
 
 void sig_dsp_LinearMap_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_LinearMap* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6035,12 +6046,12 @@ const struct sig_spec_Signal sig_dsp_Ladder_spec = {
 struct sig_dsp_Ladder* sig_dsp_Ladder_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Ladder_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Ladder_spec, NULL);
 }
 
 void sig_dsp_Ladder_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Ladder* self = (struct sig_dsp_Ladder*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Ladder_spec);
+    sig_Signal_init(self, context, &sig_dsp_Ladder_spec);
     sig_filter_Ladder_init(&self->state, 4);
     self->previousFrequency = -1.0f;
 }
@@ -6094,7 +6105,7 @@ void sig_dsp_Ladder_generate(void* signal) {
 
 void sig_dsp_Ladder_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Ladder* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6122,12 +6133,12 @@ const struct sig_spec_Signal sig_dsp_TiltEQ_spec = {
 struct sig_dsp_TiltEQ* sig_dsp_TiltEQ_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_TiltEQ_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_TiltEQ_spec, NULL);
 }
 
 void sig_dsp_TiltEQ_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_TiltEQ* self = (struct sig_dsp_TiltEQ*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_TiltEQ_spec);
+    sig_Signal_init(self, context, &sig_dsp_TiltEQ_spec);
     self->sr3 = 3.0f * context->audioSettings->sampleRate;
     self->lpOut = 0.0f;
 }
@@ -6175,7 +6186,7 @@ void sig_dsp_TiltEQ_generate(void* signal) {
 
 void sig_dsp_TiltEQ_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TiltEQ* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6221,12 +6232,12 @@ const struct sig_spec_Signal sig_dsp_SVF_spec = {
 struct sig_dsp_SVF* sig_dsp_SVF_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_SVF_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_SVF_spec, NULL);
 }
 
 void sig_dsp_SVF_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SVF* self = (struct sig_dsp_SVF*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_SVF_spec);
+    sig_Signal_init(self, context, &sig_dsp_SVF_spec);
     sig_filter_SVF_init(&self->state);
     self->previousFrequency = -1.0f;
     self->previousResonance = -1.0f;
@@ -6277,7 +6288,7 @@ void sig_dsp_SVF_generate(void* signal) {
 
 void sig_dsp_SVF_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_SVF* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_SVFLowPass_inputs[] = {
@@ -6304,13 +6315,13 @@ const struct sig_spec_Signal sig_dsp_SVFLowPass_spec = {
 struct sig_dsp_SVFLowPass* sig_dsp_SVFLowPass_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context,
+    return sig_Signal_new(allocator, context,
         &sig_dsp_SVFLowPass_spec, NULL);
 }
 
 void sig_dsp_SVFLowPass_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SVFLowPass* self = (struct sig_dsp_SVFLowPass*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_SVFLowPass_spec);
+    sig_Signal_init(self, context, &sig_dsp_SVFLowPass_spec);
     sig_filter_SVF_init(&self->state);
     self->previousFrequency = -1.0f;
     self->previousResonance = -1.0f;
@@ -6348,7 +6359,7 @@ void sig_dsp_SVFLowPass_generate(void* signal) {
 
 void sig_dsp_SVFLowPass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_SVFLowPass* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6375,12 +6386,12 @@ const struct sig_spec_Signal sig_dsp_Delay_spec = {
 struct sig_dsp_Delay* sig_dsp_Delay_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Delay_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Delay_spec, NULL);
 }
 
 void sig_dsp_Delay_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Delay_spec);
+    sig_Signal_init(self, context, &sig_dsp_Delay_spec);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
 }
@@ -6419,7 +6430,7 @@ void sig_dsp_Delay_generate(void* signal) {
 void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Delay* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6437,12 +6448,12 @@ const struct sig_spec_Signal sig_dsp_DelayTap_spec = {
 struct sig_dsp_Delay* sig_dsp_DelayTap_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_DelayTap_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_DelayTap_spec, NULL);
 }
 
 void sig_dsp_DelayTap_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_DelayTap_spec);
+    sig_Signal_init(self, context, &sig_dsp_DelayTap_spec);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
 }
@@ -6504,13 +6515,13 @@ const struct sig_spec_Signal sig_dsp_DelayWrite_spec = {
 struct sig_dsp_DelayWrite* sig_dsp_DelayWrite_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_DelayWrite_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_DelayWrite_spec,
         NULL);
 }
 
 void sig_dsp_DelayWrite_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_DelayWrite* self = (struct sig_dsp_DelayWrite*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_DelayWrite_spec);
+    sig_Signal_init(self, context, &sig_dsp_DelayWrite_spec);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
 }
@@ -6530,7 +6541,7 @@ void sig_dsp_DelayWrite_generate(void* signal) {
 void sig_dsp_DelayWrite_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_DelayWrite* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6560,12 +6571,12 @@ const struct sig_spec_Signal sig_dsp_Comb_spec = {
 struct sig_dsp_Comb* sig_dsp_Comb_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Comb_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Comb_spec, NULL);
 }
 
 void sig_dsp_Comb_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Comb_spec);
+    sig_Signal_init(self, context, &sig_dsp_Comb_spec);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
     self->previousSample = 0.0f;
@@ -6610,7 +6621,7 @@ void sig_dsp_Comb_generate(void* signal) {
 void sig_dsp_Comb_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Comb* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6639,12 +6650,12 @@ const struct sig_spec_Signal sig_dsp_Allpass_spec = {
 struct sig_dsp_Allpass* sig_dsp_Allpass_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Allpass_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Allpass_spec, NULL);
 }
 
 void sig_dsp_Allpass_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Allpass_spec);
+    sig_Signal_init(self, context, &sig_dsp_Allpass_spec);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
 }
@@ -6681,7 +6692,7 @@ void sig_dsp_Allpass_generate(void* signal) {
 void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Allpass* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6713,12 +6724,12 @@ const struct sig_spec_Signal sig_dsp_Chorus_spec = {
 
 struct sig_dsp_Chorus* sig_dsp_Chorus_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Chorus_spec, NULL);
+    return sig_Signal_new(allocator, context, &sig_dsp_Chorus_spec, NULL);
 }
 
 void sig_dsp_Chorus_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Chorus_spec);
+    sig_Signal_init(self, context, &sig_dsp_Chorus_spec);
     // TODO: Improve buffer management throughout Signaletic.
     self->delayLine = context->oneSampleDelayLine;
     sig_osc_FastLFSine_init(&self->modulator,
@@ -6797,7 +6808,7 @@ void sig_dsp_Chorus_generate(void* signal) {
 void sig_dsp_Chorus_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Chorus* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6825,12 +6836,12 @@ const struct sig_spec_Signal sig_dsp_LinearXFade_spec = {
 struct sig_dsp_LinearXFade* sig_dsp_LinearXFade_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_LinearXFade_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_LinearXFade_spec,
         NULL);
 }
 
 void sig_dsp_LinearXFade_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_LinearXFade_spec);
+    sig_Signal_init(signal, context, &sig_dsp_LinearXFade_spec);
 }
 
 void sig_dsp_LinearXFade_generate(void* signal) {
@@ -6842,13 +6853,13 @@ void sig_dsp_LinearXFade_generate(void* signal) {
     const float* SIG_RESTRICT right = FLOAT_ARRAY(self->inputs.right);
     const float* SIG_RESTRICT mix = FLOAT_ARRAY(self->inputs.mix);
     for (size_t i = 0; i < blockSize; i++) {
-        out[i] = sig_linearXFade(left[i], right[i], mix[i]);
+        out[i] = sig_mix_linearXFade(left[i], right[i], mix[i]);
     }
 }
 
 void sig_dsp_LinearXFade_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_LinearXFade* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -6875,7 +6886,7 @@ const struct sig_spec_Signal sig_dsp_Calibrator_spec = {
 struct sig_dsp_Calibrator* sig_dsp_Calibrator_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_Calibrator_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_Calibrator_spec,
         NULL);
 }
 
@@ -6895,7 +6906,7 @@ extern inline void sig_dsp_Calibrator_Node_init(
 
 void sig_dsp_Calibrator_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Calibrator* self = (struct sig_dsp_Calibrator*) signal;
-    sig_spec_initSignal(self, context, &sig_dsp_Calibrator_spec);
+    sig_Signal_init(self, context, &sig_dsp_Calibrator_spec);
 
     self->previousGate = 0.0f;
     self->stage = 0;
@@ -7021,7 +7032,7 @@ void sig_dsp_Calibrator_generate(void* signal) {
 
 void sig_dsp_Calibrator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Calibrator* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_SineWavefolder_inputs[] = {
@@ -7048,13 +7059,13 @@ const struct sig_spec_Signal sig_dsp_SineWavefolder_spec = {
 struct sig_dsp_SineWavefolder* sig_dsp_SineWavefolder_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_SineWavefolder_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_SineWavefolder_spec,
         NULL);
 }
 
 void sig_dsp_SineWavefolder_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_SineWavefolder_spec);
+    sig_Signal_init(signal, context, &sig_dsp_SineWavefolder_spec);
 }
 
 void sig_dsp_SineWavefolder_generate(void* signal) {
@@ -7067,13 +7078,13 @@ void sig_dsp_SineWavefolder_generate(void* signal) {
     const float* SIG_RESTRICT gain = FLOAT_ARRAY(self->inputs.gain);
     const float* SIG_RESTRICT factor = FLOAT_ARRAY(self->inputs.factor);
     for (size_t i = 0; i < blockSize; i++) {
-        out[i] = sig_sineWavefolder(in[i], gain[i], factor[i]);
+        out[i] = sig_shape_sineWavefolder(in[i], gain[i], factor[i]);
     }
 }
 
 void sig_dsp_SineWavefolder_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_SineWavefolder* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }
 
 
@@ -7102,12 +7113,12 @@ const struct sig_spec_Signal sig_dsp_NoiseGate_spec = {
 struct sig_dsp_NoiseGate* sig_dsp_NoiseGate_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_spec_newSignal(allocator, context, &sig_dsp_NoiseGate_spec,
+    return sig_Signal_new(allocator, context, &sig_dsp_NoiseGate_spec,
         NULL);
 }
 
 void sig_dsp_NoiseGate_init(void* signal, struct sig_SignalContext* context) {
-    sig_spec_initSignal(signal, context, &sig_dsp_NoiseGate_spec);
+    sig_Signal_init(signal, context, &sig_dsp_NoiseGate_spec);
 }
 
 void sig_dsp_NoiseGate_generate(void* signal) {
@@ -7130,5 +7141,5 @@ void sig_dsp_NoiseGate_generate(void* signal) {
 
 void sig_dsp_NoiseGate_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_NoiseGate* self) {
-    sig_spec_destroySignal(allocator, self);
+    sig_Signal_destroy(allocator, self);
 }

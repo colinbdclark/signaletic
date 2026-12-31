@@ -73,7 +73,7 @@ struct sig_dsp_Reverb_Outputs {
  * @brief A reverb composed from a list of other Signals.
  */
 struct sig_dsp_Reverb {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Reverb_Inputs inputs;
     struct sig_dsp_Reverb_Parameters parameters;
     struct sig_dsp_Reverb_Outputs outputs;
@@ -216,7 +216,7 @@ void sig_dsp_Reverb_generate(void* signal) {
         sharedSourceLevel[i] = sourceLevel[i];
     }
 
-    sig_dsp_evaluateSignals(&self->signals);
+    sig_evaluateSignals(&self->signals);
 
     const float* SIG_RESTRICT left = FLOAT_ARRAY(self->left);
     const float* SIG_RESTRICT right = FLOAT_ARRAY(self->right);
@@ -564,7 +564,7 @@ void sig_ReverbBuilder_append(struct sig_ReverbBuilder* self,
 void sig_ReverbBuilder_bind(struct sig_ReverbBuilder* self, void* signal,
     const struct sig_ReverbBinding* binding) {
     const struct sig_spec_Signal* spec =
-        ((struct sig_dsp_Signal*) signal)->spec;
+        ((struct sig_Signal*) signal)->spec;
 
     for (size_t i = 0; i < spec->numInputs; i++) {
         const struct sig_spec_Port* port = &spec->inputs[i];
@@ -592,7 +592,7 @@ void sig_ReverbBuilder_bind(struct sig_ReverbBuilder* self, void* signal,
 void* sig_ReverbBuilder_addSignal(struct sig_ReverbBuilder* self,
     const struct sig_spec_Signal* spec,
     const struct sig_ReverbBinding* bindings, size_t numBindings) {
-    void* signal = sig_spec_newSignal(self->allocator, self->context, spec,
+    void* signal = sig_Signal_new(self->allocator, self->context, spec,
         NULL);
     for (size_t i = 0; i < numBindings; i++) {
         sig_ReverbBuilder_bind(self, signal, &bindings[i]);

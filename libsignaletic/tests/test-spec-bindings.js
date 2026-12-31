@@ -34,7 +34,7 @@ beforeEach(() => {
 // Creates a Signal from a specification, and returns it as an instance of the
 // given struct's class.
 function newSignalAndAssertSuccess(spec, struct) {
-    const pointer = sig.spec_newSignal(allocator, context, spec, status);
+    const pointer = sig.Signal_new(allocator, context, spec, status);
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
 
     return Module.wrapPointer(pointer, struct);
@@ -76,7 +76,7 @@ function lastSample(block) {
 function generate(signal) {
     const signals = sig.List_new(allocator, 1);
     sig.List_append(signals, signal, status);
-    sig.dsp.evaluateSignals(signals);
+    sig.evaluateSignals(signals);
 }
 
 const signalCases = [
@@ -501,7 +501,7 @@ test("Signals created from specifications are connected by name", () => {
     mul.inputs.right = newBlock(3);
     div.inputs.right = newBlock(2);
 
-    sig.dsp.Signal_connect(mul, "main", div, "left", status);
+    sig.Signal_connect(mul, "main", div, "left", status);
 
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     sig.dsp.Mul_generate(mul);
@@ -513,7 +513,7 @@ test("a parameter is set by name", () => {
     const gate = newSignalAndAssertSuccess(sig.dsp.TimedGate_spec(),
         Module.sig_dsp_TimedGate);
 
-    sig.dsp.Signal_set(gate, "resetOnTrigger", 1, status);
+    sig.Signal_set(gate, "resetOnTrigger", 1, status);
 
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     assert.equal(gate.parameters.resetOnTrigger, 1);
@@ -526,20 +526,20 @@ test("a name that is not in the specification is reported", () => {
     const gate = newSignalAndAssertSuccess(sig.dsp.TimedGate_spec(),
         Module.sig_dsp_TimedGate);
 
-    sig.dsp.Signal_set(dust, "missing", 1, status);
+    sig.Signal_set(dust, "missing", 1, status);
     assert.equal(status.result, Module.SIG_ERROR_NAME_NOT_FOUND);
 
     status = sig.Status_new(allocator);
-    sig.dsp.Signal_connect(dust, "main", gate, "missing", status);
+    sig.Signal_connect(dust, "main", gate, "missing", status);
     assert.equal(status.result, Module.SIG_ERROR_NAME_NOT_FOUND);
 });
 
-test("spec_initSignal restores a Signal's defaults", () => {
+test("Signal_init restores a Signal's defaults", () => {
     const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
         Module.sig_dsp_Dust);
     dust.parameters.bipolar = 1;
 
-    sig.spec_initSignal(dust, context, sig.dsp.Dust_spec());
+    sig.Signal_init(dust, context, sig.dsp.Dust_spec());
 
     assert.equal(dust.parameters.bipolar, 0);
 });
@@ -549,14 +549,14 @@ test("the context provides default frequencies", () => {
     assert.equal(firstSample(context.filterFrequency.outputs.main), 1000);
 });
 
-test("spec_destroySignal frees the Signal's memory", () => {
+test("Signal_destroy frees the Signal's memory", () => {
     const smallAllocator = sig.TLSFAllocator_new(64 * 1024);
 
     for (let i = 0; i < 1000; i++) {
-        const dust = sig.spec_newSignal(smallAllocator, context,
+        const dust = sig.Signal_new(smallAllocator, context,
             sig.dsp.Dust_spec(), status);
         assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
-        sig.spec_destroySignal(smallAllocator, dust);
+        sig.Signal_destroy(smallAllocator, dust);
     }
 
     sig.TLSFAllocator_destroy(smallAllocator);

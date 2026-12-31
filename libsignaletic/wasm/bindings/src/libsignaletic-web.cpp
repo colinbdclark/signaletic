@@ -11,56 +11,6 @@ public:
         return &sig_dsp_vocabulary;
     }
 
-    void Signal_SingleMonoOutput_newAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_Signal_SingleMonoOutput* outputs) {
-        sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-            audioSettings, outputs);
-    }
-
-    void Signal_SingleMonoOutput_destroyAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_dsp_Signal_SingleMonoOutput* outputs) {
-        sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-            outputs);
-    }
-
-    void Signal_set(void* signal, const char* name, float value,
-        struct sig_Status* status) {
-        sig_dsp_Signal_set(signal, name, value, status);
-    }
-
-    void Signal_connect(void* source, const char* outputName, void* reader,
-        const char* inputName, struct sig_Status* status) {
-        sig_dsp_Signal_connect(source, outputName, reader, inputName, status);
-    }
-
-    void evaluateSignals(struct sig_List* signalList) {
-        return sig_dsp_evaluateSignals(signalList);
-    }
-
-    struct sig_dsp_SignalListEvaluator* SignalListEvaluator_new(
-        struct sig_Allocator* allocator, struct sig_List* signalList) {
-        return sig_dsp_SignalListEvaluator_new(allocator, signalList);
-    }
-
-    void SignalListEvaluator_init(
-        struct sig_dsp_SignalListEvaluator* self,
-        struct sig_List* signalList) {
-        sig_dsp_SignalListEvaluator_init(self, signalList);
-    }
-
-    void SignalListEvaluator_evaluate(
-        struct sig_dsp_SignalEvaluator* self) {
-        sig_dsp_SignalListEvaluator_evaluate(self);
-    }
-
-    void SignalListEvaluator_destroy(struct sig_Allocator* allocator,
-        struct sig_dsp_SignalListEvaluator* self) {
-        sig_dsp_SignalListEvaluator_destroy(allocator, self);
-    }
-
     const struct sig_spec_Signal* Value_spec() {
         return &sig_dsp_Value_spec;
     }
@@ -856,7 +806,7 @@ public:
 
     struct sig_dsp_SoftClip* SoftClip_newOversampled(
         struct sig_Allocator* allocator, struct sig_SignalContext* context,
-        const struct sig_OversamplingDesign* design, uint8_t factor,
+        const struct sig_filter_OversamplingDesign* design, uint8_t factor,
         struct sig_Status* status) {
         return sig_dsp_SoftClip_newOversampled(allocator, context, design,
             factor, status);
@@ -884,7 +834,7 @@ public:
     struct sig_dsp_Upsample* Upsample_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context,
         struct sig_SignalContext* oversampledContext,
-        const struct sig_OversamplingDesign* design,
+        const struct sig_filter_OversamplingDesign* design,
         struct sig_Status* status) {
         return sig_dsp_Upsample_new(allocator, context, oversampledContext,
             design, status);
@@ -908,7 +858,7 @@ public:
     struct sig_dsp_Downsample* Downsample_new(
         struct sig_Allocator* allocator, struct sig_SignalContext* context,
         struct sig_SignalContext* oversampledContext,
-        const struct sig_OversamplingDesign* design,
+        const struct sig_filter_OversamplingDesign* design,
         struct sig_Status* status) {
         return sig_dsp_Downsample_new(allocator, context,
             oversampledContext, design, status);
@@ -2561,105 +2511,159 @@ public:
         sig_DelayLine_destroy(allocator, self);
     }
 
-    void spec_initSignal(void* signal, struct sig_SignalContext* context,
+    void Signal_init(void* signal, struct sig_SignalContext* context,
         const struct sig_spec_Signal* spec) {
-        sig_spec_initSignal(signal, context, spec);
+        sig_Signal_init(signal, context, spec);
     }
 
-    void* spec_newSignal(struct sig_Allocator* allocator,
+    void* Signal_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context,
         const struct sig_spec_Signal* spec, struct sig_Status* status) {
-        return sig_spec_newSignal(allocator, context, spec, status);
+        return sig_Signal_new(allocator, context, spec, status);
     }
 
-    void spec_destroySignal(struct sig_Allocator* allocator, void* signal) {
-        sig_spec_destroySignal(allocator, signal);
+    void Signal_destroy(struct sig_Allocator* allocator, void* signal) {
+        sig_Signal_destroy(allocator, signal);
     }
 
-    const struct sig_OversamplingDesign* oversampling_fir60() {
+    void Signal_SingleMonoOutput_newAudioBlocks(
+        struct sig_Allocator* allocator,
+        struct sig_AudioSettings* audioSettings,
+        struct sig_Signal_SingleMonoOutput* outputs) {
+        sig_Signal_SingleMonoOutput_newAudioBlocks(allocator,
+            audioSettings, outputs);
+    }
+
+    void Signal_SingleMonoOutput_destroyAudioBlocks(
+        struct sig_Allocator* allocator,
+        struct sig_Signal_SingleMonoOutput* outputs) {
+        sig_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
+            outputs);
+    }
+
+    void Signal_set(void* signal, const char* name, float value,
+        struct sig_Status* status) {
+        sig_Signal_set(signal, name, value, status);
+    }
+
+    void Signal_connect(void* source, const char* outputName, void* reader,
+        const char* inputName, struct sig_Status* status) {
+        sig_Signal_connect(source, outputName, reader, inputName, status);
+    }
+
+    void evaluateSignals(struct sig_List* signalList) {
+        return sig_evaluateSignals(signalList);
+    }
+
+    struct sig_SignalListEvaluator* SignalListEvaluator_new(
+        struct sig_Allocator* allocator, struct sig_List* signalList) {
+        return sig_SignalListEvaluator_new(allocator, signalList);
+    }
+
+    void SignalListEvaluator_init(
+        struct sig_SignalListEvaluator* self,
+        struct sig_List* signalList) {
+        sig_SignalListEvaluator_init(self, signalList);
+    }
+
+    void SignalListEvaluator_evaluate(
+        struct sig_SignalEvaluator* self) {
+        sig_SignalListEvaluator_evaluate(self);
+    }
+
+    void SignalListEvaluator_destroy(struct sig_Allocator* allocator,
+        struct sig_SignalListEvaluator* self) {
+        sig_SignalListEvaluator_destroy(allocator, self);
+    }
+
+    const struct sig_filter_OversamplingDesign* oversampling_fir60() {
         return &sig_oversampling_fir60;
     }
 
-    const struct sig_OversamplingDesign* oversampling_fir90() {
+    const struct sig_filter_OversamplingDesign* oversampling_fir90() {
         return &sig_oversampling_fir90;
     }
 
-    const struct sig_OversamplingDesign* oversampling_iir60() {
+    const struct sig_filter_OversamplingDesign* oversampling_iir60() {
         return &sig_oversampling_iir60;
     }
 
-    const struct sig_OversamplingDesign* oversampling_iir90() {
+    const struct sig_filter_OversamplingDesign* oversampling_iir90() {
         return &sig_oversampling_iir90;
     }
 
-    struct sig_OversamplingDesign* OversamplingDesign_new(
+    struct sig_filter_OversamplingDesign* filter_OversamplingDesign_new(
         struct sig_Allocator* allocator, struct sig_Status* status) {
-        return sig_OversamplingDesign_new(allocator, status);
+        return sig_filter_OversamplingDesign_new(allocator, status);
     }
 
-    void OversamplingDesign_destroy(struct sig_Allocator* allocator,
-        struct sig_OversamplingDesign* self) {
-        sig_OversamplingDesign_destroy(allocator, self);
+    void filter_OversamplingDesign_destroy(struct sig_Allocator* allocator,
+        struct sig_filter_OversamplingDesign* self) {
+        sig_filter_OversamplingDesign_destroy(allocator, self);
     }
 
-    struct sig_Upsampler* Upsampler_new(struct sig_Allocator* allocator,
-        const struct sig_OversamplingDesign* design, uint8_t factor,
+    struct sig_filter_Upsampler* filter_Upsampler_new(
+        struct sig_Allocator* allocator,
+        const struct sig_filter_OversamplingDesign* design, uint8_t factor,
         size_t maxBlockSize, struct sig_Status* status) {
-        return sig_Upsampler_new(allocator, design, factor, maxBlockSize,
+        return sig_filter_Upsampler_new(allocator, design, factor, maxBlockSize,
             status);
     }
 
-    void Upsampler_init(struct sig_Upsampler* upsampler) {
-        sig_Upsampler_init(upsampler);
+    void filter_Upsampler_init(struct sig_filter_Upsampler* upsampler) {
+        sig_filter_Upsampler_init(upsampler);
     }
 
-    void Upsampler_generate(struct sig_Upsampler* upsampler,
+    void filter_Upsampler_generate(struct sig_filter_Upsampler* upsampler,
         float_array_ptr input, size_t length, float_array_ptr out,
         struct sig_Status* status) {
-        sig_Upsampler_generate(upsampler, input, length, out, status);
+        sig_filter_Upsampler_generate(upsampler, input, length, out, status);
     }
 
-    void Upsampler_destroy(struct sig_Allocator* allocator,
-        struct sig_Upsampler* upsampler) {
-        sig_Upsampler_destroy(allocator, upsampler);
+    void filter_Upsampler_destroy(struct sig_Allocator* allocator,
+        struct sig_filter_Upsampler* upsampler) {
+        sig_filter_Upsampler_destroy(allocator, upsampler);
     }
 
-    struct sig_Downsampler* Downsampler_new(struct sig_Allocator* allocator,
-        const struct sig_OversamplingDesign* design, uint8_t factor,
+    struct sig_filter_Downsampler* filter_Downsampler_new(
+        struct sig_Allocator* allocator,
+        const struct sig_filter_OversamplingDesign* design, uint8_t factor,
         size_t maxBlockSize, struct sig_Status* status) {
-        return sig_Downsampler_new(allocator, design, factor, maxBlockSize,
-            status);
+        return sig_filter_Downsampler_new(allocator, design, factor,
+            maxBlockSize, status);
     }
 
-    void Downsampler_init(struct sig_Downsampler* downsampler) {
-        sig_Downsampler_init(downsampler);
+    void filter_Downsampler_init(struct sig_filter_Downsampler* downsampler) {
+        sig_filter_Downsampler_init(downsampler);
     }
 
-    void Downsampler_generate(struct sig_Downsampler* downsampler,
+    void filter_Downsampler_generate(struct sig_filter_Downsampler* downsampler,
         float_array_ptr input, size_t length, float_array_ptr out,
         struct sig_Status* status) {
-        sig_Downsampler_generate(downsampler, input, length, out, status);
-    }
-
-    void Downsampler_destroy(struct sig_Allocator* allocator,
-        struct sig_Downsampler* downsampler) {
-        sig_Downsampler_destroy(allocator, downsampler);
-    }
-
-    struct sig_Oversampler* Oversampler_new(struct sig_Allocator* allocator,
-        const struct sig_OversamplingDesign* design, uint8_t factor,
-        size_t maxBlockSize, struct sig_Status* status) {
-        return sig_Oversampler_new(allocator, design, factor, maxBlockSize,
+        sig_filter_Downsampler_generate(downsampler, input, length, out,
             status);
     }
 
-    void Oversampler_init(struct sig_Oversampler* oversampler) {
-        sig_Oversampler_init(oversampler);
+    void filter_Downsampler_destroy(struct sig_Allocator* allocator,
+        struct sig_filter_Downsampler* downsampler) {
+        sig_filter_Downsampler_destroy(allocator, downsampler);
     }
 
-    void Oversampler_destroy(struct sig_Allocator* allocator,
-        struct sig_Oversampler* oversampler) {
-        sig_Oversampler_destroy(allocator, oversampler);
+    struct sig_filter_Oversampler* filter_Oversampler_new(
+        struct sig_Allocator* allocator,
+        const struct sig_filter_OversamplingDesign* design, uint8_t factor,
+        size_t maxBlockSize, struct sig_Status* status) {
+        return sig_filter_Oversampler_new(allocator, design, factor,
+            maxBlockSize, status);
+    }
+
+    void filter_Oversampler_init(struct sig_filter_Oversampler* oversampler) {
+        sig_filter_Oversampler_init(oversampler);
+    }
+
+    void filter_Oversampler_destroy(struct sig_Allocator* allocator,
+        struct sig_filter_Oversampler* oversampler) {
+        sig_filter_Oversampler_destroy(allocator, oversampler);
     }
 
     struct sig_design_RemezWorkspace* design_RemezWorkspace_new(
@@ -2727,19 +2731,20 @@ public:
     void design_oversamplingDesign(
         struct sig_design_RemezWorkspace* workspace,
         enum sig_filter_HalfbandType type, double attenuation, void* storage,
-        size_t capacity, struct sig_OversamplingDesign* design,
+        size_t capacity, struct sig_filter_OversamplingDesign* design,
         struct sig_Status* status) {
         sig_design_oversamplingDesign(workspace, type, attenuation,
             (float*) storage, capacity, design, status);
     }
 
-    double design_roundTripGain(const struct sig_OversamplingDesign* design,
-        size_t numStages, double frequency) {
+    double design_roundTripGain(
+        const struct sig_filter_OversamplingDesign* design, size_t numStages,
+        double frequency) {
         return sig_design_roundTripGain(design, numStages, frequency);
     }
 
-    double design_roundTripRipple(const struct sig_OversamplingDesign* design,
-        size_t numStages) {
+    double design_roundTripRipple(
+        const struct sig_filter_OversamplingDesign* design, size_t numStages) {
         return sig_design_roundTripRipple(design, numStages);
     }
 
@@ -2844,31 +2849,16 @@ public:
         sig_json_writeVocabulary(writer, vocabulary, status);
     }
 
-    float linearXFade(float left, float right, float mix) {
-        return sig_linearXFade(left, right, mix);
+    float mix_linearXFade(float left, float right, float mix) {
+        return sig_mix_linearXFade(left, right, mix);
     }
 
-    float sineWavefolder(float x, float gain, float factor) {
-        return sig_sineWavefolder(x, gain, factor);
+    float shape_sineWavefolder(float x, float gain, float factor) {
+        return sig_shape_sineWavefolder(x, gain, factor);
     }
 
-    float softClip(float x, float threshold) {
-        return sig_softClip(x, threshold);
-    }
-
-    void SingleMonoOutput_newAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings,
-        struct sig_dsp_Signal_SingleMonoOutput* outputs) {
-        return sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-            audioSettings, outputs);
-    }
-
-    void SingleMonoOutput_destroyAudioBlocks(
-        struct sig_Allocator* allocator,
-        struct sig_dsp_Signal_SingleMonoOutput* outputs) {
-        return sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-            outputs);
+    float shape_softClip(float x, float threshold) {
+        return sig_shape_softClip(x, threshold);
     }
 
     ~Signaletic() {}

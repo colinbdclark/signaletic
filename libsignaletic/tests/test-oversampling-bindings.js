@@ -167,12 +167,12 @@ for (const name of DESIGN_NAMES) {
         " pass a tone at unity gain", () => {
         const factor = 4;
         const status = sig.Status_new(allocator);
-        const upsampler = sig.Upsampler_new(allocator, getDesign(name),
+        const upsampler = sig.filter_Upsampler_new(allocator, getDesign(name),
             factor, BLOCK_SIZE, status);
         assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
         sig.Status_reset(status);
-        const downsampler = sig.Downsampler_new(allocator, getDesign(name),
-            factor, BLOCK_SIZE, status);
+        const downsampler = sig.filter_Downsampler_new(allocator, getDesign(
+            name), factor, BLOCK_SIZE, status);
         assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
 
         const signal = newTone(TONE_BIN, 0.5);
@@ -181,12 +181,12 @@ for (const name of DESIGN_NAMES) {
         const out = newSilence(BLOCK_SIZE);
         const output = processInBlocks(signal, input, () => {
             sig.Status_reset(status);
-            sig.Upsampler_generate(upsampler, input, BLOCK_SIZE, oversampled,
-                status);
+            sig.filter_Upsampler_generate(upsampler, input, BLOCK_SIZE,
+                oversampled, status);
             assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
             sig.Status_reset(status);
-            sig.Downsampler_generate(downsampler, oversampled, BLOCK_SIZE,
-                out, status);
+            sig.filter_Downsampler_generate(downsampler, oversampled,
+                BLOCK_SIZE, out, status);
             assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
 
             return out;
@@ -197,13 +197,13 @@ for (const name of DESIGN_NAMES) {
         assert.ok(Math.abs(gain) <= PASSBAND_RIPPLE_LIMITS[name],
             "The round-trip gain is " + gain + " dB.");
 
-        sig.Upsampler_destroy(allocator, upsampler);
-        sig.Downsampler_destroy(allocator, downsampler);
+        sig.filter_Upsampler_destroy(allocator, upsampler);
+        sig.filter_Downsampler_destroy(allocator, downsampler);
     });
 }
 
-const CASCADE_NAMES = ["Upsampler", "Downsampler"];
-const OBJECT_NAMES = ["Upsampler", "Downsampler", "Oversampler"];
+const CASCADE_NAMES = ["filter_Upsampler", "filter_Downsampler"];
+const OBJECT_NAMES = [...CASCADE_NAMES, "filter_Oversampler"];
 
 for (const name of OBJECT_NAMES) {
     test(name + "_new reports a factor that is not supported", () => {
@@ -357,14 +357,14 @@ test("only an oversampled SoftClip has an oversampler", () => {
     sig.dsp.SoftClip_destroy(allocator, plain);
 });
 
-test("Oversampler_init clears an oversampled SoftClip's filters", () => {
+test("filter_Oversampler_init clears an oversampled SoftClip's filters", () => {
     const softClip = sig.dsp.SoftClip_newOversampled(allocator, newContext(),
         getDesign("iir90"), 4, Module.NULL);
     const input = newSamples(newTone(TONE_BIN, 0.5).subarray(0, BLOCK_SIZE));
     softClip.inputs.source = input;
     sig.dsp.SoftClip_generate(softClip);
 
-    sig.Oversampler_init(softClip.oversampler);
+    sig.filter_Oversampler_init(softClip.oversampler);
 
     sig.fillWithSilence(input, BLOCK_SIZE);
     sig.dsp.SoftClip_generate(softClip);

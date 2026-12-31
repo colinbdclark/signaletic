@@ -149,7 +149,7 @@ namespace dpt {
             }
 
             void Init(struct sig_AudioSettings* audioSettings,
-                struct sig_dsp_SignalEvaluator* evaluator) {
+                struct sig_SignalEvaluator* evaluator) {
                 board.Init(audioSettings->blockSize, audioSettings->sampleRate);
                 audioSettings->sampleRate = board.audio.GetSampleRate();
                 // The DAC and ADC have to be initialized after the board.

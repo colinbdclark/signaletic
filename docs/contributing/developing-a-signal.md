@@ -7,13 +7,13 @@ Signals currently require quite a bit of boilerplate code to implement. This wil
 ### Signal Definition
 
 This section, located in a header file, defines the structure of your signal. It must always contain
-(or "inherit from" if you're OO-minded) a ```sig_dsp_Signal``` as its first member. It can optionally have a set of inputs, parameters, and any kind of free-form instance state needed.
+(or "inherit from" if you're OO-minded) a ```sig_Signal``` as its first member. It can optionally have a set of inputs, parameters, and any kind of free-form instance state needed.
 
 It's likely in the future that instance state will be moved into more formal container struct, and other containers will be defined for things like buffers, in order to provide greater lifecycle support and a normalized constructor/initializer signature for all signals.
 
 ```c
 struct sig_dsp_${SignalName} {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     struct sig_dsp_${SignalName}_Inputs inputs;
 
@@ -30,7 +30,7 @@ struct sig_dsp_${SignalName} {
 In Signaletic, signals can have multiple outputs. For example, oscillators have both a "main" output that contains the oscillator's waveform, as well as an "eoc" output that fires a trigger whenever the oscillator reaches the end of its cycle.
 
 By default, Signaletic defines a series of core output types, which cover common output topologies. Currently these include:
- * ```sig_dsp_Signal_SingleMonoOutput```, which provides one mono output called ```main```
+ * ```sig_Signal_SingleMonoOutput```, which provides one mono output called ```main```
  * ```sig_dsp_Oscillator_Outputs```, containing a mono ```main``` and a mono ```eoc`` output
 
 Additional output types for other cases, including multichannel outputs, will be added. Custom outputs are defined as follows:
@@ -115,7 +115,7 @@ void sig_dsp_${SignalName}_init(struct sig_dsp_${SignalName}* self,
 
 ### Generator
 
-The generator function, which has a fixed type signature conforming to the ```sig_dsp_generateFn``` interface, is where your main sample generation loop is located. Signaletic supports configurable block sizes, so it is important to always read the block size from the signal's ```AudioSettings``` struct when generating samples.
+The generator function, which has a fixed type signature conforming to the ```sig_generateFn``` interface, is where your main sample generation loop is located. Signaletic supports configurable block sizes, so it is important to always read the block size from the signal's ```AudioSettings``` struct when generating samples.
 
 Any time you access inputs or outputs (or any other ```float_array_ptr``` array), you'll need to use the ```FLOAT_ARRAY()``` macro to correctly deference it.
 

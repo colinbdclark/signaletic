@@ -34,7 +34,7 @@ extern "C" {
  *  - resonance: the resonance; values > 4 lead to instability
  */
 struct sig_dsp_Bob {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_FourPoleFilter_Inputs inputs;
     // TODO: Add outputs for the other filter poles.
     struct sig_dsp_FourPoleFilter_Outputs outputs;

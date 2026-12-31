@@ -936,7 +936,7 @@ struct sig_filter_HalfbandStage {
 /**
  * @brief The filters used for oversampling and decimation.
  */
-struct sig_OversamplingDesign {
+struct sig_filter_OversamplingDesign {
     /**
      * @brief The type of half-band filter used by each stage.
      */
@@ -953,28 +953,28 @@ struct sig_OversamplingDesign {
  *
  * A stage rejects images and aliases by at least 60 dB.
  */
-extern const struct sig_OversamplingDesign sig_oversampling_fir60;
+extern const struct sig_filter_OversamplingDesign sig_oversampling_fir60;
 
 /**
  * @brief A linear phase FIR oversampling design.
  *
  * A stage rejects images and aliases by at least 90 dB.
  */
-extern const struct sig_OversamplingDesign sig_oversampling_fir90;
+extern const struct sig_filter_OversamplingDesign sig_oversampling_fir90;
 
 /**
  * @brief An elliptic IIR oversampling design.
  *
  * A stage rejects images and aliases by at least 60 dB.
  */
-extern const struct sig_OversamplingDesign sig_oversampling_iir60;
+extern const struct sig_filter_OversamplingDesign sig_oversampling_iir60;
 
 /**
  * @brief An elliptic IIR oversampling design.
  *
  * A stage rejects images and aliases by at least 90 dB.
  */
-extern const struct sig_OversamplingDesign sig_oversampling_iir90;
+extern const struct sig_filter_OversamplingDesign sig_oversampling_iir90;
 
 /**
  * Type definition for a waveform generator function.
@@ -2876,10 +2876,10 @@ void sig_DelayLine_destroy(struct sig_Allocator* allocator,
  *
  * @param allocator the allocator to use
  * @param status the result. SIG_ERROR_OUT_OF_MEMORY if the allocation fails.
- * @return struct sig_OversamplingDesign* the new design, or NULL if it could
- * not be created
+ * @return struct sig_filter_OversamplingDesign* the new design, or NULL if it
+ * could not be created
  */
-struct sig_OversamplingDesign* sig_OversamplingDesign_new(
+struct sig_filter_OversamplingDesign* sig_filter_OversamplingDesign_new(
     struct sig_Allocator* allocator, struct sig_Status* status);
 
 /**
@@ -2890,18 +2890,18 @@ struct sig_OversamplingDesign* sig_OversamplingDesign_new(
  * @param allocator the allocator to use
  * @param self the design to destroy
  */
-void sig_OversamplingDesign_destroy(struct sig_Allocator* allocator,
-    struct sig_OversamplingDesign* self);
+void sig_filter_OversamplingDesign_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_OversamplingDesign* self);
 
 /**
  * @brief Increases the sample rate of a signal by a factor of 2, 4, 8, or 16,
  * using a cascade of half-band filters.
  */
-struct sig_Upsampler {
+struct sig_filter_Upsampler {
     /**
      * @brief The filter design used by the cascade.
      */
-    const struct sig_OversamplingDesign* design;
+    const struct sig_filter_OversamplingDesign* design;
 
     /**
      * @brief The oversampling factor.
@@ -2961,8 +2961,9 @@ struct sig_Upsampler {
  * SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the new upsampler, or NULL if it could not be created
  */
-struct sig_Upsampler* sig_Upsampler_new(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+struct sig_filter_Upsampler* sig_filter_Upsampler_new(
+    struct sig_Allocator* allocator,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status);
 
 /**
@@ -2970,7 +2971,7 @@ struct sig_Upsampler* sig_Upsampler_new(struct sig_Allocator* allocator,
  *
  * @param self the upsampler to initialise
  */
-void sig_Upsampler_init(struct sig_Upsampler* self);
+void sig_filter_Upsampler_init(struct sig_filter_Upsampler* self);
 
 /**
  * @brief Increases the sample rate of a block.
@@ -2982,28 +2983,28 @@ void sig_Upsampler_init(struct sig_Upsampler* self);
  * @param status the result. SIG_ERROR_EXCEEDS_CAPACITY if the length is
  * greater than the maximum block size, in which case out is not written to.
  */
-void sig_Upsampler_generate(struct sig_Upsampler* self,
+void sig_filter_Upsampler_generate(struct sig_filter_Upsampler* self,
     float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out, struct sig_Status* status);
 
 /**
- * @brief Frees an upsampler that was created with sig_Upsampler_new().
+ * @brief Frees an upsampler that was created with sig_filter_Upsampler_new().
  *
  * @param allocator the allocator used to create the upsampler
  * @param self the upsampler to free
  */
-void sig_Upsampler_destroy(struct sig_Allocator* allocator,
-    struct sig_Upsampler* self);
+void sig_filter_Upsampler_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_Upsampler* self);
 
 /**
  * @brief Reduces the sample rate of a signal by a factor of 2, 4, 8, or 16,
  * using a cascade of half-band filters.
  */
-struct sig_Downsampler {
+struct sig_filter_Downsampler {
     /**
      * @brief The filter design used by the cascade.
      */
-    const struct sig_OversamplingDesign* design;
+    const struct sig_filter_OversamplingDesign* design;
 
     /**
      * @brief The oversampling factor.
@@ -3059,8 +3060,9 @@ struct sig_Downsampler {
  * SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the new downsampler, or NULL if it could not be created
  */
-struct sig_Downsampler* sig_Downsampler_new(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+struct sig_filter_Downsampler* sig_filter_Downsampler_new(
+    struct sig_Allocator* allocator,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status);
 
 /**
@@ -3068,7 +3070,7 @@ struct sig_Downsampler* sig_Downsampler_new(struct sig_Allocator* allocator,
  *
  * @param self the downsampler to initialise
  */
-void sig_Downsampler_init(struct sig_Downsampler* self);
+void sig_filter_Downsampler_init(struct sig_filter_Downsampler* self);
 
 /**
  * @brief Reduces the sample rate of a block.
@@ -3080,33 +3082,34 @@ void sig_Downsampler_init(struct sig_Downsampler* self);
  * @param status the result. SIG_ERROR_EXCEEDS_CAPACITY if the length is
  * greater than the maximum block size, in which case out is not written to.
  */
-void sig_Downsampler_generate(struct sig_Downsampler* self,
+void sig_filter_Downsampler_generate(struct sig_filter_Downsampler* self,
     float_array_ptr SIG_RESTRICT in, size_t length,
     float_array_ptr SIG_RESTRICT out, struct sig_Status* status);
 
 /**
- * @brief Frees a downsampler that was created with sig_Downsampler_new().
+ * @brief Frees a downsampler that was created with
+ * sig_filter_Downsampler_new().
  *
  * @param allocator the allocator used to create the downsampler
  * @param self the downsampler to free
  */
-void sig_Downsampler_destroy(struct sig_Allocator* allocator,
-    struct sig_Downsampler* self);
+void sig_filter_Downsampler_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_Downsampler* self);
 
 /**
  * @brief An upsampler, a downsampler, and a block for processing samples at the
  * higher rate.
  */
-struct sig_Oversampler {
+struct sig_filter_Oversampler {
     /**
      * @brief The upsampler.
      */
-    struct sig_Upsampler* upsampler;
+    struct sig_filter_Upsampler* upsampler;
 
     /**
      * @brief The downsampler.
      */
-    struct sig_Downsampler* downsampler;
+    struct sig_filter_Downsampler* downsampler;
 
     /**
      * @brief The samples at the higher rate.
@@ -3135,8 +3138,9 @@ struct sig_Oversampler {
  * SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the new oversampler, or NULL if it could not be created
  */
-struct sig_Oversampler* sig_Oversampler_new(struct sig_Allocator* allocator,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+struct sig_filter_Oversampler* sig_filter_Oversampler_new(
+    struct sig_Allocator* allocator,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     size_t maxBlockSize, struct sig_Status* status);
 
 /**
@@ -3144,20 +3148,21 @@ struct sig_Oversampler* sig_Oversampler_new(struct sig_Allocator* allocator,
  *
  * @param self the oversampler to initialise
  */
-void sig_Oversampler_init(struct sig_Oversampler* self);
+void sig_filter_Oversampler_init(struct sig_filter_Oversampler* self);
 
 /**
- * @brief Frees an oversampler that was created with sig_Oversampler_new().
+ * @brief Frees an oversampler that was created with
+ * sig_filter_Oversampler_new().
  *
  * @param allocator the allocator used to create the oversampler
  * @param self the oversampler to free
  */
-void sig_Oversampler_destroy(struct sig_Allocator* allocator,
-    struct sig_Oversampler* self);
+void sig_filter_Oversampler_destroy(struct sig_Allocator* allocator,
+    struct sig_filter_Oversampler* self);
 
-inline float sig_linearXFade(float left, float right, float mix);
+inline float sig_mix_linearXFade(float left, float right, float mix);
 
-inline float sig_sineWavefolder(float x, float gain, float factor);
+inline float sig_shape_sineWavefolder(float x, float gain, float factor);
 
 /**
  * @brief Soft clips a sample to the range -1.0 to 1.0.
@@ -3173,13 +3178,13 @@ inline float sig_sineWavefolder(float x, float gain, float factor);
  * @param threshold the magnitude above which compression begins
  * @return float the clipped sample
  */
-inline float sig_softClip(float x, float threshold);
+inline float sig_shape_softClip(float x, float threshold);
 
 // TODO: Should the signal argument at least be defined
-// as a struct sig_dsp_Signal*, rather than void*?
+// as a struct sig_Signal*, rather than void*?
 // Either way, this is cast by the implementation to whatever
 // concrete Signal type is appropriate.
-typedef void (*sig_dsp_generateFn)(void* signal);
+typedef void (*sig_generateFn)(void* signal);
 
 /**
  * @brief Initializes a Signal.
@@ -3187,7 +3192,7 @@ typedef void (*sig_dsp_generateFn)(void* signal);
  * @param signal the Signal to initialize
  * @param context the signal context
  */
-typedef void (*sig_dsp_initFn)(void* signal,
+typedef void (*sig_initFn)(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -3330,18 +3335,18 @@ struct sig_spec_Signal {
     /**
      * @brief The type's initialization function.
      */
-    sig_dsp_initFn init;
+    sig_initFn init;
 
     /**
      * @brief The type's sample generation function.
      */
-    sig_dsp_generateFn generate;
+    sig_generateFn generate;
 };
 
 /**
  * @brief The base Signal type.
  */
-struct sig_dsp_Signal {
+struct sig_Signal {
     /**
      * @brief The Signal's audio settings.
      */
@@ -3350,7 +3355,7 @@ struct sig_dsp_Signal {
     /**
      * @brief The Signal's sample generation function.
      */
-    sig_dsp_generateFn generate;
+    sig_generateFn generate;
 
     /**
      * @brief The Signal's type specification.
@@ -3365,7 +3370,7 @@ struct sig_dsp_Signal {
  * @param context the signal context
  * @param spec the specification of the Signal's type
  */
-void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
+void sig_Signal_init(void* signal, struct sig_SignalContext* context,
     const struct sig_spec_Signal* spec);
 
 /**
@@ -3377,7 +3382,7 @@ void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
  * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the new Signal, or NULL if an allocation fails
  */
-void* sig_spec_newSignal(struct sig_Allocator* allocator,
+void* sig_Signal_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context, const struct sig_spec_Signal* spec,
     struct sig_Status* status);
 
@@ -3387,7 +3392,7 @@ void* sig_spec_newSignal(struct sig_Allocator* allocator,
  * @param allocator the allocator used to create the Signal
  * @param signal the Signal to destroy, which must have a specification
  */
-void sig_spec_destroySignal(struct sig_Allocator* allocator, void* signal);
+void sig_Signal_destroy(struct sig_Allocator* allocator, void* signal);
 
 /**
  * @brief A vocabulary entry for a Signal type.
@@ -3432,7 +3437,7 @@ struct sig_spec_Vocabulary {
 extern const struct sig_spec_Vocabulary sig_dsp_vocabulary;
 
 void sig_dsp_Signal_init(void* signal, struct sig_SignalContext* context,
-    sig_dsp_generateFn generate);
+    sig_generateFn generate);
 
 /**
  * @brief Sets a parameter by name.
@@ -3444,7 +3449,7 @@ void sig_dsp_Signal_init(void* signal, struct sig_SignalContext* context,
  * an input or parameter with this name. SIG_ERROR_INVALID_ARGUMENT if the
  * Signal doesn't have a specification, or if the input is audio rate.
  */
-void sig_dsp_Signal_set(void* signal, const char* name, float value,
+void sig_Signal_set(void* signal, const char* name, float value,
     struct sig_Status* status);
 
 /**
@@ -3459,7 +3464,7 @@ void sig_dsp_Signal_set(void* signal, const char* name, float value,
  * with this name. SIG_ERROR_INVALID_ARGUMENT if either Signal doesn't have a
  * specification, or if the input is control rate.
  */
-void sig_dsp_Signal_connect(void* source, const char* outputName,
+void sig_Signal_connect(void* source, const char* outputName,
     void* reader, const char* inputName, struct sig_Status* status);
 
 void sig_dsp_Signal_destroy(struct sig_Allocator* allocator,
@@ -3471,50 +3476,50 @@ void sig_dsp_Signal_destroy(struct sig_Allocator* allocator,
 #define sig_CONNECT_TO_UNITY(signal, inputName, context)\
     signal->inputs.inputName = context->unity->outputs.main;
 
-struct sig_dsp_Signal_SingleSourceInput {
+struct sig_Signal_SingleSourceInput {
     float_array_ptr source;
 };
 
-struct sig_dsp_Signal_SingleMonoOutput {
+struct sig_Signal_SingleMonoOutput {
     float_array_ptr main;
 };
 
-void sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(
+void sig_Signal_SingleMonoOutput_newAudioBlocks(
     struct sig_Allocator* allocator,
     struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Signal_SingleMonoOutput* outputs);
-void sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(
+    struct sig_Signal_SingleMonoOutput* outputs);
+void sig_Signal_SingleMonoOutput_destroyAudioBlocks(
     struct sig_Allocator* allocator,
-    struct sig_dsp_Signal_SingleMonoOutput* outputs);
+    struct sig_Signal_SingleMonoOutput* outputs);
 
 
-void sig_dsp_evaluateSignals(struct sig_List* signalList);
+void sig_evaluateSignals(struct sig_List* signalList);
 
-struct sig_dsp_SignalEvaluator;
+struct sig_SignalEvaluator;
 
-typedef void (*sig_dsp_SignalEvaluator_evaluate)(
-    struct sig_dsp_SignalEvaluator* self);
+typedef void (*sig_SignalEvaluator_evaluate)(
+    struct sig_SignalEvaluator* self);
 
-struct sig_dsp_SignalEvaluator {
-    sig_dsp_SignalEvaluator_evaluate evaluate;
+struct sig_SignalEvaluator {
+    sig_SignalEvaluator_evaluate evaluate;
 };
 
-struct sig_dsp_SignalListEvaluator {
-    sig_dsp_SignalEvaluator_evaluate evaluate;
+struct sig_SignalListEvaluator {
+    sig_SignalEvaluator_evaluate evaluate;
     struct sig_List* signalList;
 };
 
-struct sig_dsp_SignalListEvaluator* sig_dsp_SignalListEvaluator_new(
+struct sig_SignalListEvaluator* sig_SignalListEvaluator_new(
     struct sig_Allocator* allocator, struct sig_List* signalList);
 
-void sig_dsp_SignalListEvaluator_init(
-    struct sig_dsp_SignalListEvaluator* self, struct sig_List* signalList);
+void sig_SignalListEvaluator_init(
+    struct sig_SignalListEvaluator* self, struct sig_List* signalList);
 
-void sig_dsp_SignalListEvaluator_evaluate(
-    struct sig_dsp_SignalEvaluator* self);
+void sig_SignalListEvaluator_evaluate(
+    struct sig_SignalEvaluator* self);
 
-void sig_dsp_SignalListEvaluator_destroy(struct sig_Allocator* allocator,
-    struct sig_dsp_SignalListEvaluator* self);
+void sig_SignalListEvaluator_destroy(struct sig_Allocator* allocator,
+    struct sig_SignalListEvaluator* self);
 
 
 struct sig_dsp_Value_Parameters {
@@ -3527,9 +3532,9 @@ struct sig_dsp_Value_Parameters {
  * result of user input.
  */
 struct sig_dsp_Value {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Value_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     float lastSample;
 };
 
@@ -3551,8 +3556,8 @@ void sig_dsp_Value_destroy(struct sig_Allocator* allocator,
  * @brief A signal whose value is constant throughout its lifetime.
  */
 struct sig_dsp_ConstantValue {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 struct sig_dsp_ConstantValue* sig_dsp_ConstantValue_new(
@@ -3565,9 +3570,9 @@ void sig_dsp_ConstantValue_destroy(struct sig_Allocator* allocator,
 
 
 struct sig_dsp_Abs {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleSourceInput inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleSourceInput inputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3589,10 +3594,10 @@ struct sig_dsp_Clamp_Parameters {
 };
 
 struct sig_dsp_Clamp {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleSourceInput inputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleSourceInput inputs;
     struct sig_dsp_Clamp_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3630,12 +3635,12 @@ struct sig_dsp_Detent {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The Signal's inputs.
      */
-    struct sig_dsp_Signal_SingleSourceInput inputs;
+    struct sig_Signal_SingleSourceInput inputs;
 
     /**
      * @brief The Signal's parameters.
@@ -3645,7 +3650,7 @@ struct sig_dsp_Detent {
     /**
      * @brief The Signal's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3694,10 +3699,10 @@ struct sig_dsp_ScaleOffset_Parameters {
 };
 
 struct sig_dsp_ScaleOffset {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleSourceInput inputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleSourceInput inputs;
     struct sig_dsp_ScaleOffset_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3714,9 +3719,9 @@ void sig_dsp_ScaleOffset_destroy(struct sig_Allocator* allocator,
 
 
 struct sig_dsp_Sine {
-    struct sig_dsp_Signal signal;
-    struct sig_dsp_Signal_SingleSourceInput inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal signal;
+    struct sig_Signal_SingleSourceInput inputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3738,9 +3743,9 @@ struct sig_dsp_BinaryOp_Inputs {
 };
 
 struct sig_dsp_BinaryOp {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_BinaryOp_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3797,9 +3802,9 @@ struct sig_dsp_Invert_Inputs {
 };
 
 struct sig_dsp_Invert {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Invert_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -3847,10 +3852,10 @@ struct sig_dsp_Accumulate_Parameters {
  * of its source input.
  */
 struct sig_dsp_Accumulate {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Accumulate_Inputs inputs;
     struct sig_dsp_Accumulate_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     float accumulator;
     float previousReset;
 
@@ -3902,9 +3907,9 @@ struct sig_dsp_GatedTimer_Inputs {
  * and will reset whenever the gate closes.
  */
 struct sig_dsp_GatedTimer {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_GatedTimer_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     uint32_t timer;
     bool hasFired;
     float prevGate;
@@ -3953,9 +3958,9 @@ struct sig_dsp_TimedTriggerCounter_Inputs {
  * of triggers are received within the specified duration.
  */
 struct sig_dsp_TimedTriggerCounter {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_TimedTriggerCounter_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     int32_t numTriggers;
     int32_t timer;
     bool isTimerActive;
@@ -3998,9 +4003,9 @@ struct sig_dsp_ToggleGate_Inputs {
  * and will close it when another trigger is received.
  */
 struct sig_dsp_ToggleGate {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_ToggleGate_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     bool isGateOpen;
     float prevTrig;
 };
@@ -4042,7 +4047,7 @@ struct sig_dsp_Oscillator_Outputs {
 };
 
 struct sig_dsp_Oscillator {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Oscillator_Inputs inputs;
     struct sig_dsp_Oscillator_Outputs outputs;
     struct sig_osc_Oscillator state;
@@ -4073,9 +4078,9 @@ struct sig_dsp_FastLFSineOscillator_Inputs {
 };
 
 struct sig_dsp_FastLFSineOscillator {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_FastLFSineOscillator_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_osc_FastLFSine state;
 };
 
@@ -4117,7 +4122,7 @@ void sig_dsp_LFTriangle_destroy(struct sig_Allocator* allocator,
  *  - add: the offset added to the output
  */
 struct sig_dsp_WavetableOscillator {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Oscillator_Inputs inputs;
     struct sig_dsp_Oscillator_Outputs outputs;
     struct sig_osc_Wavetable state;
@@ -4162,7 +4167,7 @@ struct sig_dsp_WavetableBankOscillator_Inputs {
  *  - tableIndex: the table to read, in cycles of the bank
  */
 struct sig_dsp_WavetableBankOscillator {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_WavetableBankOscillator_Inputs inputs;
     struct sig_dsp_Oscillator_Outputs outputs;
     struct sig_osc_WavetableBank state;
@@ -4201,7 +4206,7 @@ struct sig_dsp_AdditiveWavetableBankOscillator {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The oscillator's inputs.
@@ -4262,7 +4267,7 @@ struct sig_dsp_Phasor {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The phasor's inputs.
@@ -4272,7 +4277,7 @@ struct sig_dsp_Phasor {
     /**
      * @brief The phasor's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The phasor's state.
@@ -4383,7 +4388,7 @@ struct sig_dsp_RatioPhasor {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The phasor's inputs.
@@ -4398,7 +4403,7 @@ struct sig_dsp_RatioPhasor {
     /**
      * @brief The phasor's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The phasor's state.
@@ -4498,7 +4503,7 @@ struct sig_dsp_WavetableReader {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The reader's inputs.
@@ -4508,7 +4513,7 @@ struct sig_dsp_WavetableReader {
     /**
      * @brief The reader's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The wavetable to read.
@@ -4599,7 +4604,7 @@ struct sig_dsp_WavetableBankReader {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The reader's inputs.
@@ -4609,7 +4614,7 @@ struct sig_dsp_WavetableBankReader {
     /**
      * @brief The reader's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The bank of wavetables to read.
@@ -4688,7 +4693,7 @@ struct sig_dsp_AdditiveWavetableBankReader {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The reader's inputs.
@@ -4703,7 +4708,7 @@ struct sig_dsp_AdditiveWavetableBankReader {
     /**
      * @brief The reader's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The state used to choose the level to read.
@@ -4790,10 +4795,10 @@ struct sig_dsp_Smooth_Parameters {
 };
 
 struct sig_dsp_Smooth {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Smooth_Inputs inputs;
     struct sig_dsp_Smooth_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     float a1;
     float previousTime;
     float previousSample;
@@ -4822,10 +4827,10 @@ struct sig_dsp_DCBlock_Parameters {
 };
 
 struct sig_dsp_DCBlock {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_DCBlock_Inputs inputs;
     struct sig_dsp_DCBlock_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_filter_DCBlock state;
 
     float previousFrequency;
@@ -4854,10 +4859,10 @@ struct sig_dsp_EMA_Parameters {
 };
 
 struct sig_dsp_EMA {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_EMA_Inputs inputs;
     struct sig_dsp_EMA_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     float previousSample;
 };
 
@@ -4902,7 +4907,7 @@ struct sig_dsp_OnePole {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The filter's inputs.
@@ -4912,7 +4917,7 @@ struct sig_dsp_OnePole {
     /**
      * @brief The filter's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The feedback coefficient.
@@ -4964,9 +4969,9 @@ struct sig_dsp_Tanh_Inputs {
 };
 
 struct sig_dsp_Tanh {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Tanh_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -5002,15 +5007,15 @@ struct sig_dsp_SoftClip_Inputs {
  *  - source: the signal to limit
  */
 struct sig_dsp_SoftClip {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_SoftClip_Inputs inputs;
     struct sig_dsp_SoftClip_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The oversampler, or NULL if the Signal is not oversampled.
      */
-    struct sig_Oversampler* oversampler;
+    struct sig_filter_Oversampler* oversampler;
 };
 
 /**
@@ -5038,7 +5043,7 @@ struct sig_dsp_SoftClip* sig_dsp_SoftClip_new(
  */
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_newOversampled(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
-    const struct sig_OversamplingDesign* design, uint8_t factor,
+    const struct sig_filter_OversamplingDesign* design, uint8_t factor,
     struct sig_Status* status);
 void sig_dsp_SoftClip_generate(void* signal);
 void sig_dsp_SoftClip_destroy(struct sig_Allocator* allocator,
@@ -5058,22 +5063,22 @@ struct sig_dsp_Upsample {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The input block at the base rate.
      */
-    struct sig_dsp_Signal_SingleSourceInput inputs;
+    struct sig_Signal_SingleSourceInput inputs;
 
     /**
      * @brief The output block at the oversampled rate.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The upsampler.
      */
-    struct sig_Upsampler* upsampler;
+    struct sig_filter_Upsampler* upsampler;
 };
 
 /**
@@ -5106,7 +5111,7 @@ void sig_dsp_Upsample_init(struct sig_dsp_Upsample* self,
 struct sig_dsp_Upsample* sig_dsp_Upsample_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_SignalContext* oversampledContext,
-    const struct sig_OversamplingDesign* design,
+    const struct sig_filter_OversamplingDesign* design,
     struct sig_Status* status);
 
 /**
@@ -5139,22 +5144,22 @@ struct sig_dsp_Downsample {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The input block at the oversampled rate.
      */
-    struct sig_dsp_Signal_SingleSourceInput inputs;
+    struct sig_Signal_SingleSourceInput inputs;
 
     /**
      * @brief The output block at the base rate.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The downsampler.
      */
-    struct sig_Downsampler* downsampler;
+    struct sig_filter_Downsampler* downsampler;
 };
 
 /**
@@ -5189,7 +5194,7 @@ void sig_dsp_Downsample_init(struct sig_dsp_Downsample* self,
 struct sig_dsp_Downsample* sig_dsp_Downsample_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_SignalContext* oversampledContext,
-    const struct sig_OversamplingDesign* design,
+    const struct sig_filter_OversamplingDesign* design,
     struct sig_Status* status);
 
 /**
@@ -5231,10 +5236,10 @@ struct sig_dsp_Dust_Inputs {
  * - bipolar: the output will be unipolar if <=0, bipolar if >0
  */
 struct sig_dsp_Dust {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Dust_Inputs inputs;
     struct sig_dsp_Dust_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     // TODO: Should this be part of AudioSettings?
     float sampleDuration;
@@ -5289,10 +5294,10 @@ struct sig_dsp_TimedGate_Inputs {
  *         polarity of the trigger
  */
 struct sig_dsp_TimedGate {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_TimedGate_Inputs inputs;
     struct sig_dsp_TimedGate_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     float previousTrigger;
     float gateValue;
@@ -5324,10 +5329,10 @@ struct sig_dsp_DustGate_Parameters {
 };
 
 struct sig_dsp_DustGate {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_DustGate_Inputs inputs;
     struct sig_dsp_DustGate_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
     struct sig_dsp_Dust* dust;
     struct sig_dsp_BinaryOp* reciprocalDensity;
     struct sig_dsp_BinaryOp* densityDurationMultiplier;
@@ -5376,10 +5381,10 @@ struct sig_dsp_ClockSource_Inputs {
  *  - taps a manually tapped signal
  */
 struct sig_dsp_ClockSource {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_ClockSource_Inputs inputs;
     struct sig_dsp_Clock_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     float previousTapValue;
     uint8_t tapCount;
@@ -5436,7 +5441,7 @@ struct sig_dsp_ClockDetector_Outputs {
  *  - source the incoming clock signal
  */
 struct sig_dsp_ClockDetector {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_ClockDetector_Inputs inputs;
     struct sig_dsp_Clock_Parameters parameters;
     struct sig_dsp_ClockDetector_Outputs outputs;
@@ -5486,7 +5491,7 @@ struct sig_dsp_ClockPhasor {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The phasor's inputs.
@@ -5501,7 +5506,7 @@ struct sig_dsp_ClockPhasor {
     /**
      * @brief The phasor's output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The phasor's state.
@@ -5560,10 +5565,10 @@ struct sig_dsp_LinearToFreq_Parameters {
 };
 
 struct sig_dsp_LinearToFreq {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_LinearToFreq_Inputs inputs;
     struct sig_dsp_LinearToFreq_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -5586,9 +5591,9 @@ struct sig_dsp_Branch_Inputs {
 };
 
 struct sig_dsp_Branch {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Branch_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -5658,7 +5663,7 @@ struct sig_dsp_List_Parameters {
  *  - index: the item to read
  */
 struct sig_dsp_List {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_List_Inputs inputs;
     struct sig_dsp_List_Parameters parameters;
     struct sig_dsp_List_Outputs outputs;
@@ -5732,7 +5737,7 @@ struct sig_dsp_Sequencer_Parameters {
  *  - add: the offset added to the output
  */
 struct sig_dsp_Sequencer {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Sequencer_Inputs inputs;
     struct sig_dsp_Sequencer_Parameters parameters;
     struct sig_dsp_Sequencer_Outputs outputs;
@@ -5785,10 +5790,10 @@ struct sig_dsp_LinearMap_Parameters {
  * that are outside the source range.
  */
 struct sig_dsp_LinearMap {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_LinearMap_Inputs inputs;
     struct sig_dsp_LinearMap_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -5831,7 +5836,7 @@ void sig_dsp_TwoOpFM_Outputs_destroyAudioBlocks(
 
 
 struct sig_dsp_TwoOpFM {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_TwoOpFM_Inputs inputs;
     struct sig_dsp_TwoOpFM_Outputs outputs;
     struct sig_osc_Wavetable carrierState;
@@ -5912,7 +5917,7 @@ struct sig_dsp_Ladder {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The filter's inputs.
@@ -5982,9 +5987,9 @@ struct sig_dsp_TiltEQ_Inputs {
  *  - gain: the EQ gain, from -1.0 (-6 dB) to 1.0 (+6 dB)
  */
 struct sig_dsp_TiltEQ {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_TiltEQ_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     float sr3;
     float lpOut;
@@ -6072,7 +6077,7 @@ struct sig_dsp_SVF {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The filter's inputs.
@@ -6155,7 +6160,7 @@ struct sig_dsp_SVFLowPass {
     /**
      * @brief The base Signal.
      */
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
 
     /**
      * @brief The filter's inputs.
@@ -6165,7 +6170,7 @@ struct sig_dsp_SVFLowPass {
     /**
      * @brief The filter's main output.
      */
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     /**
      * @brief The filter's state.
@@ -6231,9 +6236,9 @@ struct sig_dsp_Delay_Inputs {
 };
 
 struct sig_dsp_Delay {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Delay_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     struct sig_DelayLine* delayLine;
 };
@@ -6280,9 +6285,9 @@ struct sig_dsp_DelayWrite_Inputs {
 };
 
 struct sig_dsp_DelayWrite {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_DelayWrite_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     struct sig_DelayLine* delayLine;
 };
@@ -6314,9 +6319,9 @@ struct sig_dsp_Comb_Inputs {
  * The output is the delayed signal prior to it being low-pass filtered.
  */
 struct sig_dsp_Comb {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Comb_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     struct sig_DelayLine* delayLine;
     float previousSample;
@@ -6343,9 +6348,9 @@ struct sig_dsp_Allpass_Inputs {
 };
 
 struct sig_dsp_Allpass {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Allpass_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     struct sig_DelayLine* delayLine;
 };
@@ -6427,7 +6432,7 @@ struct sig_dsp_Chorus_Outputs {
  * From Jon Dattorro, "Effect Design, Part 2: Delay-Line Modulation and Chorus."
  */
 struct sig_dsp_Chorus {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Chorus_Inputs inputs;
     struct sig_dsp_Chorus_Outputs outputs;
 
@@ -6458,9 +6463,9 @@ struct sig_dsp_LinearXFade_Inputs {
 };
 
 struct sig_dsp_LinearXFade {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_LinearXFade_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -6517,9 +6522,9 @@ float sig_dsp_Calibrator_fitValueToCalibrationData(float x,
     struct sig_dsp_Calibrator_Node* nodes, size_t numNodes);
 
 struct sig_dsp_Calibrator {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_Calibrator_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 
     struct sig_dsp_Calibrator_Node nodes[sig_dsp_Calibrator_NUM_STAGES];
     float previousGate;
@@ -6546,9 +6551,9 @@ struct sig_dsp_SineWavefolder_Inputs {
 };
 
 struct sig_dsp_SineWavefolder {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_SineWavefolder_Inputs inputs;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -6574,10 +6579,10 @@ struct sig_dsp_NoiseGate_Inputs {
  * @brief Silences a signal below a threshold.
  */
 struct sig_dsp_NoiseGate {
-    struct sig_dsp_Signal signal;
+    struct sig_Signal signal;
     struct sig_dsp_NoiseGate_Inputs inputs;
     struct sig_dsp_ScaleOffset_Parameters parameters;
-    struct sig_dsp_Signal_SingleMonoOutput outputs;
+    struct sig_Signal_SingleMonoOutput outputs;
 };
 
 /**
@@ -7508,7 +7513,7 @@ inline float sig_DelayLine_cubicAllpass(
         sig_DelayLine_cubicReadAt);
 }
 
-inline float sig_linearXFade(float left, float right,
+inline float sig_mix_linearXFade(float left, float right,
     float mix) {
     float clipped = sig_clamp(mix, -1.0f, 1.0f);
     // At -1.0f, left gain should be 1.0 and right gain should be 0.0;
@@ -7520,13 +7525,13 @@ inline float sig_linearXFade(float left, float right,
     return sample;
 }
 
-inline float sig_sineWavefolder(float x, float gain,
+inline float sig_shape_sineWavefolder(float x, float gain,
     float factor) {
     float sample = x + gain * sinf(factor * x);
     return sample;
 }
 
-inline float sig_softClip(float x, float threshold) {
+inline float sig_shape_softClip(float x, float threshold) {
     threshold = sig_clamp(threshold, 0.0f, 0.99f);
 
     float magnitude = fabsf(x);

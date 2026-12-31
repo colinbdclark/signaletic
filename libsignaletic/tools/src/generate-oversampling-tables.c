@@ -42,12 +42,12 @@ static const struct sig_design_Target targets[sig_design_NUM_TARGETS] = {
 
 static struct sig_design_RemezWorkspace workspace;
 static float storage[sig_design_NUM_TARGETS][sig_design_STORAGE_SIZE];
-static struct sig_OversamplingDesign designs[sig_design_NUM_TARGETS];
+static struct sig_filter_OversamplingDesign designs[sig_design_NUM_TARGETS];
 
 // Returns true if a round trip through each number of stages meets the
 // target's passband ripple.
 static bool checkRipple(const struct sig_design_Target* target,
-    const struct sig_OversamplingDesign* design) {
+    const struct sig_filter_OversamplingDesign* design) {
     for (size_t i = 1; i <= sig_OVERSAMPLING_MAX_STAGES; i++) {
         double ripple = sig_design_roundTripRipple(design, i);
         if (ripple > target->ripple) {
@@ -63,7 +63,7 @@ static bool checkRipple(const struct sig_design_Target* target,
 
 // Designs the tables for one target.
 static bool designTarget(const struct sig_design_Target* target,
-    float* tableStorage, struct sig_OversamplingDesign* design) {
+    float* tableStorage, struct sig_filter_OversamplingDesign* design) {
     struct sig_Status status;
     sig_Status_init(&status);
 

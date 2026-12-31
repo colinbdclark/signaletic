@@ -50,7 +50,7 @@ test("design_halfband_designStage designs an FIR table", () => {
 });
 
 test("an Upsampler accepts a design created in JavaScript", () => {
-    const design = sig.OversamplingDesign_new(allocator, status);
+    const design = sig.filter_OversamplingDesign_new(allocator, status);
     const storage = sig.samples_new(allocator, TABLE_CAPACITY);
 
     // An IIR design does not need a workspace.
@@ -59,10 +59,11 @@ test("an Upsampler accepts a design created in JavaScript", () => {
 
     assertSuccess();
     assert.ok(sig.design_roundTripRipple(design, 4) < 0.001);
-    const upsampler = sig.Upsampler_new(allocator, design, 16, 64, status);
+    const upsampler = sig.filter_Upsampler_new(allocator, design, 16, 64,
+        status);
     assertSuccess();
-    sig.Upsampler_destroy(allocator, upsampler);
-    sig.OversamplingDesign_destroy(allocator, design);
+    sig.filter_Upsampler_destroy(allocator, upsampler);
+    sig.filter_OversamplingDesign_destroy(allocator, design);
 });
 
 test("design_solveLinearSystem solves a system", () => {

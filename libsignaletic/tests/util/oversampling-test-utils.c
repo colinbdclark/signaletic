@@ -2,7 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 
-const struct sig_OversamplingDesign* const oversamplingDesigns[
+const struct sig_filter_OversamplingDesign* const oversamplingDesigns[
     NUM_OVERSAMPLING_DESIGNS] = {
     &sig_oversampling_fir60,
     &sig_oversampling_fir90,
@@ -104,9 +104,9 @@ void fillWithTone(float* buffer, size_t length, size_t numCycles,
     }
 }
 
-void oversampleSignal(struct sig_Oversampler* oversampler, const float* in,
-    size_t length, size_t blockSize, oversampledProcessor processor,
-    float* out) {
+void oversampleSignal(struct sig_filter_Oversampler* oversampler,
+    const float* in, size_t length, size_t blockSize,
+    oversampledProcessor processor, float* out) {
     const size_t factor = oversampler->upsampler->factor;
     struct sig_Status status;
     sig_Status_init(&status);
@@ -116,12 +116,12 @@ void oversampleSignal(struct sig_Oversampler* oversampler, const float* in,
         const size_t callLength = remaining < blockSize ? remaining :
             blockSize;
 
-        sig_Upsampler_generate(oversampler->upsampler, (float*) &in[n],
+        sig_filter_Upsampler_generate(oversampler->upsampler, (float*) &in[n],
             callLength, oversampler->block, &status);
         if (processor != NULL) {
             processor(FLOAT_ARRAY(oversampler->block), callLength * factor);
         }
-        sig_Downsampler_generate(oversampler->downsampler,
+        sig_filter_Downsampler_generate(oversampler->downsampler,
             oversampler->block, callLength, &out[n], &status);
     }
 }
@@ -130,9 +130,9 @@ static double amplitudeToDecibels(double ratio) {
     return 20.0 * log10(ratio);
 }
 
-double measureRoundTripGain(struct sig_Oversampler* oversampler, size_t bin,
-    float* in, float* out) {
-    sig_Oversampler_init(oversampler);
+double measureRoundTripGain(struct sig_filter_Oversampler* oversampler,
+    size_t bin, float* in, float* out) {
+    sig_filter_Oversampler_init(oversampler);
     fillWithTone(in, MEASUREMENT_LENGTH, bin, MEASUREMENT_WINDOW_LENGTH);
     oversampleSignal(oversampler, in, MEASUREMENT_LENGTH,
         MEASUREMENT_BLOCK_SIZE, NULL, out);
@@ -144,18 +144,18 @@ double measureRoundTripGain(struct sig_Oversampler* oversampler, size_t bin,
         (0.5 * (double) MEASUREMENT_WINDOW_LENGTH));
 }
 
-double measureWorstImage(struct sig_Upsampler* upsampler, size_t bin,
+double measureWorstImage(struct sig_filter_Upsampler* upsampler, size_t bin,
     float* in, float* out) {
     const size_t factor = upsampler->factor;
     const size_t windowLength = MEASUREMENT_WINDOW_LENGTH * factor;
     const float* window = &out[MEASUREMENT_WARMUP_LENGTH * factor];
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_Upsampler_init(upsampler);
+    sig_filter_Upsampler_init(upsampler);
     fillWithTone(in, MEASUREMENT_LENGTH, bin, MEASUREMENT_WINDOW_LENGTH);
 
     for (size_t n = 0; n < MEASUREMENT_LENGTH; n += MEASUREMENT_BLOCK_SIZE) {
-        sig_Upsampler_generate(upsampler, &in[n], MEASUREMENT_BLOCK_SIZE,
+        sig_filter_Upsampler_generate(upsampler, &in[n], MEASUREMENT_BLOCK_SIZE,
             &out[n * factor], &status);
     }
 
@@ -181,17 +181,17 @@ double measureWorstImage(struct sig_Upsampler* upsampler, size_t bin,
 
 // Returns the amplitude in one of a downsampler's output bins when its input is
 // a tone with an amplitude of 1.0.
-static double measureFoldedTone(struct sig_Downsampler* downsampler,
+static double measureFoldedTone(struct sig_filter_Downsampler* downsampler,
     size_t toneBin, size_t bin, float* in, float* out) {
     const size_t factor = downsampler->factor;
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_Downsampler_init(downsampler);
+    sig_filter_Downsampler_init(downsampler);
     fillWithTone(in, MEASUREMENT_LENGTH * factor, toneBin,
         MEASUREMENT_WINDOW_LENGTH * factor);
 
     for (size_t n = 0; n < MEASUREMENT_LENGTH; n += MEASUREMENT_BLOCK_SIZE) {
-        sig_Downsampler_generate(downsampler, &in[n * factor],
+        sig_filter_Downsampler_generate(downsampler, &in[n * factor],
             MEASUREMENT_BLOCK_SIZE, &out[n], &status);
     }
 
@@ -200,7 +200,7 @@ static double measureFoldedTone(struct sig_Downsampler* downsampler,
         (0.5 * (double) MEASUREMENT_WINDOW_LENGTH);
 }
 
-double measureWorstAlias(struct sig_Downsampler* downsampler, size_t bin,
+double measureWorstAlias(struct sig_filter_Downsampler* downsampler, size_t bin,
     float* in, float* out) {
     const size_t factor = downsampler->factor;
     const size_t inputWindowLength = MEASUREMENT_WINDOW_LENGTH * factor;
@@ -222,9 +222,9 @@ double measureWorstAlias(struct sig_Downsampler* downsampler, size_t bin,
     return amplitudeToDecibels(worstAlias);
 }
 
-double measureLatency(struct sig_Oversampler* oversampler, float* in,
+double measureLatency(struct sig_filter_Oversampler* oversampler, float* in,
     float* out) {
-    sig_Oversampler_init(oversampler);
+    sig_filter_Oversampler_init(oversampler);
     sig_fillWithSilence(in, MEASUREMENT_LENGTH);
     in[0] = 1.0f;
     oversampleSignal(oversampler, in, MEASUREMENT_LENGTH,
@@ -240,17 +240,17 @@ double measureLatency(struct sig_Oversampler* oversampler, float* in,
     return weightedSum / sum;
 }
 
-double measureUpsamplerLatency(struct sig_Upsampler* upsampler, float* in,
-    float* out) {
+double measureUpsamplerLatency(struct sig_filter_Upsampler* upsampler,
+    float* in, float* out) {
     const size_t factor = upsampler->factor;
     struct sig_Status status;
     sig_Status_init(&status);
-    sig_Upsampler_init(upsampler);
+    sig_filter_Upsampler_init(upsampler);
     sig_fillWithSilence(in, MEASUREMENT_LENGTH);
     in[0] = 1.0f;
 
     for (size_t n = 0; n < MEASUREMENT_LENGTH; n += MEASUREMENT_BLOCK_SIZE) {
-        sig_Upsampler_generate(upsampler, &in[n], MEASUREMENT_BLOCK_SIZE,
+        sig_filter_Upsampler_generate(upsampler, &in[n], MEASUREMENT_BLOCK_SIZE,
             &out[n * factor], &status);
     }
 
@@ -264,7 +264,7 @@ double measureUpsamplerLatency(struct sig_Upsampler* upsampler, float* in,
     return weightedSum / sum / (double) factor;
 }
 
-double measureDownsamplerLatency(struct sig_Downsampler* downsampler,
+double measureDownsamplerLatency(struct sig_filter_Downsampler* downsampler,
     float* in, float* out) {
     const size_t factor = downsampler->factor;
     struct sig_Status status;
@@ -274,11 +274,11 @@ double measureDownsamplerLatency(struct sig_Downsampler* downsampler,
     double weightedSum = 0.0;
     double sum = 0.0;
     for (size_t position = 0; position < factor; position++) {
-        sig_Downsampler_init(downsampler);
+        sig_filter_Downsampler_init(downsampler);
         in[position] = 1.0f;
         for (size_t n = 0; n < MEASUREMENT_LENGTH;
             n += MEASUREMENT_BLOCK_SIZE) {
-            sig_Downsampler_generate(downsampler, &in[n * factor],
+            sig_filter_Downsampler_generate(downsampler, &in[n * factor],
                 MEASUREMENT_BLOCK_SIZE, &out[n], &status);
         }
         in[position] = 0.0f;
@@ -338,7 +338,7 @@ double measureProcessorAliasSweep(signalProcessor processor, void* userData,
 }
 
 struct oversampledProcess {
-    struct sig_Oversampler* oversampler;
+    struct sig_filter_Oversampler* oversampler;
     oversampledProcessor processor;
 };
 
@@ -355,12 +355,12 @@ static void processOversampled(void* userData, const float* in,
         return;
     }
 
-    sig_Oversampler_init(process->oversampler);
+    sig_filter_Oversampler_init(process->oversampler);
     oversampleSignal(process->oversampler, in, length,
         MEASUREMENT_BLOCK_SIZE, process->processor, out);
 }
 
-double measureAliasSweep(struct sig_Oversampler* oversampler,
+double measureAliasSweep(struct sig_filter_Oversampler* oversampler,
     oversampledProcessor processor, float* in, float* out) {
     struct oversampledProcess process = {
         .oversampler = oversampler,
