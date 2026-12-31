@@ -6880,7 +6880,16 @@ const struct sig_spec_Signal* const librarySpecs[] = {
     &sig_dsp_LinearXFade_spec,
     &sig_dsp_Calibrator_spec,
     &sig_dsp_SineWavefolder_spec,
-    &sig_dsp_NoiseGate_spec
+    &sig_dsp_NoiseGate_spec,
+    &sig_dsp_WavetableOscillator_spec,
+    &sig_dsp_WavetableBankOscillator_spec,
+    &sig_dsp_AdditiveWavetableBankOscillator_spec,
+    &sig_dsp_WavetableReader_spec,
+    &sig_dsp_WavetableBankReader_spec,
+    &sig_dsp_AdditiveWavetableBankReader_spec,
+    &sig_dsp_List_spec,
+    &sig_dsp_Sequencer_spec,
+    &sig_dsp_Chorus_spec
 };
 
 void test_sig_spec_newSignal_setsDefaultsOfEveryType(void) {
@@ -9228,7 +9237,7 @@ void generateAndAssertOutput(float expected, size_t numBlocks, void* signal,
 // Starts an oscillator a quarter of the way through its cycle, with an
 // amplitude of 2.0 and an offset of 10.0. Asserts its values a quarter of a
 // cycle apart.
-void generateAndAssertScaledOscillator(struct sig_dsp_Oscillator* oscillator,
+void generateAndAssertScaledOscillator(void* oscillator,
     float expectedFirst, float expectedSecond, float expectedThird) {
     connectValueAndAssertSuccess(1000.0f, oscillator, "frequency");
     connectValueAndAssertSuccess(0.25f, oscillator, "phaseOffset");
@@ -9238,7 +9247,7 @@ void generateAndAssertScaledOscillator(struct sig_dsp_Oscillator* oscillator,
     connectAndAssertSuccess(oscillator, "main", reader, "source");
     connectAndAssertSuccess(oscillator, "eoc", reader, "gain");
 
-    oscillator->signal.generate(oscillator);
+    ((struct sig_dsp_Signal*) oscillator)->generate(oscillator);
 
     // Each cycle is 48 samples long.
     float_array_ptr out = reader->inputs.source;
@@ -9809,6 +9818,446 @@ void test_sig_dsp_TimedGate_spec(void) {
     TEST_ASSERT_EQUAL_STRING("sig.dsp.timedGate", sig_dsp_TimedGate_spec.name);
 }
 
+struct sig_Buffer* newBufferFromSamples(const float* samples, size_t length) {
+    struct sig_Buffer* buffer = sig_Buffer_new(&allocator, length);
+    for (size_t i = 0; i < length; i++) {
+        FLOAT_ARRAY(buffer->samples)[i] = samples[i];
+    }
+
+    return buffer;
+}
+
+struct sig_dsp_Sequencer* newTwoStageSequencer(float firstDuration,
+    float secondDuration) {
+    const float sampleRate = audioSettings->sampleRate;
+    const float durations[2] = {
+        firstDuration / sampleRate, secondDuration / sampleRate
+    };
+    const float values[2] = {1.0f, 2.0f};
+    struct sig_dsp_Sequencer* sequencer = sig_dsp_Sequencer_new(&allocator,
+        context);
+    sequencer->durations = newBufferFromSamples(durations, 2);
+    sequencer->values = newBufferFromSamples(values, 2);
+
+    return sequencer;
+}
+
+void test_sig_dsp_Sequencer_scalesHeldValueOnce(void) {
+    struct sig_dsp_Sequencer* sequencer = newTwoStageSequencer(4.0f, 4.0f);
+    sequencer->inputs.mul = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 3.0f);
+    sequencer->inputs.add = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f);
+    sequencer->parameters.loop = 0.0f;
+    sequencer->parameters.holdLastValue = 1.0f;
+
+    // The sequence ends within the first block.
+    generateAndAssertLastSample(16.0f, 1, sequencer, sequencer->outputs.main);
+    generateAndAssertLastSample(16.0f, 1, sequencer, sequencer->outputs.main);
+}
+
+
+void test_sig_dsp_Sequencer_playsShortStagesForOneSample(void) {
+    struct sig_dsp_Sequencer* sequencer = newTwoStageSequencer(0.0f, 0.5f);
+
+    sequencer->signal.generate(sequencer);
+
+    const float expected[4] = {1.0f, 2.0f, 1.0f, 2.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected,
+        FLOAT_ARRAY(sequencer->outputs.main), 4);
+}
+
+
+void test_sig_dsp_List_wrapsToOnlyItem(void) {
+    const float item = 5.0f;
+    const float index[4] = {0.0f, 1.0f, 2.5f, -1.5f};
+    struct sig_dsp_List* list = sig_dsp_List_new(&allocator, context);
+    list->list = newBufferFromSamples(&item, 1);
+    list->parameters.normalizeIndex = 0.0f;
+    list->inputs.index = newPatternBlock(index);
+
+    list->signal.generate(list);
+    testAssertBlockContainsValueOnly(5.0f, list->outputs.main);
+
+    list->parameters.interpolate = 1.0f;
+    list->signal.generate(list);
+    testAssertBlockContainsValueOnly(5.0f, list->outputs.main);
+}
+
+
+struct sig_dsp_Chorus* newChorus(float delayTime) {
+    struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context);
+    chorus->delayLine = sig_DelayLine_new(&allocator, 64);
+    chorus->inputs.source = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    chorus->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, delayTime / audioSettings->sampleRate);
+    chorus->inputs.speed = context->silence->outputs.main;
+    chorus->inputs.width = context->silence->outputs.main;
+    chorus->inputs.feedbackGain = context->silence->outputs.main;
+    chorus->inputs.feedforwardGain = context->silence->outputs.main;
+    chorus->inputs.blend = context->silence->outputs.main;
+
+    return chorus;
+}
+
+void test_sig_dsp_Chorus_addsDelayToSource(void) {
+    struct sig_dsp_Chorus* chorus = newChorus(10.0f);
+    chorus->inputs.blend = context->unity->outputs.main;
+    chorus->inputs.feedforwardGain = context->unity->outputs.main;
+    FLOAT_ARRAY(chorus->inputs.source)[0] = 0.3f;
+
+    chorus->signal.generate(chorus);
+
+    // The output is the hyperbolic tangent of a third of the sum.
+    const float_array_ptr out = chorus->outputs.main;
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0997f, FLOAT_ARRAY(out)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0f, FLOAT_ARRAY(out)[9]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0997f, FLOAT_ARRAY(out)[10]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0f, FLOAT_ARRAY(out)[11]);
+}
+
+void test_sig_dsp_Chorus_subtractsFeedback(void) {
+    struct sig_dsp_Chorus* chorus = newChorus(10.0f);
+    chorus->inputs.feedforwardGain = context->unity->outputs.main;
+    chorus->inputs.feedbackGain = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 0.5f);
+    FLOAT_ARRAY(chorus->inputs.source)[0] = 0.3f;
+
+    chorus->signal.generate(chorus);
+
+    const float_array_ptr out = chorus->outputs.main;
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0f, FLOAT_ARRAY(out)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0997f, FLOAT_ARRAY(out)[10]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, -0.0500f, FLOAT_ARRAY(out)[20]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0250f, FLOAT_ARRAY(out)[30]);
+}
+
+void test_sig_dsp_Chorus_modulatesDelayTime(void) {
+    struct sig_dsp_Chorus* chorus = newChorus(10.0f);
+    chorus->inputs.feedforwardGain = context->unity->outputs.main;
+    chorus->inputs.speed = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f);
+    chorus->inputs.width = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f / audioSettings->sampleRate);
+
+    // The modulator reaches its peak at the end of the 25th block, which adds
+    // 10 samples to the delay time.
+    generateAndAssertLastSample(0.0f, 24, chorus, chorus->outputs.main);
+    FLOAT_ARRAY(chorus->inputs.source)[20] = 0.3f;
+    generateAndAssertLastSample(1.0f, 1, chorus, chorus->outputs.modulator);
+
+    const float_array_ptr out = chorus->outputs.main;
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.0f, FLOAT_ARRAY(out)[30]);
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.0f, FLOAT_ARRAY(out)[39]);
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.0997f, FLOAT_ARRAY(out)[40]);
+}
+
+
+void test_sig_dsp_WavetableOscillator_spec(void) {
+    struct sig_dsp_WavetableOscillator* osc = sig_dsp_WavetableOscillator_new(
+        &allocator, context);
+    osc->wavetable = newSineTable(4096);
+    generateAndAssertScaledOscillator(osc, 12.0f, 10.0f, 8.0f);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.wavetableOscillator",
+        sig_dsp_WavetableOscillator_spec.name);
+}
+
+
+struct sig_WavetableBank* newSineWavetableBank(void) {
+    struct sig_WavetableBank* bank = sig_WavetableBank_new(&allocator, 2,
+        4096);
+    sig_Buffer_fillWithSilence(bank->waves[0]);
+    sig_Buffer_fillWithWaveform(bank->waves[1], sig_waveform_sine, 4096.0f,
+        0.0f, 1.0f);
+
+    return bank;
+}
+
+void test_sig_dsp_WavetableBankOscillator_spec(void) {
+    struct sig_dsp_WavetableBankOscillator* osc =
+        sig_dsp_WavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newSineWavetableBank();
+    connectValueAndAssertSuccess(0.5f, osc, "tableIndex");
+    generateAndAssertScaledOscillator(osc, 12.0f, 10.0f, 8.0f);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.wavetableBankOscillator",
+        sig_dsp_WavetableBankOscillator_spec.name);
+}
+
+
+struct sig_AdditiveWavetableBank* newSineAdditiveWavetableBank(void) {
+    const struct sig_WaveformShape shapes[2] = {
+        sig_STANDARD_WAVEFORMS[sig_StandardWaveform_SAW],
+        sig_STANDARD_WAVEFORMS[sig_StandardWaveform_SINE]
+    };
+
+    return sig_AdditiveWavetableBank_new(&allocator, shapes, 2, 6, 2048,
+        20.0f, 20000.0f, sig_HarmonicTaper_NONE, NULL);
+}
+
+void test_sig_dsp_AdditiveWavetableBankOscillator_spec(void) {
+    struct sig_dsp_AdditiveWavetableBankOscillator* osc =
+        sig_dsp_AdditiveWavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newSineAdditiveWavetableBank();
+    connectValueAndAssertSuccess(0.5f, osc, "tableIndex");
+    generateAndAssertScaledOscillator(osc, 12.0f, 10.0f, 8.0f);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.additiveWavetableBankOscillator",
+        sig_dsp_AdditiveWavetableBankOscillator_spec.name);
+}
+
+
+// Reads three quarters of the way through a sine to where it is at its
+// lowest value.
+void generateAndAssertScaledReader(void* reader) {
+    connectValueAndAssertSuccess(0.25f, reader, "phase");
+    connectValueAndAssertSuccess(0.5f, reader, "phaseOffset");
+    connectValueAndAssertSuccess(2.0f, reader, "mul");
+    connectValueAndAssertSuccess(10.0f, reader, "add");
+    generateAndAssertOutput(8.0f, 1, reader, "main");
+}
+
+void test_sig_dsp_WavetableReader_spec(void) {
+    struct sig_dsp_WavetableReader* reader = sig_dsp_WavetableReader_new(
+        &allocator, context);
+    reader->wavetable = newSineTable(4096);
+    generateAndAssertScaledReader(reader);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.wavetableReader",
+        sig_dsp_WavetableReader_spec.name);
+}
+
+
+void test_sig_dsp_WavetableBankReader_spec(void) {
+    struct sig_dsp_WavetableBankReader* reader =
+        sig_dsp_WavetableBankReader_new(&allocator, context);
+    reader->wavetables = newSineWavetableBank();
+    connectValueAndAssertSuccess(0.5f, reader, "tableIndex");
+    generateAndAssertScaledReader(reader);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.wavetableBankReader",
+        sig_dsp_WavetableBankReader_spec.name);
+}
+
+
+void test_sig_dsp_AdditiveWavetableBankReader_spec(void) {
+    struct sig_dsp_AdditiveWavetableBankReader* reader =
+        sig_dsp_AdditiveWavetableBankReader_new(&allocator, context);
+    reader->wavetables = newSineAdditiveWavetableBank();
+    connectValueAndAssertSuccess(0.5f, reader, "tableIndex");
+    setAndAssertSuccess(reader, "peakRelease", 2.0f);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, reader->parameters.peakRelease);
+    generateAndAssertScaledReader(reader);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.additiveWavetableBankReader",
+        sig_dsp_AdditiveWavetableBankReader_spec.name);
+}
+
+
+void test_sig_dsp_List_spec(void) {
+    const float items[5] = {10.0f, 20.0f, 30.0f, 40.0f, 50.0f};
+    struct sig_dsp_List* list = sig_dsp_List_new(&allocator, context);
+    list->list = newBufferFromSamples(items, 5);
+    connectValueAndAssertSuccess(2.5f, list, "index");
+    setAndAssertSuccess(list, "normalizeIndex", 0.0f);
+    setAndAssertSuccess(list, "interpolate", 1.0f);
+    setAndAssertSuccess(list, "wrap", 0.0f);
+
+    generateAndAssertOutput(35.0f, 1, list, "main");
+    generateAndAssertOutput(2.5f, 1, list, "index");
+    generateAndAssertOutput(5.0f, 1, list, "length");
+
+    // The index is past the end of the list, and it does not wrap around.
+    connectValueAndAssertSuccess(7.0f, list, "index");
+    generateAndAssertOutput(50.0f, 1, list, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.list", sig_dsp_List_spec.name);
+}
+
+
+void test_sig_dsp_Sequencer_spec(void) {
+    struct sig_dsp_Sequencer* sequencer = newTwoStageSequencer(2.0f, 2.0f);
+    connectValueAndAssertSuccess(2.0f, sequencer, "mul");
+    connectValueAndAssertSuccess(10.0f, sequencer, "add");
+    setAndAssertSuccess(sequencer, "loop", 0.0f);
+    setAndAssertSuccess(sequencer, "resetOnNext", 1.0f);
+    setAndAssertSuccess(sequencer, "holdLastValue", 1.0f);
+    struct sig_test_Amplifier* reader = newAmplifier();
+    connectAndAssertSuccess(sequencer, "main", reader, "source");
+    connectAndAssertSuccess(sequencer, "index", reader, "gain");
+
+    sequencer->signal.generate(sequencer);
+
+    // Each stage starts with a zero, which is offset by 10.
+    const float expected[6] = {10.0f, 12.0f, 10.0f, 14.0f, 14.0f, 14.0f};
+    const float expectedIndex[6] = {0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected,
+        FLOAT_ARRAY(reader->inputs.source), 6);
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expectedIndex,
+        FLOAT_ARRAY(reader->inputs.gain), 6);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.sequencer",
+        sig_dsp_Sequencer_spec.name);
+}
+
+
+// Plays a 100 Hz sine through a Chorus while its modulator sweeps the delay
+// through zero, checking that the output does not click.
+void generateAndAssertSmoothChorus(float feedbackGain) {
+    struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(100.0f, sine, "frequency");
+    connectValueAndAssertSuccess(0.3f, sine, "mul");
+    struct sig_dsp_Chorus* chorus = newChorus(3.0f);
+    chorus->inputs.source = sine->outputs.main;
+    chorus->inputs.feedforwardGain = context->unity->outputs.main;
+    connectValueAndAssertSuccess(10.0f, chorus, "speed");
+    connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, chorus,
+        "width");
+    connectValueAndAssertSuccess(feedbackGain, chorus, "feedbackGain");
+
+    float previous = 0.0f;
+    for (size_t block = 0; block < 200; block++) {
+        sine->signal.generate(sine);
+        chorus->signal.generate(chorus);
+        for (size_t i = 0; i < audioSettings->blockSize; i++) {
+            float sample = FLOAT_ARRAY(chorus->outputs.main)[i];
+            // A third of the sine changes by up to 0.0013 per sample.
+            TEST_ASSERT_FLOAT_WITHIN(0.0015f, previous, sample);
+            previous = sample;
+        }
+    }
+}
+
+void test_sig_dsp_Chorus_sweepsThroughZeroWithoutClicks(void) {
+    generateAndAssertSmoothChorus(0.0f);
+}
+
+void test_sig_dsp_Chorus_sweepsThroughZeroWithFeedbackWithoutClicks(void) {
+    generateAndAssertSmoothChorus(0.5f);
+}
+
+void test_sig_dsp_Chorus_new_mixesSourceWithDelay(void) {
+    struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context);
+    chorus->delayLine = sig_DelayLine_new(&allocator, 64);
+    chorus->inputs.source = sig_AudioBlock_newSilent(&allocator,
+        audioSettings);
+    FLOAT_ARRAY(chorus->inputs.source)[0] = 0.3f;
+    chorus->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f / audioSettings->sampleRate);
+
+    chorus->signal.generate(chorus);
+
+    const float_array_ptr out = chorus->outputs.main;
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0997f, FLOAT_ARRAY(out)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0997f, FLOAT_ARRAY(out)[10]);
+
+    // There is no feedback.
+    TEST_ASSERT_FLOAT_WITHIN(0.0002f, 0.0f, FLOAT_ARRAY(out)[20]);
+}
+
+void test_sig_dsp_Chorus_new_modulatesOncePerSecond(void) {
+    struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context);
+
+    // A quarter of a second is 250 blocks long.
+    generateAndAssertLastSample(1.0f, 250, chorus, chorus->outputs.modulator);
+    generateAndAssertLastSample(0.0f, 250, chorus, chorus->outputs.modulator);
+    generateAndAssertLastSample(-1.0f, 250, chorus,
+        chorus->outputs.modulator);
+}
+
+
+void test_sig_dsp_Chorus_spec(void) {
+    const float sampleRate = audioSettings->sampleRate;
+    struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context);
+    chorus->delayLine = sig_DelayLine_new(&allocator, 64);
+    connectValueAndAssertSuccess(0.3f, chorus, "source");
+    connectValueAndAssertSuccess(10.0f / sampleRate, chorus, "delayTime");
+    connectValueAndAssertSuccess(10.0f, chorus, "speed");
+    connectValueAndAssertSuccess(5.0f / sampleRate, chorus, "width");
+    connectValueAndAssertSuccess(0.5f, chorus, "feedbackGain");
+    connectValueAndAssertSuccess(1.0f, chorus, "feedforwardGain");
+    connectValueAndAssertSuccess(0.5f, chorus, "blend");
+
+    // The feedback lowers a constant source to two thirds of its level.
+    generateAndAssertOutput(0.0997f, 24, chorus, "main");
+    generateAndAssertOutput(1.0f, 1, chorus, "modulator");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.chorus", sig_dsp_Chorus_spec.name);
+}
+
+
+void initAndAssertSilence(void* signal, const char* outputName) {
+    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    struct sig_test_Amplifier* reader = newAmplifier();
+    connectAndAssertSuccess(signal, outputName, reader, "source");
+    sig_fillWithValue(reader->inputs.source, audioSettings->blockSize, 1.0f);
+
+    self->spec->init(signal, context);
+    self->generate(signal);
+
+    testAssertBlockContainsValueOnly(0.0f, reader->inputs.source);
+}
+
+void test_sig_dsp_WavetableOscillator_init_isSilent(void) {
+    struct sig_dsp_WavetableOscillator* osc = sig_dsp_WavetableOscillator_new(
+        &allocator, context);
+    osc->wavetable = newSineTable(64);
+    initAndAssertSilence(osc, "main");
+    initAndAssertSilence(osc, "eoc");
+}
+
+
+void test_sig_dsp_WavetableBankOscillator_init_isSilent(void) {
+    struct sig_dsp_WavetableBankOscillator* osc =
+        sig_dsp_WavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newConstantWavetableBank(2);
+    sig_Buffer_fillWithValue(osc->wavetables->waves[0], 5.0f);
+    initAndAssertSilence(osc, "main");
+    initAndAssertSilence(osc, "eoc");
+}
+
+
+void test_sig_dsp_AdditiveWavetableBankOscillator_init_isSilent(void) {
+    struct sig_dsp_AdditiveWavetableBankOscillator* osc =
+        sig_dsp_AdditiveWavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newSineAdditiveWavetableBank();
+    initAndAssertSilence(osc, "main");
+    initAndAssertSilence(osc, "eoc");
+}
+
+
+void test_sig_dsp_WavetableReader_init_isSilent(void) {
+    struct sig_dsp_WavetableReader* reader = sig_dsp_WavetableReader_new(
+        &allocator, context);
+    reader->wavetable = newSineTable(64);
+    initAndAssertSilence(reader, "main");
+}
+
+
+void test_sig_dsp_WavetableBankReader_init_isSilent(void) {
+    struct sig_dsp_WavetableBankReader* reader =
+        sig_dsp_WavetableBankReader_new(&allocator, context);
+    reader->wavetables = newSineWavetableBank();
+    initAndAssertSilence(reader, "main");
+}
+
+
+void test_sig_dsp_AdditiveWavetableBankReader_init_isSilent(void) {
+    struct sig_dsp_AdditiveWavetableBankReader* reader =
+        sig_dsp_AdditiveWavetableBankReader_new(&allocator, context);
+    reader->wavetables = newSineAdditiveWavetableBank();
+    initAndAssertSilence(reader, "main");
+}
+
+
+void test_sig_dsp_List_init_isSilent(void) {
+    const float item = 5.0f;
+    struct sig_dsp_List* list = sig_dsp_List_new(&allocator, context);
+    list->list = newBufferFromSamples(&item, 1);
+    initAndAssertSilence(list, "main");
+    initAndAssertSilence(list, "length");
+}
+
+
+void test_sig_dsp_Sequencer_init_isSilent(void) {
+    struct sig_dsp_Sequencer* sequencer = newTwoStageSequencer(4.0f, 4.0f);
+    initAndAssertSilence(sequencer, "main");
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -10250,6 +10699,33 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Calibrator_spec);
     RUN_TEST(test_sig_dsp_Dust_spec);
     RUN_TEST(test_sig_dsp_TimedGate_spec);
+    RUN_TEST(test_sig_dsp_Sequencer_scalesHeldValueOnce);
+    RUN_TEST(test_sig_dsp_Sequencer_playsShortStagesForOneSample);
+    RUN_TEST(test_sig_dsp_List_wrapsToOnlyItem);
+    RUN_TEST(test_sig_dsp_Chorus_addsDelayToSource);
+    RUN_TEST(test_sig_dsp_Chorus_subtractsFeedback);
+    RUN_TEST(test_sig_dsp_Chorus_modulatesDelayTime);
+    RUN_TEST(test_sig_dsp_WavetableOscillator_spec);
+    RUN_TEST(test_sig_dsp_WavetableBankOscillator_spec);
+    RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator_spec);
+    RUN_TEST(test_sig_dsp_WavetableReader_spec);
+    RUN_TEST(test_sig_dsp_WavetableBankReader_spec);
+    RUN_TEST(test_sig_dsp_AdditiveWavetableBankReader_spec);
+    RUN_TEST(test_sig_dsp_List_spec);
+    RUN_TEST(test_sig_dsp_Sequencer_spec);
+    RUN_TEST(test_sig_dsp_Chorus_sweepsThroughZeroWithoutClicks);
+    RUN_TEST(test_sig_dsp_Chorus_sweepsThroughZeroWithFeedbackWithoutClicks);
+    RUN_TEST(test_sig_dsp_Chorus_new_mixesSourceWithDelay);
+    RUN_TEST(test_sig_dsp_Chorus_new_modulatesOncePerSecond);
+    RUN_TEST(test_sig_dsp_Chorus_spec);
+    RUN_TEST(test_sig_dsp_WavetableOscillator_init_isSilent);
+    RUN_TEST(test_sig_dsp_WavetableBankOscillator_init_isSilent);
+    RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator_init_isSilent);
+    RUN_TEST(test_sig_dsp_WavetableReader_init_isSilent);
+    RUN_TEST(test_sig_dsp_WavetableBankReader_init_isSilent);
+    RUN_TEST(test_sig_dsp_AdditiveWavetableBankReader_init_isSilent);
+    RUN_TEST(test_sig_dsp_List_init_isSilent);
+    RUN_TEST(test_sig_dsp_Sequencer_init_isSilent);
 
     return UNITY_END();
 }

@@ -2320,6 +2320,15 @@ static float_array_ptr* sig_spec_blockAt(void* signal, size_t offset) {
     return (float_array_ptr*) ((char*) signal + offset);
 }
 
+static void sig_spec_silenceOutputs(void* signal) {
+    struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
+    for (size_t i = 0; i < self->spec->numOutputs; i++) {
+        sig_fillWithSilence(
+            *sig_spec_blockAt(signal, self->spec->outputs[i].offset),
+            self->audioSettings->blockSize);
+    }
+}
+
 static void sig_spec_destroyOutputs(struct sig_Allocator* allocator,
     void* signal, const struct sig_spec_Port* outputs, size_t numOutputs) {
     for (size_t i = 0; i < numOutputs; i++) {
@@ -3727,34 +3736,53 @@ void sig_dsp_LFTriangle_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_WavetableOscillator_init(
-    struct sig_dsp_WavetableOscillator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_WavetableOscillator_generate);
+static const struct sig_spec_Port sig_dsp_WavetableOscillator_inputs[] = {
+    sig_spec_INPUT(sig_dsp_WavetableOscillator, frequency,
+        sig_DEFAULT_OSCILLATOR_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_WavetableOscillator, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableOscillator, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_WavetableOscillator, add, 0.0f)
+};
 
-    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
+static const struct sig_spec_Port sig_dsp_WavetableOscillator_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_WavetableOscillator, main),
+    sig_spec_OUTPUT(sig_dsp_WavetableOscillator, eoc)
+};
 
-    sig_osc_Wavetable_init(&self->state, self->wavetable);
-}
+const struct sig_spec_Signal sig_dsp_WavetableOscillator_spec = {
+    .name = "sig.dsp.wavetableOscillator",
+    .size = sizeof(struct sig_dsp_WavetableOscillator),
+    .inputs = sig_dsp_WavetableOscillator_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableOscillator_inputs),
+    .outputs = sig_dsp_WavetableOscillator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableOscillator_outputs),
+    .init = sig_dsp_WavetableOscillator_init,
+    .generate = sig_dsp_WavetableOscillator_generate
+};
 
 struct sig_dsp_WavetableOscillator* sig_dsp_WavetableOscillator_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_WavetableOscillator* self = sig_MALLOC(allocator,
-        struct sig_dsp_WavetableOscillator);
-    sig_dsp_WavetableOscillator_init(self, context);
-    sig_dsp_Oscillator_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_WavetableOscillator_spec, NULL);
+}
 
-    return self;
+void sig_dsp_WavetableOscillator_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_WavetableOscillator* self =
+        (struct sig_dsp_WavetableOscillator*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_WavetableOscillator_spec);
+    self->wavetable = NULL;
+    sig_osc_Wavetable_init(&self->state, self->wavetable);
 }
 
 void sig_dsp_WavetableOscillator_generate(void* signal) {
     struct sig_dsp_WavetableOscillator* self =
         (struct sig_dsp_WavetableOscillator*) signal;
+    if (self->wavetable == NULL) {
+        sig_spec_silenceOutputs(self);
+        return;
+    }
+
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
     const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
@@ -3781,45 +3809,61 @@ void sig_dsp_WavetableOscillator_generate(void* signal) {
     self->state = state;
 }
 
-void sig_dsp_WavetableOscillator_destroy(
-    struct sig_Allocator* allocator,
+void sig_dsp_WavetableOscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableOscillator* self) {
-    sig_dsp_Oscillator_Outputs_destroyAudioBlocks(allocator, &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
-    self = NULL;
+    sig_spec_destroySignal(allocator, self);
 }
 
 
-void sig_dsp_WavetableBankOscillator_init(
-    struct sig_dsp_WavetableBankOscillator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_WavetableBankOscillator_generate);
+static const struct sig_spec_Port sig_dsp_WavetableBankOscillator_inputs[] = {
+    sig_spec_INPUT(sig_dsp_WavetableBankOscillator, frequency,
+        sig_DEFAULT_OSCILLATOR_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_WavetableBankOscillator, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankOscillator, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankOscillator, add, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankOscillator, tableIndex, 0.0f)
+};
 
-    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
-    sig_CONNECT_TO_SILENCE(self, tableIndex, context);
+static const struct sig_spec_Port sig_dsp_WavetableBankOscillator_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_WavetableBankOscillator, main),
+    sig_spec_OUTPUT(sig_dsp_WavetableBankOscillator, eoc)
+};
 
-    sig_osc_WavetableBank_init(&self->state, self->wavetables);
-}
+const struct sig_spec_Signal sig_dsp_WavetableBankOscillator_spec = {
+    .name = "sig.dsp.wavetableBankOscillator",
+    .size = sizeof(struct sig_dsp_WavetableBankOscillator),
+    .inputs = sig_dsp_WavetableBankOscillator_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankOscillator_inputs),
+    .outputs = sig_dsp_WavetableBankOscillator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankOscillator_outputs),
+    .init = sig_dsp_WavetableBankOscillator_init,
+    .generate = sig_dsp_WavetableBankOscillator_generate
+};
 
 struct sig_dsp_WavetableBankOscillator* sig_dsp_WavetableBankOscillator_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_WavetableBankOscillator* self = sig_MALLOC(allocator,
-        struct sig_dsp_WavetableBankOscillator);
-    sig_dsp_WavetableBankOscillator_init(self, context);
-    sig_dsp_Oscillator_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_WavetableBankOscillator_spec, NULL);
+}
 
-    return self;
+void sig_dsp_WavetableBankOscillator_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_WavetableBankOscillator* self =
+        (struct sig_dsp_WavetableBankOscillator*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_WavetableBankOscillator_spec);
+    self->wavetables = NULL;
+    sig_osc_WavetableBank_init(&self->state, self->wavetables);
 }
 
 extern inline void sig_dsp_WavetableBankOscillator_generate(
     void* signal) {
     struct sig_dsp_WavetableBankOscillator* self =
         (struct sig_dsp_WavetableBankOscillator*) signal;
+    if (self->wavetables == NULL) {
+        sig_spec_silenceOutputs(self);
+        return;
+    }
+
     self->state.wavetables = self->wavetables;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
@@ -3845,45 +3889,66 @@ extern inline void sig_dsp_WavetableBankOscillator_generate(
     self->state = state;
 }
 
-void sig_dsp_WavetableBankOscillator_destroy(
-    struct sig_Allocator* allocator,
+void sig_dsp_WavetableBankOscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableBankOscillator* self) {
-    sig_dsp_Oscillator_Outputs_destroyAudioBlocks(allocator, &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
-    self = NULL;
+    sig_spec_destroySignal(allocator, self);
 }
 
-void sig_dsp_AdditiveWavetableBankOscillator_init(
-    struct sig_dsp_AdditiveWavetableBankOscillator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context,
-        *sig_dsp_AdditiveWavetableBankOscillator_generate);
-    self->wavetables = NULL;
-    sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
+static const struct sig_spec_Port
+    sig_dsp_AdditiveWavetableBankOscillator_inputs[] = {
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankOscillator, frequency,
+        sig_DEFAULT_OSCILLATOR_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankOscillator, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankOscillator, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankOscillator, add, 0.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankOscillator, tableIndex, 0.0f)
+};
 
-    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
-    sig_CONNECT_TO_SILENCE(self, tableIndex, context);
-}
+static const struct sig_spec_Port
+    sig_dsp_AdditiveWavetableBankOscillator_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_AdditiveWavetableBankOscillator, main),
+    sig_spec_OUTPUT(sig_dsp_AdditiveWavetableBankOscillator, eoc)
+};
+
+const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankOscillator_spec = {
+    .name = "sig.dsp.additiveWavetableBankOscillator",
+    .size = sizeof(struct sig_dsp_AdditiveWavetableBankOscillator),
+    .inputs = sig_dsp_AdditiveWavetableBankOscillator_inputs,
+    .numInputs = sig_spec_NUM_PORTS(
+        sig_dsp_AdditiveWavetableBankOscillator_inputs),
+    .outputs = sig_dsp_AdditiveWavetableBankOscillator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(
+        sig_dsp_AdditiveWavetableBankOscillator_outputs),
+    .init = sig_dsp_AdditiveWavetableBankOscillator_init,
+    .generate = sig_dsp_AdditiveWavetableBankOscillator_generate
+};
 
 struct sig_dsp_AdditiveWavetableBankOscillator*
     sig_dsp_AdditiveWavetableBankOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_AdditiveWavetableBankOscillator* self = sig_MALLOC(
-        allocator, struct sig_dsp_AdditiveWavetableBankOscillator);
-    sig_dsp_AdditiveWavetableBankOscillator_init(self, context);
-    sig_dsp_Oscillator_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_AdditiveWavetableBankOscillator_spec, NULL);
+}
 
-    return self;
+void sig_dsp_AdditiveWavetableBankOscillator_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_AdditiveWavetableBankOscillator* self =
+        (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
+    sig_spec_initSignal(self, context,
+        &sig_dsp_AdditiveWavetableBankOscillator_spec);
+    self->wavetables = NULL;
+    sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
 }
 
 extern inline void sig_dsp_AdditiveWavetableBankOscillator_generate(
     void* signal) {
     struct sig_dsp_AdditiveWavetableBankOscillator* self =
         (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
+    if (self->wavetables == NULL) {
+        sig_spec_silenceOutputs(self);
+        return;
+    }
+
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
     const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
@@ -3912,8 +3977,7 @@ extern inline void sig_dsp_AdditiveWavetableBankOscillator_generate(
 void sig_dsp_AdditiveWavetableBankOscillator_destroy(
     struct sig_Allocator* allocator,
     struct sig_dsp_AdditiveWavetableBankOscillator* self) {
-    sig_dsp_Oscillator_Outputs_destroyAudioBlocks(allocator, &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 static const struct sig_spec_Port sig_dsp_Phasor_inputs[] = {
@@ -4052,31 +4116,50 @@ void sig_dsp_RatioPhasor_destroy(struct sig_Allocator* allocator,
     sig_spec_destroySignal(allocator, self);
 }
 
+static const struct sig_spec_Port sig_dsp_WavetableReader_inputs[] = {
+    sig_spec_INPUT(sig_dsp_WavetableReader, phase, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableReader, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableReader, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_WavetableReader, add, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_WavetableReader_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_WavetableReader, main)
+};
+
+const struct sig_spec_Signal sig_dsp_WavetableReader_spec = {
+    .name = "sig.dsp.wavetableReader",
+    .size = sizeof(struct sig_dsp_WavetableReader),
+    .inputs = sig_dsp_WavetableReader_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableReader_inputs),
+    .outputs = sig_dsp_WavetableReader_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableReader_outputs),
+    .init = sig_dsp_WavetableReader_init,
+    .generate = sig_dsp_WavetableReader_generate
+};
+
 struct sig_dsp_WavetableReader* sig_dsp_WavetableReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_WavetableReader* self = sig_MALLOC(allocator,
-        struct sig_dsp_WavetableReader);
-    sig_dsp_WavetableReader_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_WavetableReader_spec, NULL);
 }
 
-void sig_dsp_WavetableReader_init(struct sig_dsp_WavetableReader* self,
+void sig_dsp_WavetableReader_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_WavetableReader_generate);
+    struct sig_dsp_WavetableReader* self =
+        (struct sig_dsp_WavetableReader*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_WavetableReader_spec);
     self->wavetable = NULL;
-
-    sig_CONNECT_TO_SILENCE(self, phase, context);
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
 }
 
 void sig_dsp_WavetableReader_generate(void* signal) {
     struct sig_dsp_WavetableReader* self =
         (struct sig_dsp_WavetableReader*) signal;
+    if (self->wavetable == NULL) {
+        sig_spec_silenceOutputs(self);
+        return;
+    }
+
     const size_t blockSize = self->signal.audioSettings->blockSize;
     struct sig_Buffer* wavetable = self->wavetable;
     const float* SIG_RESTRICT phase = FLOAT_ARRAY(self->inputs.phase);
@@ -4096,37 +4179,54 @@ void sig_dsp_WavetableReader_generate(void* signal) {
 
 void sig_dsp_WavetableReader_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableReader* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
+
+static const struct sig_spec_Port sig_dsp_WavetableBankReader_inputs[] = {
+    sig_spec_INPUT(sig_dsp_WavetableBankReader, phase, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankReader, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankReader, tableIndex, 0.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankReader, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_WavetableBankReader, add, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_WavetableBankReader_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_WavetableBankReader, main)
+};
+
+const struct sig_spec_Signal sig_dsp_WavetableBankReader_spec = {
+    .name = "sig.dsp.wavetableBankReader",
+    .size = sizeof(struct sig_dsp_WavetableBankReader),
+    .inputs = sig_dsp_WavetableBankReader_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankReader_inputs),
+    .outputs = sig_dsp_WavetableBankReader_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankReader_outputs),
+    .init = sig_dsp_WavetableBankReader_init,
+    .generate = sig_dsp_WavetableBankReader_generate
+};
 
 struct sig_dsp_WavetableBankReader* sig_dsp_WavetableBankReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_WavetableBankReader* self = sig_MALLOC(allocator,
-        struct sig_dsp_WavetableBankReader);
-    sig_dsp_WavetableBankReader_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_WavetableBankReader_spec, NULL);
 }
 
-void sig_dsp_WavetableBankReader_init(struct sig_dsp_WavetableBankReader* self,
+void sig_dsp_WavetableBankReader_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_WavetableBankReader_generate);
+    struct sig_dsp_WavetableBankReader* self =
+        (struct sig_dsp_WavetableBankReader*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_WavetableBankReader_spec);
     self->wavetables = NULL;
-
-    sig_CONNECT_TO_SILENCE(self, phase, context);
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_SILENCE(self, tableIndex, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
 }
 
 void sig_dsp_WavetableBankReader_generate(void* signal) {
     struct sig_dsp_WavetableBankReader* self =
         (struct sig_dsp_WavetableBankReader*) signal;
+    if (self->wavetables == NULL) {
+        sig_spec_silenceOutputs(self);
+        return;
+    }
+
     const size_t blockSize = self->signal.audioSettings->blockSize;
     struct sig_WavetableBank* wavetables = self->wavetables;
     const float numTables = (float) wavetables->length;
@@ -4150,45 +4250,64 @@ void sig_dsp_WavetableBankReader_generate(void* signal) {
 
 void sig_dsp_WavetableBankReader_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableBankReader* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
+
+static const struct sig_spec_Port
+    sig_dsp_AdditiveWavetableBankReader_inputs[] = {
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankReader, phase, 0.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankReader, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankReader, tableIndex, 0.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankReader, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_AdditiveWavetableBankReader, add, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_AdditiveWavetableBankReader, peakRelease, 0.0f)
+};
+
+static const struct sig_spec_Port
+    sig_dsp_AdditiveWavetableBankReader_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_AdditiveWavetableBankReader, main)
+};
+
+const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankReader_spec = {
+    .name = "sig.dsp.additiveWavetableBankReader",
+    .size = sizeof(struct sig_dsp_AdditiveWavetableBankReader),
+    .inputs = sig_dsp_AdditiveWavetableBankReader_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_AdditiveWavetableBankReader_inputs),
+    .outputs = sig_dsp_AdditiveWavetableBankReader_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(
+        sig_dsp_AdditiveWavetableBankReader_outputs),
+    .init = sig_dsp_AdditiveWavetableBankReader_init,
+    .generate = sig_dsp_AdditiveWavetableBankReader_generate
+};
 
 struct sig_dsp_AdditiveWavetableBankReader*
-    sig_dsp_AdditiveWavetableBankReader_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_AdditiveWavetableBankReader* self = sig_MALLOC(allocator,
-        struct sig_dsp_AdditiveWavetableBankReader);
-    sig_dsp_AdditiveWavetableBankReader_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    sig_dsp_AdditiveWavetableBankReader_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_AdditiveWavetableBankReader_spec, NULL);
 }
 
-void sig_dsp_AdditiveWavetableBankReader_init(
-    struct sig_dsp_AdditiveWavetableBankReader* self,
+void sig_dsp_AdditiveWavetableBankReader_init(void* signal,
     struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context,
-        *sig_dsp_AdditiveWavetableBankReader_generate);
+    struct sig_dsp_AdditiveWavetableBankReader* self =
+        (struct sig_dsp_AdditiveWavetableBankReader*) signal;
+    sig_spec_initSignal(self, context,
+        &sig_dsp_AdditiveWavetableBankReader_spec);
     self->wavetables = NULL;
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
-    self->parameters.peakRelease = 0.0f;
     sig_osc_PeakFrequency_init(&self->peakFrequency);
     self->previousPeakRelease = 0.0f;
     self->levelFrequency = 0.0f;
-
-    sig_CONNECT_TO_SILENCE(self, phase, context);
-    sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
-    sig_CONNECT_TO_SILENCE(self, tableIndex, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
 }
 
 void sig_dsp_AdditiveWavetableBankReader_generate(void* signal) {
     struct sig_dsp_AdditiveWavetableBankReader* self =
         (struct sig_dsp_AdditiveWavetableBankReader*) signal;
+    if (self->wavetables == NULL) {
+        sig_spec_silenceOutputs(self);
+        return;
+    }
+
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
     const float peakRelease = self->parameters.peakRelease;
@@ -4235,9 +4354,7 @@ void sig_dsp_AdditiveWavetableBankReader_generate(void* signal) {
 void sig_dsp_AdditiveWavetableBankReader_destroy(
     struct sig_Allocator* allocator,
     struct sig_dsp_AdditiveWavetableBankReader* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -5552,29 +5669,46 @@ void sig_dsp_List_Outputs_destroyAudioBlocks(
     sig_AudioBlock_destroy(allocator, outputs->length);
 }
 
-struct sig_dsp_List* sig_dsp_List_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_List* self = sig_MALLOC(allocator, struct sig_dsp_List);
-    sig_dsp_List_init(self, context);
-    sig_dsp_List_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+static const struct sig_spec_Port sig_dsp_List_inputs[] = {
+    sig_spec_INPUT(sig_dsp_List, index, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_List, wrap, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_List, normalizeIndex, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_List, interpolate, 0.0f)
+};
 
-    return self;
+static const struct sig_spec_Port sig_dsp_List_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_List, main),
+    sig_spec_OUTPUT(sig_dsp_List, index),
+    sig_spec_OUTPUT(sig_dsp_List, length)
+};
+
+const struct sig_spec_Signal sig_dsp_List_spec = {
+    .name = "sig.dsp.list",
+    .size = sizeof(struct sig_dsp_List),
+    .inputs = sig_dsp_List_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_List_inputs),
+    .outputs = sig_dsp_List_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_List_outputs),
+    .init = sig_dsp_List_init,
+    .generate = sig_dsp_List_generate
+};
+
+struct sig_dsp_List* sig_dsp_List_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context, &sig_dsp_List_spec, NULL);
 }
 
-void sig_dsp_List_init(struct sig_dsp_List* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_List_generate);
-    self->parameters.wrap = 1.0f;
-    self->parameters.normalizeIndex = 1.0f;
-    self->parameters.interpolate = 0.0f;
-    sig_CONNECT_TO_SILENCE(self, index, context);
+void sig_dsp_List_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_List* self = (struct sig_dsp_List*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_List_spec);
+    self->list = NULL;
 }
 
 extern inline float sig_dsp_List_constrain(bool shouldWrap,
     float index, float lastIndex, float listLength) {
-    if (shouldWrap) {
+    if (lastIndex <= 0.0f) {
+        index = 0.0f;
+    } else if (shouldWrap) {
         while (index < 0.0f) {
             index = listLength + index;
         }
@@ -5647,9 +5781,7 @@ void sig_dsp_List_generate(void* signal) {
 
 void sig_dsp_List_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_List* self) {
-    sig_dsp_List_Outputs_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -5668,39 +5800,54 @@ void sig_dsp_Sequencer_Outputs_destroyAudioBlocks(
     sig_AudioBlock_destroy(allocator, outputs->index);
 }
 
+static const struct sig_spec_Port sig_dsp_Sequencer_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Sequencer, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_Sequencer, add, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Sequencer, loop, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_Sequencer, resetOnNext, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Sequencer, holdLastValue, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Sequencer_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Sequencer, main),
+    sig_spec_OUTPUT(sig_dsp_Sequencer, index)
+};
+
+const struct sig_spec_Signal sig_dsp_Sequencer_spec = {
+    .name = "sig.dsp.sequencer",
+    .size = sizeof(struct sig_dsp_Sequencer),
+    .inputs = sig_dsp_Sequencer_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Sequencer_inputs),
+    .outputs = sig_dsp_Sequencer_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Sequencer_outputs),
+    .init = sig_dsp_Sequencer_init,
+    .generate = sig_dsp_Sequencer_generate
+};
+
 struct sig_dsp_Sequencer* sig_dsp_Sequencer_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_Sequencer* self = sig_MALLOC(allocator,
-        struct sig_dsp_Sequencer);
-
-    sig_dsp_Sequencer_init(self, context);
-    sig_dsp_Sequencer_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_Sequencer_spec, NULL);
 }
 
-void sig_dsp_Sequencer_init(struct sig_dsp_Sequencer* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Sequencer_generate);
-    self->parameters.loop = 1.0f;
-    self->parameters.resetOnNext = 0.0f;
-    self->parameters.holdLastValue = 0.0f;
+void sig_dsp_Sequencer_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Sequencer* self = (struct sig_dsp_Sequencer*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Sequencer_spec);
+    self->durations = NULL;
+    self->values = NULL;
     self->samplesRemaining = 0;
     self->stepIndex = -1;
     self->lastValue = 0.0f;
-
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
 }
 
 extern inline float sig_dsp_Sequencer_startStage(
     struct sig_dsp_Sequencer* self) {
     float duration = FLOAT_ARRAY(self->durations->samples)[self->stepIndex];
-    self->samplesRemaining = (size_t) floor(duration *
+    float numSamples = floorf(duration *
         self->signal.audioSettings->sampleRate);
-    self->samplesRemaining--;
+    // Every stage lasts for at least one sample, which is output now.
+    self->samplesRemaining = numSamples > 1.0f ?
+        (size_t) numSamples - 1 : 0;
 
     return self->parameters.resetOnNext ?
         0.0f : FLOAT_ARRAY(self->values->samples)[self->stepIndex];
@@ -5713,8 +5860,8 @@ void sig_dsp_Sequencer_generate(void* signal) {
     struct sig_Buffer* durations = self->durations;
     struct sig_Buffer* values = self->values;
     const size_t blockSize = self->signal.audioSettings->blockSize;
-    const size_t valuesLength = values->length;
-    const size_t durationsLength = durations->length;
+    const size_t valuesLength = values != NULL ? values->length : 0;
+    const size_t durationsLength = durations != NULL ? durations->length : 0;
     const bool hasValidSequence = valuesLength == durationsLength &&
         durationsLength > 0 && valuesLength > 0;
     float* SIG_RESTRICT mainOut = FLOAT_ARRAY(self->outputs.main);
@@ -5746,17 +5893,15 @@ void sig_dsp_Sequencer_generate(void* signal) {
             }
         }
 
-        mainOut[i] = self->lastValue = sample *
-            mul[i] + add[i];
+        self->lastValue = sample;
+        mainOut[i] = sample * mul[i] + add[i];
         indexOut[i] = (float) self->stepIndex;
     }
 }
 
 void sig_dsp_Sequencer_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Sequencer* self) {
-    sig_dsp_Sequencer_Outputs_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -6651,53 +6796,46 @@ void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_Chorus_Outputs_newAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings,
-    struct sig_dsp_Chorus_Outputs* outputs) {
-    outputs->main = sig_AudioBlock_newSilent(allocator, audioSettings);
-    outputs->modulator = sig_AudioBlock_newSilent(allocator, audioSettings);
-}
+static const struct sig_spec_Port sig_dsp_Chorus_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Chorus, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Chorus, delayTime, 0.0f),
+    sig_spec_INPUT(sig_dsp_Chorus, speed, 1.0f),
+    sig_spec_INPUT(sig_dsp_Chorus, width, 0.0f),
+    sig_spec_INPUT(sig_dsp_Chorus, feedbackGain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Chorus, feedforwardGain, 1.0f),
+    sig_spec_INPUT(sig_dsp_Chorus, blend, 1.0f)
+};
 
-void sig_dsp_Chorus_Outputs_destroyAudioBlocks(
-    struct sig_Allocator* allocator,
-    struct sig_dsp_Chorus_Outputs* outputs) {
-    sig_AudioBlock_destroy(allocator, outputs->main);
-    sig_AudioBlock_destroy(allocator, outputs->modulator);
-}
+static const struct sig_spec_Port sig_dsp_Chorus_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Chorus, main),
+    sig_spec_OUTPUT(sig_dsp_Chorus, modulator)
+};
+
+const struct sig_spec_Signal sig_dsp_Chorus_spec = {
+    .name = "sig.dsp.chorus",
+    .size = sizeof(struct sig_dsp_Chorus),
+    .inputs = sig_dsp_Chorus_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Chorus_inputs),
+    .outputs = sig_dsp_Chorus_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Chorus_outputs),
+    .init = sig_dsp_Chorus_init,
+    .generate = sig_dsp_Chorus_generate
+};
 
 struct sig_dsp_Chorus* sig_dsp_Chorus_new(
-    struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_Chorus* self = sig_MALLOC(allocator,
-        struct sig_dsp_Chorus);
-     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-
-    sig_dsp_Chorus_init(self, context);
-    sig_dsp_Chorus_Outputs_newAudioBlocks(allocator, context->audioSettings,
-        &self->outputs);
-
-    return self;
+    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Chorus_spec, NULL);
 }
 
-void sig_dsp_Chorus_init(struct sig_dsp_Chorus* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Chorus_generate);
-
+void sig_dsp_Chorus_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Chorus_spec);
+    // TODO: Improve buffer management throughout Signaletic.
+    self->delayLine = context->oneSampleDelayLine;
     sig_osc_FastLFSine_init(&self->modulator,
         self->signal.audioSettings->sampleRate);
-
     self->previousFixedOutput = 0.0f;
     self->previousModulatedOutput = 0.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, delayTime, context);
-    sig_CONNECT_TO_SILENCE(self, speed, context);
-    sig_CONNECT_TO_SILENCE(self, width, context);
-    sig_CONNECT_TO_SILENCE(self, feedbackGain, context);
-    sig_CONNECT_TO_SILENCE(self, feedforwardGain, context);
-    sig_CONNECT_TO_SILENCE(self, blend, context);
 }
 
 void sig_dsp_Chorus_generate(void* signal) {
@@ -6705,6 +6843,7 @@ void sig_dsp_Chorus_generate(void* signal) {
 
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
+    const float sampleDuration = 1.0f / sampleRate;
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
     float* SIG_RESTRICT modulatorOut = FLOAT_ARRAY(self->outputs.modulator);
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
@@ -6739,13 +6878,18 @@ void sig_dsp_Chorus_generate(void* signal) {
             source, delayTime, sampleRate,
             previousFixedOutput);
         previousFixedOutput = fixedRead;
+
         float toWrite = source - (fixedRead * feedbackGain);
         sig_DelayLine_write(self->delayLine, toWrite);
 
+        // The modulator can sweep the delay time through zero, so the current
+        // sample is written before this read. Every delay is therefore one
+        // sample further back in the delay line.
         float modulatedDelayTime = modulator.sinZ * width + delayTime;
-        float modulatedRead = sig_DelayLine_allpassReadAtTime(self->delayLine,
-            source, modulatedDelayTime, sampleRate,
-            previousModulatedOutput);
+        float modulatedRead = modulatedDelayTime <= 0.0f ? toWrite :
+            sig_DelayLine_allpassReadAtTime(self->delayLine, toWrite,
+                modulatedDelayTime + sampleDuration, sampleRate,
+                previousModulatedOutput);
         previousModulatedOutput = modulatedRead;
         float feedforwardSample = modulatedRead * feedforwardGain;
         float output = (toWrite * blend) + feedforwardSample;
@@ -6764,8 +6908,7 @@ void sig_dsp_Chorus_generate(void* signal) {
 void sig_dsp_Chorus_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Chorus* self) {
     // Don't destroy the delay line; it isn't owned.
-    sig_dsp_Chorus_Outputs_destroyAudioBlocks(allocator, &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 

@@ -44,6 +44,14 @@ function newBlock(value) {
     return sig.AudioBlock_newWithValue(allocator, audioSettings, value);
 }
 
+function newBuffer(samples) {
+    const buffer = sig.Buffer_new(allocator, samples.length);
+    Module.HEAPF32.set(samples,
+        buffer.samples / Float32Array.BYTES_PER_ELEMENT);
+
+    return buffer;
+}
+
 // Creates a block with a one-sample pulse at the start of each period.
 function newPulseBlock(period) {
     const block = newBlock(0);
@@ -394,6 +402,94 @@ test("Comb is created from its specification", () => {
 
     assert.equal(firstSample(comb.outputs.main), 0);
     assert.equal(lastSample(comb.outputs.main), 6);
+});
+
+const wavetableCases = [
+    {name: "WavetableOscillator", member: "wavetable"},
+    {name: "WavetableReader", member: "wavetable"},
+    {name: "WavetableBankOscillator", member: "wavetables"},
+    {name: "WavetableBankReader", member: "wavetables"},
+    {name: "AdditiveWavetableBankOscillator", member: "wavetables"},
+    {name: "AdditiveWavetableBankReader", member: "wavetables"}
+];
+
+function newWavetables(name) {
+    if (name.startsWith("Additive")) {
+        return sig.AdditiveWavetableBank_new(allocator,
+            sig.STANDARD_WAVEFORMS(0), 1, 6, 256, 20, 20000,
+            Module.sig_HarmonicTaper_NONE, status);
+    }
+
+    const wavetable = newBuffer(Array.from({length: 256},
+        (_, i) => Math.sin(2 * Math.PI * i / 256)));
+    if (!name.includes("Bank")) {
+        return wavetable;
+    }
+
+    // The bank contains an array of pointers to its wavetables.
+    const waves = sig.samples_new(allocator, 1);
+    new Uint32Array(Module.HEAPF32.buffer, waves, 1)[0] =
+        Module.getPointer(wavetable);
+    const bank = sig.WavetableBank_new(allocator, 1, 1);
+    sig.WavetableBank_init(bank, waves, 1);
+
+    return bank;
+}
+
+for (const {name, member} of wavetableCases) {
+    test(`${name} is created from its specification`, () => {
+        const signal = newSignalAndAssertSuccess(sig.dsp[`${name}_spec`](),
+            Module[`sig_dsp_${name}`]);
+        signal.inputs.phaseOffset = newBlock(0.25);
+        signal.inputs.mul = newBlock(2);
+        signal.inputs.add = newBlock(3);
+
+        generate(signal);
+        assert.equal(firstSample(signal.outputs.main), 0);
+
+        signal[member] = newWavetables(name);
+        generate(signal);
+        const difference = firstSample(signal.outputs.main) - 5;
+        assert.ok(Math.abs(difference) < 0.0001, `off by ${difference}`);
+    });
+}
+
+test("List is created from its specification", () => {
+    const list = newSignalAndAssertSuccess(sig.dsp.List_spec(),
+        Module.sig_dsp_List);
+    list.list = newBuffer([10, 20, 30]);
+    list.inputs.index = newBlock(0.5);
+
+    generate(list);
+
+    assert.equal(firstSample(list.outputs.main), 20);
+    assert.equal(firstSample(list.outputs.index), 1);
+    assert.equal(firstSample(list.outputs.length), 3);
+});
+
+test("Sequencer is created from its specification", () => {
+    const sequencer = newSignalAndAssertSuccess(sig.dsp.Sequencer_spec(),
+        Module.sig_dsp_Sequencer);
+    sequencer.durations = newBuffer([24 / audioSettings.sampleRate, 1]);
+    sequencer.values = newBuffer([10, 20]);
+
+    generate(sequencer);
+
+    assert.equal(firstSample(sequencer.outputs.main), 10);
+    assert.equal(lastSample(sequencer.outputs.main), 20);
+    assert.equal(lastSample(sequencer.outputs.index), 1);
+});
+
+test("Chorus is created from its specification", () => {
+    const chorus = newSignalAndAssertSuccess(sig.dsp.Chorus_spec(),
+        Module.sig_dsp_Chorus);
+    chorus.inputs.source = newBlock(0.15);
+
+    generate(chorus);
+
+    // The source and its undelayed copy are mixed, and then soft clipped.
+    const difference = lastSample(chorus.outputs.main) - 0.0997;
+    assert.ok(Math.abs(difference) < 0.0002, `off by ${difference}`);
 });
 
 test("Signals created from specifications are connected by name", () => {

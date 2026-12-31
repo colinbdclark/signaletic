@@ -1295,6 +1295,7 @@ interface Signals {
     void LFTriangle_generate(any signal);
     void LFTriangle_destroy(sig_Allocator allocator, sig_dsp_Oscillator signal);
 
+    [Const] sig_spec_Signal WavetableOscillator_spec();
     void WaveOscillator_init(sig_dsp_WavetableOscillator signal,
         sig_SignalContext context);
     sig_dsp_WavetableOscillator WaveOscillator_new(sig_Allocator allocator,
@@ -1303,6 +1304,7 @@ interface Signals {
     void WaveOscillator_destroy(sig_Allocator allocator,
         sig_dsp_WavetableOscillator signal);
 
+    [Const] sig_spec_Signal WavetableBankOscillator_spec();
     void WavetableBankOscillator_init(sig_dsp_WavetableBankOscillator signal,
         sig_SignalContext context);
     sig_dsp_WavetableBankOscillator WavetableBankOscillator_new(
@@ -1311,6 +1313,7 @@ interface Signals {
     void WavetableBankOscillator_destroy(sig_Allocator allocator,
         sig_dsp_WavetableBankOscillator signal);
 
+    [Const] sig_spec_Signal AdditiveWavetableBankOscillator_spec();
     void AdditiveWavetableBankOscillator_init(
         sig_dsp_AdditiveWavetableBankOscillator signal,
         sig_SignalContext context);
@@ -1337,6 +1340,7 @@ interface Signals {
     void RatioPhasor_destroy(sig_Allocator allocator,
         sig_dsp_RatioPhasor signal);
 
+    [Const] sig_spec_Signal WavetableReader_spec();
     void WavetableReader_init(sig_dsp_WavetableReader signal,
         sig_SignalContext context);
     sig_dsp_WavetableReader WavetableReader_new(sig_Allocator allocator,
@@ -1345,6 +1349,7 @@ interface Signals {
     void WavetableReader_destroy(sig_Allocator allocator,
         sig_dsp_WavetableReader signal);
 
+    [Const] sig_spec_Signal WavetableBankReader_spec();
     void WavetableBankReader_init(sig_dsp_WavetableBankReader signal,
         sig_SignalContext context);
     sig_dsp_WavetableBankReader WavetableBankReader_new(
@@ -1353,6 +1358,7 @@ interface Signals {
     void WavetableBankReader_destroy(sig_Allocator allocator,
         sig_dsp_WavetableBankReader signal);
 
+    [Const] sig_spec_Signal AdditiveWavetableBankReader_spec();
     void AdditiveWavetableBankReader_init(
         sig_dsp_AdditiveWavetableBankReader signal,
         sig_SignalContext context);
@@ -1492,6 +1498,7 @@ interface Signals {
         sig_AudioSettings audioSettings, sig_dsp_List_Outputs outputs);
     void List_Outputs_destroyAudioBlocks(sig_Allocator allocator,
         sig_dsp_List_Outputs outputs);
+    [Const] sig_spec_Signal List_spec();
     sig_dsp_List List_new(sig_Allocator allocator, sig_SignalContext context);
     void List_init(sig_dsp_List signal, sig_SignalContext context);
     float List_constrain(boolean shouldWrap, float index,
@@ -1504,6 +1511,7 @@ interface Signals {
         sig_AudioSettings audioSettings, sig_dsp_Sequencer_Outputs outputs);
     void Sequencer_Outputs_destroyAudioBlocks(sig_Allocator allocator,
         sig_dsp_Sequencer_Outputs outputs);
+    [Const] sig_spec_Signal Sequencer_spec();
     sig_dsp_Sequencer Sequencer_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Sequencer_init(sig_dsp_Sequencer signal,sig_SignalContext context);
@@ -1616,6 +1624,7 @@ interface Signals {
     void Allpass_generate(any signal);
     void Allpass_destroy(sig_Allocator allocator, sig_dsp_Allpass signal);
 
+    [Const] sig_spec_Signal Chorus_spec();
     sig_dsp_Chorus Chorus_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Chorus_init(sig_dsp_Chorus signal, sig_SignalContext context);

@@ -500,6 +500,10 @@ public:
         return sig_dsp_LFTriangle_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* WavetableOscillator_spec() {
+        return &sig_dsp_WavetableOscillator_spec;
+    }
+
     void WaveOscillator_init(struct sig_dsp_WavetableOscillator* self,
         struct sig_SignalContext* context) {
         sig_dsp_WavetableOscillator_init(self, context);
@@ -517,6 +521,10 @@ public:
     void WaveOscillator_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_WavetableOscillator* self) {
         sig_dsp_WavetableOscillator_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* WavetableBankOscillator_spec() {
+        return &sig_dsp_WavetableBankOscillator_spec;
     }
 
     void WavetableBankOscillator_init(
@@ -537,6 +545,10 @@ public:
     void WavetableBankOscillator_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_WavetableBankOscillator* self) {
         sig_dsp_WavetableBankOscillator_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* AdditiveWavetableBankOscillator_spec() {
+        return &sig_dsp_AdditiveWavetableBankOscillator_spec;
     }
 
     void AdditiveWavetableBankOscillator_init(
@@ -608,6 +620,10 @@ public:
         sig_dsp_RatioPhasor_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* WavetableReader_spec() {
+        return &sig_dsp_WavetableReader_spec;
+    }
+
     void WavetableReader_init(struct sig_dsp_WavetableReader* self,
         struct sig_SignalContext* context) {
         sig_dsp_WavetableReader_init(self, context);
@@ -627,6 +643,10 @@ public:
         sig_dsp_WavetableReader_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* WavetableBankReader_spec() {
+        return &sig_dsp_WavetableBankReader_spec;
+    }
+
     void WavetableBankReader_init(struct sig_dsp_WavetableBankReader* self,
         struct sig_SignalContext* context) {
         sig_dsp_WavetableBankReader_init(self, context);
@@ -644,6 +664,10 @@ public:
     void WavetableBankReader_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_WavetableBankReader* self) {
         sig_dsp_WavetableBankReader_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* AdditiveWavetableBankReader_spec() {
+        return &sig_dsp_AdditiveWavetableBankReader_spec;
     }
 
     void AdditiveWavetableBankReader_init(
@@ -1116,6 +1140,10 @@ public:
         sig_dsp_List_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
+    const struct sig_spec_Signal* List_spec() {
+        return &sig_dsp_List_spec;
+    }
+
     struct sig_dsp_List* List_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1151,6 +1179,10 @@ public:
     void Sequencer_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
         struct sig_dsp_Sequencer_Outputs* outputs) {
         sig_dsp_Sequencer_Outputs_destroyAudioBlocks(allocator, outputs);
+    }
+
+    const struct sig_spec_Signal* Sequencer_spec() {
+        return &sig_dsp_Sequencer_spec;
     }
 
     struct sig_dsp_Sequencer* Sequencer_new(struct sig_Allocator* allocator,
@@ -1464,6 +1496,10 @@ public:
     void Allpass_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Allpass* self) {
         return sig_dsp_Allpass_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* Chorus_spec() {
+        return &sig_dsp_Chorus_spec;
     }
 
     struct sig_dsp_Chorus* Chorus_new(

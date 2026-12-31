@@ -4062,16 +4062,35 @@ void sig_dsp_LFTriangle_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator* self);
 
 
+/**
+ * @brief An oscillator that reads a wavetable.
+ *
+ * Inputs:
+ *  - frequency: the oscillator's frequency
+ *  - phaseOffset: the phase offset in cycles
+ *  - mul: the gain applied to the output
+ *  - add: the offset added to the output
+ */
 struct sig_dsp_WavetableOscillator {
     struct sig_dsp_Signal signal;
     struct sig_dsp_Oscillator_Inputs inputs;
     struct sig_dsp_Oscillator_Outputs outputs;
     struct sig_osc_Wavetable state;
 
+    /**
+     * @brief The wavetable to read.
+     *
+     * If it is NULL, the Signal is silent.
+     */
     struct sig_Buffer* wavetable;
 };
 
-void sig_dsp_WavetableOscillator_init(struct sig_dsp_WavetableOscillator* self,
+/**
+ * @brief The specification of sig_dsp_WavetableOscillator.
+ */
+extern const struct sig_spec_Signal sig_dsp_WavetableOscillator_spec;
+
+void sig_dsp_WavetableOscillator_init(void* signal,
     struct sig_SignalContext* context);
 struct sig_dsp_WavetableOscillator* sig_dsp_WavetableOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
@@ -4087,15 +4106,34 @@ struct sig_dsp_WavetableBankOscillator_Inputs {
     float_array_ptr tableIndex;
 };
 
+/**
+ * @brief An oscillator that crossfades between wavetables in a bank.
+ *
+ * Inputs:
+ *  - frequency: the oscillator's frequency
+ *  - phaseOffset: the phase offset in cycles
+ *  - mul: the gain applied to the output
+ *  - add: the offset added to the output
+ *  - tableIndex: the table to read, in cycles of the bank
+ */
 struct sig_dsp_WavetableBankOscillator {
     struct sig_dsp_Signal signal;
     struct sig_dsp_WavetableBankOscillator_Inputs inputs;
     struct sig_dsp_Oscillator_Outputs outputs;
     struct sig_osc_WavetableBank state;
+
+    /**
+     * @brief A bank of wavetables to read.
+     */
     struct sig_WavetableBank* wavetables;
 };
 
-void sig_dsp_WavetableBankOscillator_init(struct sig_dsp_WavetableBankOscillator* self,
+/**
+ * @brief The specification of sig_dsp_WavetableBankOscillator.
+ */
+extern const struct sig_spec_Signal sig_dsp_WavetableBankOscillator_spec;
+
+void sig_dsp_WavetableBankOscillator_init(void* signal,
     struct sig_SignalContext* context);
 struct sig_dsp_WavetableBankOscillator* sig_dsp_WavetableBankOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
@@ -4137,14 +4175,17 @@ struct sig_dsp_AdditiveWavetableBankOscillator {
 
     /**
      * @brief The additive wavetable bank to read from.
-     *
-     * Must be set before any samples are generated.
      */
     struct sig_AdditiveWavetableBank* wavetables;
 };
 
-void sig_dsp_AdditiveWavetableBankOscillator_init(
-    struct sig_dsp_AdditiveWavetableBankOscillator* self,
+/**
+ * @brief The specification of sig_dsp_AdditiveWavetableBankOscillator.
+ */
+extern const struct sig_spec_Signal
+    sig_dsp_AdditiveWavetableBankOscillator_spec;
+
+void sig_dsp_AdditiveWavetableBankOscillator_init(void* signal,
     struct sig_SignalContext* context);
 struct sig_dsp_AdditiveWavetableBankOscillator*
     sig_dsp_AdditiveWavetableBankOscillator_new(
@@ -4427,18 +4468,22 @@ struct sig_dsp_WavetableReader {
     /**
      * @brief The wavetable to read.
      *
-     * Must be set before any samples are generated.
      */
     struct sig_Buffer* wavetable;
 };
 
 /**
+ * @brief The specification of sig_dsp_WavetableReader.
+ */
+extern const struct sig_spec_Signal sig_dsp_WavetableReader_spec;
+
+/**
  * @brief Initialises a wavetable reader Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_WavetableReader_init(struct sig_dsp_WavetableReader* self,
+void sig_dsp_WavetableReader_init(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -4524,18 +4569,23 @@ struct sig_dsp_WavetableBankReader {
     /**
      * @brief The bank of wavetables to read.
      *
-     * Must be set before any samples are generated.
+     * If it is NULL, the Signal is silent.
      */
     struct sig_WavetableBank* wavetables;
 };
 
 /**
+ * @brief The specification of sig_dsp_WavetableBankReader.
+ */
+extern const struct sig_spec_Signal sig_dsp_WavetableBankReader_spec;
+
+/**
  * @brief Initialises a wavetable bank reader Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_WavetableBankReader_init(struct sig_dsp_WavetableBankReader* self,
+void sig_dsp_WavetableBankReader_init(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -4637,19 +4687,23 @@ struct sig_dsp_AdditiveWavetableBankReader {
     /**
      * @brief The additive wavetable bank to read.
      *
-     * Must be set before any samples are generated.
+     * If it is NULL, the Signal is silent.
      */
     struct sig_AdditiveWavetableBank* wavetables;
 };
 
 /**
+ * @brief The specification of sig_dsp_AdditiveWavetableBankReader.
+ */
+extern const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankReader_spec;
+
+/**
  * @brief Initialises an additive wavetable bank reader Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_AdditiveWavetableBankReader_init(
-    struct sig_dsp_AdditiveWavetableBankReader* self,
+void sig_dsp_AdditiveWavetableBankReader_init(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -5519,8 +5573,21 @@ struct sig_dsp_List_Inputs {
 };
 
 struct sig_dsp_List_Outputs {
+    /**
+     * @brief The item at the current index.
+     */
     float_array_ptr main;
+
+    /**
+     * @brief The current index.
+     *
+     * -1.0 if the list is empty.
+     */
     float_array_ptr index;
+
+    /**
+     * @brief The number of items in the list.
+     */
     float_array_ptr length;
 };
 
@@ -5533,23 +5600,54 @@ void sig_dsp_List_Outputs_destroyAudioBlocks(struct sig_Allocator* allocator,
 
 
 struct sig_dsp_List_Parameters {
+    /**
+     * @brief Whether an out of range index should wrap around.
+     *
+     * The index is clamped if this is 0.0. Defaults to 1.0.
+     */
     float wrap;
+
+    /**
+     * @brief Whether the index input should be normalized.
+     *
+     * Defaults to 1.0.
+     */
     float normalizeIndex;
+
+    /**
+     * @brief Whether to interpolate between items.
+     *
+     * Defaults to 0.0.
+     */
     float interpolate;
 };
 
+/**
+ * @brief Reads items from a list.
+ *
+ * Inputs:
+ *  - index: the item to read
+ */
 struct sig_dsp_List {
     struct sig_dsp_Signal signal;
     struct sig_dsp_List_Inputs inputs;
     struct sig_dsp_List_Parameters parameters;
     struct sig_dsp_List_Outputs outputs;
+
+    /**
+     * @brief The list to read.
+     */
     struct sig_Buffer* list;
 };
 
+/**
+ * @brief The specification of sig_dsp_List.
+ */
+extern const struct sig_spec_Signal sig_dsp_List_spec;
+
 struct sig_dsp_List* sig_dsp_List_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_List_init(struct sig_dsp_List* self,
-    struct sig_SignalContext* context);
+void sig_dsp_List_init(void* signal, struct sig_SignalContext* context);
 float sig_dsp_List_constrain(bool shouldWrap, float index,
     float lastIndex, float listLength);
 void sig_dsp_List_generate(void* signal);
@@ -5583,50 +5681,66 @@ void sig_dsp_Sequencer_Outputs_destroyAudioBlocks(
     struct sig_dsp_Sequencer_Outputs* outputs);
 
 struct sig_dsp_Sequencer_Parameters {
+    /**
+     * @brief Whether the sequence starts again after it ends.
+     *
+     * Defaults to 1.0.
+     */
     float loop;
+
+    /**
+     * @brief Whether the value is 0.0 for the first sample of each stage.
+     *
+     * Defaults to 0.0.
+     */
     float resetOnNext;
+
+    /**
+     * @brief Whether the last value continues after the sequence ends.
+     *
+     * If this is 0.0, the value is 0.0 instead. Defaults to 0.0.
+     */
     float holdLastValue;
 };
 
 /**
- * Sequencer outputs a sequence of values
- * for the specified durations.
+ * @brief Outputs a sequence of values for durations.
  *
- * When the resetOnNext parameter is set,
- * the sequencer will reset its value to 0.0 for one sample
- * prior to moving to the next duration.
- * This is useful for sequencing envelope gates, for example.
- *
- * Members:
- *     durations: an array of durations (in seconds) to hold each value
- *     values: an array of values to output
- *
- * Parameters:
- *     loop: if > 0, the sequencer will loop back
- *       to the first stage when it reaches the end;
- *       defaults to 0.
- *     resetOnNext: when high, output 0.0 prior to moving
- *       to the next sequencer stage
- *     holdLastValue: when high, the last value of the
- *       will continue to be output after the
- *       sequence has completed.
+ * Inputs:
+ *  - mul: the gain applied to the output
+ *  - add: the offset added to the output
  */
 struct sig_dsp_Sequencer {
     struct sig_dsp_Signal signal;
     struct sig_dsp_Sequencer_Inputs inputs;
     struct sig_dsp_Sequencer_Parameters parameters;
     struct sig_dsp_Sequencer_Outputs outputs;
+
+    /**
+     * @brief The duration of each stage in seconds.
+     *
+     * A stage is always at least one sample long. The length of durations
+     * and values must be the same.
+     */
     struct sig_Buffer* durations;
+
+    /**
+     * @brief The value of each stage.
+     */
     struct sig_Buffer* values;
     size_t samplesRemaining;
     int32_t stepIndex;
     float lastValue;
 };
 
+/**
+ * @brief The specification of sig_dsp_Sequencer.
+ */
+extern const struct sig_spec_Signal sig_dsp_Sequencer_spec;
+
 struct sig_dsp_Sequencer* sig_dsp_Sequencer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Sequencer_init(struct sig_dsp_Sequencer* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Sequencer_init(void* signal, struct sig_SignalContext* context);
 float sig_dsp_Sequencer_startStage(struct sig_dsp_Sequencer* self);
 void sig_dsp_Sequencer_generate(void* signal);
 void sig_dsp_Sequencer_destroy(struct sig_Allocator* allocator,
@@ -6250,20 +6364,67 @@ void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
 
 
 struct sig_dsp_Chorus_Inputs {
+    /**
+     * @brief The signal to process.
+     */
     float_array_ptr source;
+
+    /**
+     * @brief The delay time at the centre of the modulation, in seconds.
+     */
     float_array_ptr delayTime;
+
+    /**
+     * @brief The frequency of the modulation.
+     *
+     * Defaults to 1 Hz.
+     */
     float_array_ptr speed;
+
+    /**
+     * @brief The largest change that modulation can make to the delay time,
+     * in seconds.
+     */
     float_array_ptr width;
+
+    /**
+     * @brief The gain of the feedback, which is subtracted from the source.
+     */
     float_array_ptr feedbackGain;
+
+    /**
+     * @brief The gain of the modulated delay.
+     *
+     * Defaults to 1.0.
+     */
     float_array_ptr feedforwardGain;
+
+    /**
+     * @brief The gain of the source and its feedback.
+     *
+     * Defaults to 1.0.
+     */
     float_array_ptr blend;
 };
 
 struct sig_dsp_Chorus_Outputs {
+    /**
+     * @brief The processed signal.
+     */
     float_array_ptr main;
+
+    /**
+     * @brief The delay time modulator.
+     */
     float_array_ptr modulator;
 };
 
+/**
+ * @brief A chorus, flanger, and vibrato effect.
+ *
+ * Mixes the source with a modulated delay and soft clips a third of the sum.
+ * From Jon Dattorro, "Effect Design, Part 2: Delay-Line Modulation and Chorus."
+ */
 struct sig_dsp_Chorus {
     struct sig_dsp_Signal signal;
     struct sig_dsp_Chorus_Inputs inputs;
@@ -6275,10 +6436,14 @@ struct sig_dsp_Chorus {
     float previousModulatedOutput;
 };
 
+/**
+ * @brief The specification of sig_dsp_Chorus.
+ */
+extern const struct sig_spec_Signal sig_dsp_Chorus_spec;
+
 struct sig_dsp_Chorus* sig_dsp_Chorus_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Chorus_init(struct sig_dsp_Chorus* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Chorus_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Chorus_generate(void* signal);
 void sig_dsp_Chorus_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Chorus* self);
