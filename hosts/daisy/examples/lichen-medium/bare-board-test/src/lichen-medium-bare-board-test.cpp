@@ -64,12 +64,12 @@ void buildSignalGraph(struct sig_Allocator* allocator,
 
     harmonizer = sig_dsp_LFTriangle_new(allocator, context);
     sig_List_append(signals, harmonizer, status);
-    harmonizer->inputs.freq = harmonizerFreqScale->outputs.main;
+    harmonizer->inputs.frequency = harmonizerFreqScale->outputs.main;
     harmonizer->inputs.mul = buttonValue->outputs.main;
 
     sine = sig_dsp_SineOscillator_new(allocator, context);
     sig_List_append(signals, sine, status);
-    sine->inputs.freq = freq->outputs.main;
+    sine->inputs.frequency = freq->outputs.main;
 
     mixer = sig_dsp_Add_new(allocator, context);
     sig_List_append(signals, mixer, status);

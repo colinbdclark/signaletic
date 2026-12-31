@@ -100,7 +100,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     osc = sig_dsp_SineOscillator_new(&allocator, context);
     sig_List_append(&signals, osc, status);
-    osc->inputs.freq = frequency->outputs.main;
+    osc->inputs.frequency = frequency->outputs.main;
 
     /** Gain **/
     // The Daisy Seed's output circuit clips as it approaches full gain.

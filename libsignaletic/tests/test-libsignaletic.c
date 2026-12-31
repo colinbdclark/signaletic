@@ -1835,7 +1835,7 @@ void test_sig_dsp_AdditiveWavetableBankOscillator(void) {
     struct sig_dsp_AdditiveWavetableBankOscillator* osc =
         sig_dsp_AdditiveWavetableBankOscillator_new(&allocator, context);
     osc->wavetables = bank;
-    osc->inputs.freq = sig_AudioBlock_newWithValue(&allocator,
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, frequency);
     osc->inputs.mul = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 0.5f);
@@ -2195,7 +2195,7 @@ void createOscInputs(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator* osc,
     float freq, float phaseOffset, float mul, float add) {
 
-    osc->inputs.freq = sig_AudioBlock_newWithValue(allocator,
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(allocator,
         osc->signal.audioSettings, freq);
     osc->inputs.phaseOffset = sig_AudioBlock_newWithValue(allocator,
         osc->signal.audioSettings, phaseOffset);
@@ -2207,7 +2207,7 @@ void createOscInputs(struct sig_Allocator* allocator,
 
 void destroyOscInputs(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator_Inputs* sineInputs) {
-    allocator->impl->free(allocator, sineInputs->freq);
+    allocator->impl->free(allocator, sineInputs->frequency);
     allocator->impl->free(allocator, sineInputs->phaseOffset);
     allocator->impl->free(allocator, sineInputs->mul);
     allocator->impl->free(allocator, sineInputs->add);
@@ -2394,22 +2394,23 @@ void test_sig_dsp_Dust(void) {
     sig_dsp_Dust_destroy(&allocator, dust);
 }
 
-void test_sig_dsp_Dust_unconnectedDensityIsSilent(void) {
+void test_sig_dsp_Dust_new_generatesOneImpulsePerSecond(void) {
     struct sig_dsp_Dust* dust = sig_dsp_Dust_new(&allocator, context);
-    const float duration = 10.0f;
+    const float duration = 100.0f;
     const size_t numBlocks = (size_t) (duration * audioSettings->sampleRate /
         audioSettings->blockSize);
 
     sig_randf_seed(1);
-    float peak = 0.0f;
+    size_t numImpulses = 0;
     for (size_t block = 0; block < numBlocks; block++) {
         dust->signal.generate(dust);
         for (size_t i = 0; i < audioSettings->blockSize; i++) {
-            peak = sig_fmaxf(peak, FLOAT_ARRAY(dust->outputs.main)[i]);
+            numImpulses += FLOAT_ARRAY(dust->outputs.main)[i] > 0.0f;
         }
     }
 
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, peak);
+    // The impulses are random, so their number is only close to 100.
+    TEST_ASSERT_INT_WITHIN(30, 100, numImpulses);
 }
 
 void test_sig_dsp_Dust_becomesSilentAtZeroDensity(void) {
@@ -3102,7 +3103,7 @@ void test_sig_dsp_DCBlock_AC(void) {
     // Test a signal at > 5Hz. It should pass through unattenuated.
     struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(
         &allocator, context);
-    sine->inputs.freq = sig_AudioBlock_newWithValue(&allocator,
+    sine->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 10.0f);
     dcBlock->inputs.source = sine->outputs.main;
 
@@ -3378,7 +3379,7 @@ void test_sig_dsp_SVF_resonance(void) {
     // A higher resonance produces a louder output.
     struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(
         &allocator, context);
-    sine->inputs.freq = sig_AudioBlock_newWithValue(&allocator,
+    sine->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 1000.0f);
 
     struct sig_dsp_SVF* damped = newSVF(1000.0f, 0.0f);
@@ -3415,7 +3416,7 @@ void test_sig_dsp_SVF_resonance(void) {
 void test_sig_dsp_SVF_highResonanceIsStable(void) {
     struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(
         &allocator, context);
-    sine->inputs.freq = sig_AudioBlock_newWithValue(&allocator,
+    sine->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 1000.0f);
 
     struct sig_dsp_SVF* svf = newSVF(1000.0f, 0.99f);
@@ -3443,7 +3444,7 @@ void test_sig_dsp_SVF_highResonanceIsStable(void) {
 void test_sig_dsp_SVF_maxResonanceIsStable(void) {
     struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(
         &allocator, context);
-    sine->inputs.freq = sig_AudioBlock_newWithValue(&allocator,
+    sine->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 1000.0f);
 
     struct sig_dsp_SVF* svf = newSVF(1000.0f, 1.0f);
@@ -3539,7 +3540,7 @@ void test_sig_dsp_Ladder_outputs(void) {
 
     struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(
         &allocator, context);
-    sine->inputs.freq = sig_AudioBlock_newWithValue(&allocator,
+    sine->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 1000.0f);
     ladder->inputs.source = sine->outputs.main;
 
@@ -4291,6 +4292,28 @@ void test_sig_dsp_RatioPhasor_limitsFrequency(void) {
 
     sig_dsp_RatioPhasor_destroy(&allocator, phasor);
     sig_dsp_Phasor_destroy(&allocator, reference);
+}
+
+void test_sig_dsp_RatioPhasor_limitsToHalfSampleRateByDefault(void) {
+    struct sig_dsp_Phasor* reference = sig_dsp_Phasor_new(&allocator,
+        context);
+    reference->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 100.0f);
+    struct sig_dsp_RatioPhasor* phasor = sig_dsp_RatioPhasor_new(&allocator,
+        context);
+    phasor->inputs.reference = reference->outputs.main;
+    phasor->inputs.numerator = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 16736.0f);
+
+    reference->signal.generate(reference);
+    phasor->signal.generate(phasor);
+
+    // Without a limit, the phasor would run at about 1.7 MHz.
+    for (size_t i = 1; i < audioSettings->blockSize; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(0.00001f, 0.5f,
+            phaseDistance(FLOAT_ARRAY(phasor->outputs.main)[i - 1],
+                FLOAT_ARRAY(phasor->outputs.main)[i]));
+    }
 }
 
 void test_sig_dsp_WavetableReader(void) {
@@ -6809,6 +6832,82 @@ void test_sig_spec_newSignal_setsDefaults(void) {
     testAssertBlockContainsValueOnly(2.25f, amplifier->outputs.main);
 }
 
+const struct sig_spec_Signal* const librarySpecs[] = {
+    &sig_dsp_Value_spec,
+    &sig_dsp_Abs_spec,
+    &sig_dsp_Clamp_spec,
+    &sig_dsp_Detent_spec,
+    &sig_dsp_ScaleOffset_spec,
+    &sig_dsp_Sine_spec,
+    &sig_dsp_Add_spec,
+    &sig_dsp_Sub_spec,
+    &sig_dsp_Mul_spec,
+    &sig_dsp_Div_spec,
+    &sig_dsp_Invert_spec,
+    &sig_dsp_Accumulate_spec,
+    &sig_dsp_GatedTimer_spec,
+    &sig_dsp_TimedTriggerCounter_spec,
+    &sig_dsp_ToggleGate_spec,
+    &sig_dsp_SineOscillator_spec,
+    &sig_dsp_FastLFSineOscillator_spec,
+    &sig_dsp_LFTriangle_spec,
+    &sig_dsp_Phasor_spec,
+    &sig_dsp_RatioPhasor_spec,
+    &sig_dsp_Smooth_spec,
+    &sig_dsp_DCBlock_spec,
+    &sig_dsp_EMA_spec,
+    &sig_dsp_OnePoleLowPass_spec,
+    &sig_dsp_OnePoleHighPass_spec,
+    &sig_dsp_Tanh_spec,
+    &sig_dsp_SoftClip_spec,
+    &sig_dsp_Dust_spec,
+    &sig_dsp_TimedGate_spec,
+    &sig_dsp_ClockSource_spec,
+    &sig_dsp_ClockDetector_spec,
+    &sig_dsp_ClockPhasor_spec,
+    &sig_dsp_LinearToFreq_spec,
+    &sig_dsp_Branch_spec,
+    &sig_dsp_LinearMap_spec,
+    &sig_dsp_Ladder_spec,
+    &sig_dsp_TiltEQ_spec,
+    &sig_dsp_SVF_spec,
+    &sig_dsp_SVFLowPass_spec,
+    &sig_dsp_Delay_spec,
+    &sig_dsp_DelayTap_spec,
+    &sig_dsp_DelayWrite_spec,
+    &sig_dsp_Comb_spec,
+    &sig_dsp_Allpass_spec,
+    &sig_dsp_LinearXFade_spec,
+    &sig_dsp_Calibrator_spec,
+    &sig_dsp_SineWavefolder_spec,
+    &sig_dsp_NoiseGate_spec
+};
+
+void test_sig_spec_newSignal_setsDefaultsOfEveryType(void) {
+    const size_t numSpecs = sizeof(librarySpecs) / sizeof(librarySpecs[0]);
+
+    for (size_t i = 0; i < numSpecs; i++) {
+        const struct sig_spec_Signal* spec = librarySpecs[i];
+        void* signal = sig_spec_newSignal(&allocator, context, spec, NULL);
+
+        for (size_t j = 0; j < spec->numInputs; j++) {
+            const struct sig_spec_Port* input = &spec->inputs[j];
+            void* member = (char*) signal + input->offset;
+            float* value = input->rate == SIG_SPEC_PORT_RATE_CONTROL ?
+                (float*) member :
+                FLOAT_ARRAY(*((float_array_ptr*) member));
+
+            char message[128];
+            snprintf(message, sizeof(message), "%s %s", spec->name,
+                input->name);
+            TEST_ASSERT_EQUAL_FLOAT_MESSAGE(input->defaultValue, value[0],
+                message);
+        }
+
+        sig_spec_destroySignal(&allocator, signal);
+    }
+}
+
 void test_sig_spec_destroySignal_freesSignalAndOutputs(void) {
     struct sig_Status status;
     countingAllocator_reset(0);
@@ -7105,6 +7204,13 @@ void test_sig_dsp_Mul_multipliesEachSample(void) {
     testAssertBlockRepeatsPattern(expected, mul->outputs.main);
 }
 
+void test_sig_dsp_Mul_unconnectedRightDoesNotScale(void) {
+    struct sig_dsp_BinaryOp* mul = sig_dsp_Mul_new(&allocator, context);
+    connectValueAndAssertSuccess(3.0f, mul, "left");
+    mul->signal.generate(mul);
+    testAssertBlockContainsValueOnly(3.0f, mul->outputs.main);
+}
+
 void test_sig_dsp_Div(void) {
     const float left[4] = {1.0f, -2.0f, 0.5f, 3.0f};
     const float right[4] = {2.0f, 0.5f, -0.5f, 4.0f};
@@ -7116,6 +7222,13 @@ void test_sig_dsp_Div(void) {
     div->signal.generate(div);
 
     testAssertBlockRepeatsPattern(expected, div->outputs.main);
+}
+
+void test_sig_dsp_Div_unconnectedRightDoesNotScale(void) {
+    struct sig_dsp_BinaryOp* div = sig_dsp_Div_new(&allocator, context);
+    connectValueAndAssertSuccess(3.0f, div, "left");
+    div->signal.generate(div);
+    testAssertBlockContainsValueOnly(3.0f, div->outputs.main);
 }
 
 void test_sig_dsp_BinaryOp_unconnectedInputsAreSilent(void) {
@@ -7151,9 +7264,9 @@ void test_sig_dsp_Invert_unconnectedSourceIsSilent(void) {
     testAssertBlockContainsValueOnly(0.0f, invert->outputs.main);
 }
 
-void test_sig_dsp_Detent_new_passesSourceThrough(void) {
-    const float source[4] = {0.995f, 1.5f, -2.008f, 1.0f};
-    const float expected[4] = {0.995f, 1.5f, -2.008f, 1.0f};
+void test_sig_dsp_Detent_new_snapsWithinOneHundredth(void) {
+    const float source[4] = {0.995f, 1.5f, -2.008f, 0.02f};
+    const float expected[4] = {1.0f, 1.5f, -2.0f, 0.02f};
     struct sig_dsp_Detent* detent = sig_dsp_Detent_new(&allocator, context);
     detent->inputs.source = newPatternBlock(source);
 
@@ -7163,13 +7276,13 @@ void test_sig_dsp_Detent_new_passesSourceThrough(void) {
 }
 
 void test_sig_dsp_Detent_changesTolerance(void) {
-    const float source[4] = {0.995f, 1.5f, -2.008f, 0.02f};
-    const float expected[4] = {1.0f, 1.5f, -2.0f, 0.02f};
+    const float source[4] = {0.95f, 1.5f, -2.08f, 0.2f};
+    const float expected[4] = {1.0f, 1.5f, -2.0f, 0.2f};
     struct sig_dsp_Detent* detent = sig_dsp_Detent_new(&allocator, context);
     detent->inputs.source = newPatternBlock(source);
     detent->signal.generate(detent);
 
-    detent->parameters.tolerance = 0.01f;
+    detent->parameters.tolerance = 0.1f;
     detent->signal.generate(detent);
 
     testAssertBlockRepeatsPattern(expected, detent->outputs.main);
@@ -7183,20 +7296,19 @@ void test_sig_dsp_Detent_unconnectedSourceIsSilent(void) {
     testAssertBlockContainsValueOnly(0.0f, detent->outputs.main);
 }
 
-void test_sig_dsp_LinearMap_new_mapsBipolarRangeToFiveVolts(void) {
+void test_sig_dsp_LinearMap_new_passesBipolarRangeThrough(void) {
     const float source[4] = {-1.0f, 0.0f, 0.5f, 1.0f};
-    const float expected[4] = {-5.0f, 0.0f, 2.5f, 5.0f};
     struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
     map->inputs.source = newPatternBlock(source);
 
     map->signal.generate(map);
 
-    testAssertBlockRepeatsPattern(expected, map->outputs.main);
+    testAssertBlockRepeatsPattern(source, map->outputs.main);
 }
 
 void test_sig_dsp_LinearMap_clampsToSourceRange(void) {
     const float source[4] = {-2.0f, -1.0f, 1.0f, 2.0f};
-    const float expected[4] = {-5.0f, -5.0f, 5.0f, 5.0f};
+    const float expected[4] = {-1.0f, -1.0f, 1.0f, 1.0f};
     struct sig_dsp_LinearMap* map = sig_dsp_LinearMap_new(&allocator, context);
     map->inputs.source = newPatternBlock(source);
 
@@ -7422,16 +7534,15 @@ void test_sig_dsp_SineWavefolder_unconnectedSourceIsSilent(void) {
     testAssertBlockContainsValueOnly(0.0f, folder->outputs.main);
 }
 
-void test_sig_dsp_SineWavefolder_unconnectedGainDoesNotFold(void) {
+void test_sig_dsp_SineWavefolder_new_foldsAtUnityGain(void) {
     struct sig_dsp_SineWavefolder* folder = sig_dsp_SineWavefolder_new(
         &allocator, context);
-    folder->inputs.source = sig_AudioBlock_newWithValue(&allocator,
-        audioSettings, 0.5f);
-    folder->inputs.factor = context->unity->outputs.main;
+    connectValueAndAssertSuccess(0.5f, folder, "source");
+    connectValueAndAssertSuccess(sig_PI, folder, "factor");
 
     folder->signal.generate(folder);
 
-    testAssertBlockContainsValueOnly(0.5f, folder->outputs.main);
+    testAssertBlockContainsValueOnly(1.5f, folder->outputs.main);
 }
 
 void test_sig_dsp_SineWavefolder_unconnectedFactorDoesNotFold(void) {
@@ -7776,10 +7887,10 @@ void test_sig_dsp_Accumulate(void) {
     accumulate->inputs.source = newPatternBlock(source);
 
     accumulate->signal.generate(accumulate);
-    testAssertBlockContainsValueOnly(1.5f, accumulate->outputs.main);
+    testAssertBlockContainsValueOnly(0.5f, accumulate->outputs.main);
 
     accumulate->signal.generate(accumulate);
-    testAssertBlockContainsValueOnly(2.0f, accumulate->outputs.main);
+    testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
 }
 
 void test_sig_dsp_Accumulate_startsAtAccumulatorStart(void) {
@@ -7801,6 +7912,7 @@ void test_sig_dsp_Accumulate_resets(void) {
         context);
     accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 0.5f);
+    accumulate->parameters.accumulatorStart = 1.0f;
     accumulate->signal.generate(accumulate);
 
     accumulate->inputs.reset = context->unity->outputs.main;
@@ -7815,6 +7927,7 @@ void test_sig_dsp_Accumulate_resets(void) {
 void test_sig_dsp_Accumulate_wraps(void) {
     struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
         context);
+    accumulate->parameters.accumulatorStart = 1.0f;
     accumulate->parameters.wrap = 1.0f;
     accumulate->parameters.maxValue = 2.0f;
 
@@ -7831,12 +7944,11 @@ void test_sig_dsp_Accumulate_wraps(void) {
     testAssertBlockContainsValueOnly(2.0f, accumulate->outputs.main);
 }
 
-void test_sig_dsp_Accumulate_new_wrapsAtOne(void) {
+void test_sig_dsp_Accumulate_new_wrapsBetweenZeroAndOne(void) {
     struct sig_dsp_Accumulate* accumulate = sig_dsp_Accumulate_new(&allocator,
         context);
     accumulate->inputs.source = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 0.75f);
-    accumulate->parameters.accumulatorStart = 0.0f;
     accumulate->parameters.wrap = 1.0f;
 
     accumulate->signal.generate(accumulate);
@@ -7852,7 +7964,7 @@ void test_sig_dsp_Accumulate_unconnectedInputsAreSilent(void) {
 
     accumulate->signal.generate(accumulate);
 
-    testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
+    testAssertBlockContainsValueOnly(0.0f, accumulate->outputs.main);
 }
 
 void test_sig_dsp_DCBlock_stepResponse(void) {
@@ -8564,6 +8676,455 @@ void test_sig_dsp_Comb_filterKeepsLevelOfConstantSource(void) {
         FLOAT_ARRAY(comb->outputs.main)[0]);
 }
 
+// A full scale signal at 0 Hz.
+const float lowestFrequency[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+
+// A full scale signal at half the sample rate, ending on a positive sample.
+const float highestFrequency[4] = {-1.0f, 1.0f, -1.0f, 1.0f};
+
+struct sig_dsp_TiltEQ* newTiltEQ(float gain) {
+    struct sig_dsp_TiltEQ* eq = sig_dsp_TiltEQ_new(&allocator, context);
+    eq->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 20.0f);
+    eq->inputs.gain = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        gain);
+
+    return eq;
+}
+
+// Asserts the equalizer's level after its output has settled.
+void generateAndAssertTiltEQLevel(float expected, float gain,
+    const float source[4]) {
+    struct sig_dsp_TiltEQ* eq = newTiltEQ(gain);
+    eq->inputs.source = newPatternBlock(source);
+    for (size_t i = 0; i < 200; i++) {
+        eq->signal.generate(eq);
+    }
+
+    TEST_ASSERT_FLOAT_WITHIN(0.003f, expected,
+        FLOAT_ARRAY(eq->outputs.main)[audioSettings->blockSize - 1]);
+}
+
+void test_sig_dsp_Value_writesOutputAfterInit(void) {
+    struct sig_dsp_Value* value = sig_dsp_Value_new(&allocator, context);
+    value->signal.generate(value);
+    sig_fillWithSilence(value->outputs.main, audioSettings->blockSize);
+
+    sig_dsp_Value_init(value, context);
+    value->signal.generate(value);
+
+    testAssertBlockContainsValueOnly(1.0f, value->outputs.main);
+}
+
+void test_sig_dsp_LFTriangle(void) {
+    struct sig_dsp_Oscillator* triangle = sig_dsp_LFTriangle_new(&allocator,
+        context);
+    createOscInputs(&allocator, triangle, 1000.0f, 0.0f, 1.0f, 0.0f);
+
+    triangle->signal.generate(triangle);
+
+    // Each cycle is 48 samples long.
+    float_array_ptr out = triangle->outputs.main;
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, FLOAT_ARRAY(out)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.5f, FLOAT_ARRAY(out)[6]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, FLOAT_ARRAY(out)[12]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, -1.0f, FLOAT_ARRAY(out)[24]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, FLOAT_ARRAY(out)[36]);
+}
+
+void test_sig_dsp_LFTriangle_continuesAcrossBlocks(void) {
+    struct sig_dsp_Oscillator* triangle = sig_dsp_LFTriangle_new(&allocator,
+        context);
+    createOscInputs(&allocator, triangle, 500.0f, 0.0f, 1.0f, 0.0f);
+
+    // Each block contains half of a cycle.
+    triangle->signal.generate(triangle);
+    triangle->signal.generate(triangle);
+
+    float_array_ptr out = triangle->outputs.main;
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, -1.0f, FLOAT_ARRAY(out)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, FLOAT_ARRAY(out)[24]);
+}
+
+void generateAndAssertEOC(size_t samplesPerCycle, void* signal,
+    float_array_ptr eoc) {
+    const size_t blockSize = audioSettings->blockSize;
+
+    for (size_t block = 0; block < 4; block++) {
+        ((struct sig_dsp_Signal*) signal)->generate(signal);
+        for (size_t i = 0; i < blockSize; i++) {
+            size_t sample = block * blockSize + i;
+            bool startsCycle = sample > 0 && sample % samplesPerCycle == 0;
+            TEST_ASSERT_EQUAL_FLOAT_MESSAGE(startsCycle ? 1.0f : 0.0f,
+                FLOAT_ARRAY(eoc)[i], startsCycle ? "Start" : "Within");
+        }
+    }
+}
+
+void test_sig_osc_Oscillator_accumulatePhase_reportsEndOfCycle(void) {
+    uint32_t phase = 0;
+    const float forward[5] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    for (size_t i = 0; i < 5; i++) {
+        TEST_ASSERT_EQUAL_FLOAT(forward[i],
+            sig_osc_Oscillator_accumulatePhase(&phase, 12000.0f, 48000.0f));
+    }
+
+    // The phase is a quarter of the way through its cycle.
+    const float backward[6] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    for (size_t i = 0; i < 6; i++) {
+        TEST_ASSERT_EQUAL_FLOAT(backward[i],
+            sig_osc_Oscillator_accumulatePhase(&phase, -12000.0f, 48000.0f));
+    }
+}
+
+void test_sig_osc_Oscillator_accumulatePhase_reportsPassingZero(void) {
+    // The phase steps over zero without landing on it.
+    uint32_t phase = 0;
+    const float forward[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+    for (size_t i = 0; i < 4; i++) {
+        TEST_ASSERT_EQUAL_FLOAT(forward[i],
+            sig_osc_Oscillator_accumulatePhase(&phase, 18000.0f, 48000.0f));
+    }
+
+    const float backward[3] = {0.0f, 1.0f, 0.0f};
+    for (size_t i = 0; i < 3; i++) {
+        TEST_ASSERT_EQUAL_FLOAT(backward[i],
+            sig_osc_Oscillator_accumulatePhase(&phase, -18000.0f, 48000.0f));
+    }
+}
+
+void test_sig_osc_Oscillator_accumulatePhase_isSilentWhenStopped(void) {
+    uint32_t phase = 0;
+    TEST_ASSERT_EQUAL_FLOAT(0.0f,
+        sig_osc_Oscillator_accumulatePhase(&phase, 0.0f, 48000.0f));
+
+    sig_osc_Oscillator_accumulatePhase(&phase, 12000.0f, 48000.0f);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f,
+        sig_osc_Oscillator_accumulatePhase(&phase, 0.0f, 48000.0f));
+}
+
+void test_sig_dsp_SineOscillator_eoc(void) {
+    struct sig_dsp_Oscillator* osc = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_SineOscillator_eoc_runningBackward(void) {
+    struct sig_dsp_Oscillator* osc = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, -1500.0f);
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_SineOscillator_eoc_ignoresPhaseOffset(void) {
+    const float phaseOffset[4] = {-2.5f, 0.9f, 0.0f, 1.75f};
+    struct sig_dsp_Oscillator* osc = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    osc->inputs.phaseOffset = newPatternBlock(phaseOffset);
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+void generateAndAssertCyclesPerSecond(size_t expected, void* signal,
+    float_array_ptr eoc) {
+    // The last cycle ends on the first sample of the next second.
+    const size_t numBlocks = (size_t) audioSettings->sampleRate /
+        audioSettings->blockSize + 1;
+    size_t numCycles = 0;
+
+    for (size_t block = 0; block < numBlocks; block++) {
+        ((struct sig_dsp_Signal*) signal)->generate(signal);
+        for (size_t i = 0; i < audioSettings->blockSize; i++) {
+            numCycles += FLOAT_ARRAY(eoc)[i] > 0.0f;
+        }
+    }
+
+    TEST_ASSERT_EQUAL_size_t(expected, numCycles);
+}
+
+void test_sig_dsp_SineOscillator_new_playsConcertA(void) {
+    struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    generateAndAssertCyclesPerSecond(440, sine, sine->outputs.eoc);
+}
+
+void test_sig_dsp_LFTriangle_eoc(void) {
+    struct sig_dsp_Oscillator* osc = sig_dsp_LFTriangle_new(&allocator,
+        context);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_LFTriangle_new_completesOneCyclePerSecond(void) {
+    struct sig_dsp_Oscillator* triangle = sig_dsp_LFTriangle_new(&allocator,
+        context);
+    generateAndAssertCyclesPerSecond(1, triangle, triangle->outputs.eoc);
+}
+
+void test_sig_dsp_WavetableOscillator_eoc(void) {
+    struct sig_dsp_WavetableOscillator* osc =
+        sig_dsp_WavetableOscillator_new(&allocator, context);
+    osc->wavetable = sig_Buffer_new(&allocator, 64);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    osc->inputs.phaseOffset = context->unity->outputs.main;
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_WavetableBankOscillator_eoc(void) {
+    struct sig_dsp_WavetableBankOscillator* osc =
+        sig_dsp_WavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newConstantWavetableBank(4);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    osc->inputs.phaseOffset = context->unity->outputs.main;
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_AdditiveWavetableBankOscillator_eoc(void) {
+    struct sig_dsp_AdditiveWavetableBankOscillator* osc =
+        sig_dsp_AdditiveWavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newStandardWavetableBank(6, 2048, 20.0f, 2000.0f,
+        sig_HarmonicTaper_NONE);
+    osc->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    osc->inputs.phaseOffset = context->unity->outputs.main;
+    generateAndAssertEOC(32, osc, osc->outputs.eoc);
+}
+
+// Creates an FM oscillator whose modulator is an octave above its carrier.
+struct sig_dsp_TwoOpFM* newTwoOpFM(void) {
+    struct sig_dsp_TwoOpFM* fm = sig_dsp_TwoOpFM_new(&allocator, context);
+    fm->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 1500.0f);
+    fm->inputs.ratio = sig_AudioBlock_newWithValue(&allocator, audioSettings,
+        2.0f);
+    fm->inputs.index = context->unity->outputs.main;
+
+    return fm;
+}
+
+void test_sig_dsp_WavetableOscillator_new_playsConcertA(void) {
+    struct sig_dsp_WavetableOscillator* osc =
+        sig_dsp_WavetableOscillator_new(&allocator, context);
+    osc->wavetable = sig_Buffer_new(&allocator, 64);
+    generateAndAssertCyclesPerSecond(440, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_WavetableBankOscillator_new_playsConcertA(void) {
+    struct sig_dsp_WavetableBankOscillator* osc =
+        sig_dsp_WavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newConstantWavetableBank(4);
+    generateAndAssertCyclesPerSecond(440, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_AdditiveWavetableBankOscillator_new_playsConcertA(void) {
+    struct sig_dsp_AdditiveWavetableBankOscillator* osc =
+        sig_dsp_AdditiveWavetableBankOscillator_new(&allocator, context);
+    osc->wavetables = newStandardWavetableBank(6, 2048, 20.0f, 2000.0f,
+        sig_HarmonicTaper_NONE);
+    generateAndAssertCyclesPerSecond(440, osc, osc->outputs.eoc);
+}
+
+void test_sig_dsp_TwoOpFM_eoc(void) {
+    struct sig_dsp_TwoOpFM* carrier = newTwoOpFM();
+    generateAndAssertEOC(32, carrier, carrier->outputs.carrierEOC);
+
+    struct sig_dsp_TwoOpFM* modulator = newTwoOpFM();
+    generateAndAssertEOC(16, modulator, modulator->outputs.modulatorEOC);
+}
+
+void test_sig_dsp_TwoOpFM_new_playsBothOperatorsAtConcertA(void) {
+    struct sig_dsp_TwoOpFM* carrier = sig_dsp_TwoOpFM_new(&allocator, context);
+    generateAndAssertCyclesPerSecond(440, carrier,
+        carrier->outputs.carrierEOC);
+
+    struct sig_dsp_TwoOpFM* modulator = sig_dsp_TwoOpFM_new(&allocator,
+        context);
+    generateAndAssertCyclesPerSecond(440, modulator,
+        modulator->outputs.modulatorEOC);
+}
+
+void test_sig_dsp_FastLFSineOscillator(void) {
+    struct sig_dsp_FastLFSineOscillator* sine =
+        sig_dsp_FastLFSineOscillator_new(&allocator, context);
+    sine->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 10.0f);
+
+    // A quarter of a cycle is 25 blocks long.
+    generateAndAssertLastSample(1.0f, 25, sine, sine->outputs.main);
+    generateAndAssertLastSample(0.0f, 25, sine, sine->outputs.main);
+    generateAndAssertLastSample(-1.0f, 25, sine, sine->outputs.main);
+    generateAndAssertLastSample(0.0f, 25, sine, sine->outputs.main);
+}
+
+void test_sig_dsp_FastLFSineOscillator_new_completesOneCyclePerSecond(void) {
+    struct sig_dsp_FastLFSineOscillator* sine =
+        sig_dsp_FastLFSineOscillator_new(&allocator, context);
+
+    // A quarter of a cycle is 250 blocks long.
+    generateAndAssertLastSample(1.0f, 250, sine, sine->outputs.main);
+    generateAndAssertLastSample(-1.0f, 500, sine, sine->outputs.main);
+}
+
+void test_sig_dsp_Phasor_new_completesOneCyclePerSecond(void) {
+    struct sig_dsp_Phasor* phasor = sig_dsp_Phasor_new(&allocator, context);
+
+    // Half of a cycle is 500 blocks long.
+    generateAndAssertLastSample(0.5f, 500, phasor, phasor->outputs.main);
+}
+
+void test_sig_dsp_TiltEQ_passesSourceAtZeroGain(void) {
+    struct sig_dsp_TiltEQ* eq = newTiltEQ(0.0f);
+    const float pattern[4] = {1.0f, 0.5f, -1.0f, 0.25f};
+    eq->inputs.source = newPatternBlock(pattern);
+
+    eq->signal.generate(eq);
+
+    testAssertBlockRepeatsPattern(pattern, eq->outputs.main);
+}
+
+void test_sig_dsp_TiltEQ_positiveGainBoostsHighs(void) {
+    // The low frequencies are cut by 30 dB, which halves them five times.
+    generateAndAssertTiltEQLevel(0.03125f, 1.0f, lowestFrequency);
+
+    // The high frequencies are boosted by 6 dB, which doubles them.
+    generateAndAssertTiltEQLevel(2.0f, 1.0f, highestFrequency);
+}
+
+void test_sig_dsp_TiltEQ_negativeGainBoostsLows(void) {
+    generateAndAssertTiltEQLevel(2.0f, -1.0f, lowestFrequency);
+    generateAndAssertTiltEQLevel(0.03125f, -1.0f, highestFrequency);
+}
+
+struct sig_dsp_OnePole* newOnePole(const struct sig_spec_Signal* spec,
+    float frequency) {
+    struct sig_dsp_OnePole* filter = sig_spec_newSignal(&allocator, context,
+        spec, NULL);
+    filter->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, frequency);
+
+    return filter;
+}
+
+void test_sig_dsp_OnePoleLowPass(void) {
+    // At this cutoff frequency, the filter's time constant is 10 ms, which is
+    // the time it takes to cover 63.2% of a step.
+    struct sig_dsp_OnePole* filter = newOnePole(&sig_dsp_OnePoleLowPass_spec,
+        15.915494f);
+    filter->inputs.source = context->unity->outputs.main;
+
+    generateAndAssertLastSample(0.632121f, 10, filter, filter->outputs.main);
+    generateAndAssertLastSample(1.0f, 200, filter, filter->outputs.main);
+}
+
+// Filters a sine wave, and asserts the peak level of the output once it has
+// settled. The sine's cycle must be a whole number of samples that divides
+// evenly into a block.
+void generateAndAssertSineLevel(float expected, float frequency,
+    void* filter, float_array_ptr output) {
+    const size_t blockSize = audioSettings->blockSize;
+    const size_t numBlocks = 100;
+
+    // The sine is quiet, so that the Ladder doesn't saturate.
+    const float level = 0.01f;
+    struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(frequency, sine, "frequency");
+    connectValueAndAssertSuccess(level, sine, "mul");
+    connectAndAssertSuccess(sine, "main", filter, "source");
+
+    // The filter settles for the first half of the blocks.
+    float sum = 0.0f;
+    for (size_t block = 0; block < numBlocks * 2; block++) {
+        sine->signal.generate(sine);
+        ((struct sig_dsp_Signal*) filter)->generate(filter);
+        for (size_t i = 0; block >= numBlocks && i < blockSize; i++) {
+            float sample = FLOAT_ARRAY(output)[i] / level;
+            sum += sample * sample;
+        }
+    }
+
+    // The peak is the root mean square level times the square root of 2.
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, expected,
+        sqrtf(2.0f * sum / (float) (numBlocks * blockSize)));
+}
+
+void generateAndAssertOnePoleFollowsFrequency(struct sig_dsp_OnePole* filter) {
+    generateAndAssertSineLevel(0.707f, 1000.0f, filter, filter->outputs.main);
+
+    filter->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
+        audioSettings, 2000.0f);
+    generateAndAssertSineLevel(0.707f, 2000.0f, filter, filter->outputs.main);
+}
+
+void test_sig_dsp_OnePoleLowPass_isThreeDecibelsDownAtCutoff(void) {
+    generateAndAssertOnePoleFollowsFrequency(
+        newOnePole(&sig_dsp_OnePoleLowPass_spec, 1000.0f));
+}
+
+void test_sig_dsp_OnePoleHighPass_isThreeDecibelsDownAtCutoff(void) {
+    generateAndAssertOnePoleFollowsFrequency(
+        newOnePole(&sig_dsp_OnePoleHighPass_spec, 1000.0f));
+}
+
+void test_sig_dsp_OnePoleHighPass_blocksConstantSource(void) {
+    struct sig_dsp_OnePole* filter = newOnePole(&sig_dsp_OnePoleHighPass_spec,
+        1000.0f);
+    filter->inputs.source = newPatternBlock(lowestFrequency);
+    generateAndAssertLastSample(0.0f, 10, filter, filter->outputs.main);
+}
+
+void test_sig_dsp_OnePoleHighPass_passesHighestFrequency(void) {
+    struct sig_dsp_OnePole* filter = newOnePole(&sig_dsp_OnePoleHighPass_spec,
+        5000.0f);
+    filter->inputs.source = newPatternBlock(highestFrequency);
+    generateAndAssertLastSample(1.0f, 10, filter, filter->outputs.main);
+}
+
+void test_sig_dsp_OnePoleLowPass_new_cutsOffAtOneKilohertz(void) {
+    struct sig_dsp_OnePole* filter = sig_dsp_OnePoleLowPass_new(&allocator,
+        context);
+    generateAndAssertSineLevel(0.707f, 1000.0f, filter, filter->outputs.main);
+}
+
+void test_sig_dsp_OnePoleHighPass_new_cutsOffAtOneKilohertz(void) {
+    struct sig_dsp_OnePole* filter = sig_dsp_OnePoleHighPass_new(&allocator,
+        context);
+    generateAndAssertSineLevel(0.707f, 1000.0f, filter, filter->outputs.main);
+}
+
+void test_sig_dsp_SVF_new_cutsOffAtOneKilohertz(void) {
+    // Without resonance, the filter is 6 dB down at its cutoff.
+    struct sig_dsp_SVF* svf = sig_dsp_SVF_new(&allocator, context);
+    generateAndAssertSineLevel(0.5f, 1000.0f, svf, svf->outputs.low);
+}
+
+void test_sig_dsp_SVFLowPass_new_cutsOffAtOneKilohertz(void) {
+    // Without resonance, the filter is 6 dB down at its cutoff.
+    struct sig_dsp_SVFLowPass* svf = sig_dsp_SVFLowPass_new(&allocator,
+        context);
+    generateAndAssertSineLevel(0.5f, 1000.0f, svf, svf->outputs.main);
+}
+
+void test_sig_dsp_Ladder_new_cutsOffAtOneKilohertz(void) {
+    // Without resonance, each of the four poles is 3 dB down at the cutoff.
+    struct sig_dsp_Ladder* ladder = sig_dsp_Ladder_new(&allocator, context);
+    generateAndAssertSineLevel(0.25f, 1000.0f, ladder, ladder->outputs.main);
+}
+
+void test_sig_dsp_TiltEQ_new_boostsBelowOneKilohertz(void) {
+    // A gain of -1.0 doubles frequencies far below the centre frequency.
+    struct sig_dsp_TiltEQ* eq = sig_dsp_TiltEQ_new(&allocator, context);
+    connectValueAndAssertSuccess(-1.0f, eq, "gain");
+    generateAndAssertSineLevel(2.0f, 40.0f, eq, eq->outputs.main);
+}
+
 void test_sig_dsp_Delay_spec(void) {
     struct sig_dsp_Delay* delay = sig_dsp_Delay_new(&allocator, context);
     connectValueAndAssertSuccess(6.0f, delay, "source");
@@ -8654,6 +9215,187 @@ void test_sig_dsp_Allpass_spec(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.625f,
         FLOAT_ARRAY(allpass->outputs.main)[20]);
     TEST_ASSERT_EQUAL_STRING("sig.dsp.allpass", sig_dsp_Allpass_spec.name);
+}
+
+void generateAndAssertOutput(float expected, size_t numBlocks, void* signal,
+    const char* outputName) {
+    struct sig_test_Amplifier* reader = newAmplifier();
+    connectAndAssertSuccess(signal, outputName, reader, "source");
+    generateAndAssertLastSample(expected, numBlocks, signal,
+        reader->inputs.source);
+}
+
+// Starts an oscillator a quarter of the way through its cycle, with an
+// amplitude of 2.0 and an offset of 10.0. Asserts its values a quarter of a
+// cycle apart.
+void generateAndAssertScaledOscillator(struct sig_dsp_Oscillator* oscillator,
+    float expectedFirst, float expectedSecond, float expectedThird) {
+    connectValueAndAssertSuccess(1000.0f, oscillator, "frequency");
+    connectValueAndAssertSuccess(0.25f, oscillator, "phaseOffset");
+    connectValueAndAssertSuccess(2.0f, oscillator, "mul");
+    connectValueAndAssertSuccess(10.0f, oscillator, "add");
+    struct sig_test_Amplifier* reader = newAmplifier();
+    connectAndAssertSuccess(oscillator, "main", reader, "source");
+    connectAndAssertSuccess(oscillator, "eoc", reader, "gain");
+
+    oscillator->signal.generate(oscillator);
+
+    // Each cycle is 48 samples long.
+    float_array_ptr out = reader->inputs.source;
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, expectedFirst, FLOAT_ARRAY(out)[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, expectedSecond, FLOAT_ARRAY(out)[12]);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, expectedThird, FLOAT_ARRAY(out)[24]);
+}
+
+void test_sig_dsp_OnePoleLowPass_spec(void) {
+    struct sig_dsp_OnePole* filter = sig_dsp_OnePoleLowPass_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(6.0f, filter, "source");
+    connectValueAndAssertSuccess(1000.0f, filter, "frequency");
+    generateAndAssertOutput(6.0f, 10, filter, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.onePoleLowPass",
+        sig_dsp_OnePoleLowPass_spec.name);
+}
+
+void test_sig_dsp_OnePoleHighPass_spec(void) {
+    struct sig_dsp_OnePole* filter = sig_dsp_OnePoleHighPass_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(1000.0f, filter, "frequency");
+    filter->inputs.source = newPatternBlock(highestFrequency);
+    generateAndAssertOutput(1.0f, 10, filter, "main");
+
+    connectValueAndAssertSuccess(6.0f, filter, "source");
+    generateAndAssertOutput(0.0f, 10, filter, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.onePoleHighPass",
+        sig_dsp_OnePoleHighPass_spec.name);
+}
+
+void test_sig_dsp_Value_spec(void) {
+    struct sig_dsp_Value* value = sig_dsp_Value_new(&allocator, context);
+    generateAndAssertOutput(1.0f, 1, value, "main");
+
+    setAndAssertSuccess(value, "value", 6.0f);
+    generateAndAssertOutput(6.0f, 1, value, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.value", sig_dsp_Value_spec.name);
+}
+
+void test_sig_dsp_Phasor_spec(void) {
+    struct sig_dsp_Phasor* phasor = sig_dsp_Phasor_new(&allocator, context);
+    connectValueAndAssertSuccess(500.0f, phasor, "frequency");
+
+    // Each block contains half of a cycle, which is 48 of its 96 samples.
+    generateAndAssertOutput(47.0f / 96.0f, 1, phasor, "main");
+    generateAndAssertOutput(95.0f / 96.0f, 1, phasor, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.phasor", sig_dsp_Phasor_spec.name);
+}
+
+void test_sig_dsp_RatioPhasor_spec(void) {
+    struct sig_dsp_Phasor* reference = sig_dsp_Phasor_new(&allocator, context);
+    connectValueAndAssertSuccess(100.0f, reference, "frequency");
+    struct sig_dsp_RatioPhasor* phasor = sig_dsp_RatioPhasor_new(&allocator,
+        context);
+    connectAndAssertSuccess(reference, "main", phasor, "reference");
+    connectValueAndAssertSuccess(3.0f, phasor, "numerator");
+    connectValueAndAssertSuccess(2.0f, phasor, "denominator");
+    connectValueAndAssertSuccess(1.0f, phasor, "octaves");
+    setAndAssertSuccess(phasor, "glide", 0.0f);
+    setAndAssertSuccess(phasor, "maxFrequency", 1000.0f);
+
+    reference->signal.generate(reference);
+
+    // An octave above a ratio of 3:2 is three times as fast.
+    generateAndAssertOutput(3.0f * 47.0f / 480.0f, 1, phasor, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.ratioPhasor",
+        sig_dsp_RatioPhasor_spec.name);
+}
+
+void test_sig_dsp_SineOscillator_spec(void) {
+    struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator,
+        context);
+    generateAndAssertScaledOscillator(sine, 12.0f, 10.0f, 8.0f);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.sineOscillator",
+        sig_dsp_SineOscillator_spec.name);
+}
+
+void test_sig_dsp_LFTriangle_spec(void) {
+    struct sig_dsp_Oscillator* triangle = sig_dsp_LFTriangle_new(&allocator,
+        context);
+    generateAndAssertScaledOscillator(triangle, 10.0f, 8.0f, 10.0f);
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.lfTriangle",
+        sig_dsp_LFTriangle_spec.name);
+}
+
+void test_sig_dsp_FastLFSineOscillator_spec(void) {
+    struct sig_dsp_FastLFSineOscillator* sine =
+        sig_dsp_FastLFSineOscillator_new(&allocator, context);
+    connectValueAndAssertSuccess(10.0f, sine, "frequency");
+    connectValueAndAssertSuccess(2.0f, sine, "mul");
+    connectValueAndAssertSuccess(10.0f, sine, "add");
+
+    // A quarter of a cycle is 25 blocks long.
+    generateAndAssertOutput(12.0f, 25, sine, "main");
+    generateAndAssertOutput(10.0f, 25, sine, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.fastLFSineOscillator",
+        sig_dsp_FastLFSineOscillator_spec.name);
+}
+
+void test_sig_dsp_SVF_spec(void) {
+    struct sig_dsp_SVF* filter = sig_dsp_SVF_new(&allocator, context);
+    connectValueAndAssertSuccess(6.0f, filter, "source");
+    connectValueAndAssertSuccess(1000.0f, filter, "frequency");
+    connectValueAndAssertSuccess(0.5f, filter, "resonance");
+
+    // The source is constant, so it only passes through the low pass response.
+    generateAndAssertOutput(6.0f, 200, filter, "low");
+    generateAndAssertOutput(0.0f, 1, filter, "band");
+    generateAndAssertOutput(0.0f, 1, filter, "high");
+    generateAndAssertOutput(6.0f, 1, filter, "notch");
+    generateAndAssertOutput(-6.0f, 1, filter, "peak");
+    generateAndAssertOutput(6.0f, 1, filter, "all");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.svf", sig_dsp_SVF_spec.name);
+}
+
+void test_sig_dsp_SVFLowPass_spec(void) {
+    struct sig_dsp_SVFLowPass* filter = sig_dsp_SVFLowPass_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(6.0f, filter, "source");
+    connectValueAndAssertSuccess(1000.0f, filter, "frequency");
+    connectValueAndAssertSuccess(0.5f, filter, "resonance");
+
+    generateAndAssertOutput(6.0f, 200, filter, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.svfLowPass",
+        sig_dsp_SVFLowPass_spec.name);
+}
+
+void test_sig_dsp_Ladder_spec(void) {
+    struct sig_dsp_Ladder* ladder = sig_dsp_Ladder_new(&allocator, context);
+    connectValueAndAssertSuccess(0.01f, ladder, "source");
+    connectValueAndAssertSuccess(1000.0f, ladder, "frequency");
+    connectValueAndAssertSuccess(0.0f, ladder, "resonance");
+    setAndAssertSuccess(ladder, "passbandGain", 0.25f);
+
+    // Without resonance, a quiet constant source passes through every pole.
+    generateAndAssertOutput(0.01f, 200, ladder, "main");
+    generateAndAssertOutput(0.01f, 1, ladder, "twoPole");
+    generateAndAssertOutput(0.01f, 1, ladder, "fourPole");
+
+    connectValueAndAssertSuccess(1.0f, ladder, "inputGain");
+    connectValueAndAssertSuccess(2.0f, ladder, "pole1Gain");
+    connectValueAndAssertSuccess(3.0f, ladder, "pole2Gain");
+    connectValueAndAssertSuccess(4.0f, ladder, "pole3Gain");
+    connectValueAndAssertSuccess(5.0f, ladder, "pole4Gain");
+    generateAndAssertOutput(0.15f, 1, ladder, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.ladder", sig_dsp_Ladder_spec.name);
+}
+
+void test_sig_dsp_TiltEQ_spec(void) {
+    struct sig_dsp_TiltEQ* eq = sig_dsp_TiltEQ_new(&allocator, context);
+    connectValueAndAssertSuccess(3.0f, eq, "source");
+    connectValueAndAssertSuccess(1000.0f, eq, "frequency");
+    connectValueAndAssertSuccess(-1.0f, eq, "gain");
+
+    generateAndAssertOutput(6.0f, 200, eq, "main");
+    TEST_ASSERT_EQUAL_STRING("sig.dsp.tiltEQ", sig_dsp_TiltEQ_spec.name);
 }
 
 void test_sig_dsp_ScaleOffset_spec(void) {
@@ -9164,7 +9906,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_SineOscillator_phaseWrapsAt2PI);
     RUN_TEST(test_test_sig_dsp_SineOscillator_isOffset);
     RUN_TEST(test_sig_dsp_Dust);
-    RUN_TEST(test_sig_dsp_Dust_unconnectedDensityIsSilent);
+    RUN_TEST(test_sig_dsp_Dust_new_generatesOneImpulsePerSecond);
     RUN_TEST(test_sig_dsp_Dust_becomesSilentAtZeroDensity);
     RUN_TEST(test_sig_dsp_Dust_changesToBipolar);
     RUN_TEST(test_sig_dsp_Dust_changesToUnipolar);
@@ -9232,6 +9974,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_RatioPhasor);
     RUN_TEST(test_sig_dsp_RatioPhasor_transposesByOctaves);
     RUN_TEST(test_sig_dsp_RatioPhasor_limitsFrequency);
+    RUN_TEST(test_sig_dsp_RatioPhasor_limitsToHalfSampleRateByDefault);
     RUN_TEST(test_sig_dsp_WavetableReader);
     RUN_TEST(test_sig_dsp_AdditiveWavetableBankReader);
     RUN_TEST(test_sig_dsp_AdditiveWavetableBankReader_holdsPeak);
@@ -9296,6 +10039,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_boundarySignals_allocateForBaseBlockSize);
     RUN_TEST(test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent);
     RUN_TEST(test_sig_spec_newSignal_setsDefaults);
+    RUN_TEST(test_sig_spec_newSignal_setsDefaultsOfEveryType);
     RUN_TEST(test_sig_spec_destroySignal_freesSignalAndOutputs);
     RUN_TEST(test_sig_spec_newSignal_reportsFailedAllocations);
     RUN_TEST(test_sig_dsp_Signal_set);
@@ -9317,14 +10061,16 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Add);
     RUN_TEST(test_sig_dsp_Sub);
     RUN_TEST(test_sig_dsp_Mul_multipliesEachSample);
+    RUN_TEST(test_sig_dsp_Mul_unconnectedRightDoesNotScale);
     RUN_TEST(test_sig_dsp_Div);
+    RUN_TEST(test_sig_dsp_Div_unconnectedRightDoesNotScale);
     RUN_TEST(test_sig_dsp_BinaryOp_unconnectedInputsAreSilent);
     RUN_TEST(test_sig_dsp_Invert);
     RUN_TEST(test_sig_dsp_Invert_unconnectedSourceIsSilent);
-    RUN_TEST(test_sig_dsp_Detent_new_passesSourceThrough);
+    RUN_TEST(test_sig_dsp_Detent_new_snapsWithinOneHundredth);
     RUN_TEST(test_sig_dsp_Detent_changesTolerance);
     RUN_TEST(test_sig_dsp_Detent_unconnectedSourceIsSilent);
-    RUN_TEST(test_sig_dsp_LinearMap_new_mapsBipolarRangeToFiveVolts);
+    RUN_TEST(test_sig_dsp_LinearMap_new_passesBipolarRangeThrough);
     RUN_TEST(test_sig_dsp_LinearMap_clampsToSourceRange);
     RUN_TEST(test_sig_dsp_LinearMap_changesRanges);
     RUN_TEST(test_sig_dsp_LinearMap_unconnectedSourceIsSilent);
@@ -9344,7 +10090,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_LinearXFade_unconnectedLeftAndRightAreSilent);
     RUN_TEST(test_sig_dsp_SineWavefolder);
     RUN_TEST(test_sig_dsp_SineWavefolder_unconnectedSourceIsSilent);
-    RUN_TEST(test_sig_dsp_SineWavefolder_unconnectedGainDoesNotFold);
+    RUN_TEST(test_sig_dsp_SineWavefolder_new_foldsAtUnityGain);
     RUN_TEST(test_sig_dsp_SineWavefolder_unconnectedFactorDoesNotFold);
     RUN_TEST(test_sig_dsp_EMA_stepResponse);
     RUN_TEST(test_sig_dsp_EMA_changesAlpha);
@@ -9372,7 +10118,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Accumulate_startsAtAccumulatorStart);
     RUN_TEST(test_sig_dsp_Accumulate_resets);
     RUN_TEST(test_sig_dsp_Accumulate_wraps);
-    RUN_TEST(test_sig_dsp_Accumulate_new_wrapsAtOne);
+    RUN_TEST(test_sig_dsp_Accumulate_new_wrapsBetweenZeroAndOne);
     RUN_TEST(test_sig_dsp_Accumulate_unconnectedInputsAreSilent);
     RUN_TEST(test_sig_dsp_DCBlock_stepResponse);
     RUN_TEST(test_sig_dsp_DCBlock_changesFrequency);
@@ -9421,11 +10167,60 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Comb_impulseResponse);
     RUN_TEST(test_sig_dsp_Comb_filtersOnlyFeedback);
     RUN_TEST(test_sig_dsp_Comb_filterKeepsLevelOfConstantSource);
+    RUN_TEST(test_sig_dsp_Value_writesOutputAfterInit);
+    RUN_TEST(test_sig_dsp_LFTriangle);
+    RUN_TEST(test_sig_dsp_LFTriangle_continuesAcrossBlocks);
+    RUN_TEST(test_sig_osc_Oscillator_accumulatePhase_reportsEndOfCycle);
+    RUN_TEST(test_sig_osc_Oscillator_accumulatePhase_reportsPassingZero);
+    RUN_TEST(test_sig_osc_Oscillator_accumulatePhase_isSilentWhenStopped);
+    RUN_TEST(test_sig_dsp_SineOscillator_eoc);
+    RUN_TEST(test_sig_dsp_SineOscillator_eoc_runningBackward);
+    RUN_TEST(test_sig_dsp_SineOscillator_eoc_ignoresPhaseOffset);
+    RUN_TEST(test_sig_dsp_SineOscillator_new_playsConcertA);
+    RUN_TEST(test_sig_dsp_LFTriangle_eoc);
+    RUN_TEST(test_sig_dsp_LFTriangle_new_completesOneCyclePerSecond);
+    RUN_TEST(test_sig_dsp_WavetableOscillator_eoc);
+    RUN_TEST(test_sig_dsp_WavetableBankOscillator_eoc);
+    RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator_eoc);
+    RUN_TEST(test_sig_dsp_WavetableOscillator_new_playsConcertA);
+    RUN_TEST(test_sig_dsp_WavetableBankOscillator_new_playsConcertA);
+    RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator_new_playsConcertA);
+    RUN_TEST(test_sig_dsp_TwoOpFM_eoc);
+    RUN_TEST(test_sig_dsp_TwoOpFM_new_playsBothOperatorsAtConcertA);
+    RUN_TEST(test_sig_dsp_FastLFSineOscillator);
+    RUN_TEST(test_sig_dsp_FastLFSineOscillator_new_completesOneCyclePerSecond);
+    RUN_TEST(test_sig_dsp_Phasor_new_completesOneCyclePerSecond);
+    RUN_TEST(test_sig_dsp_TiltEQ_passesSourceAtZeroGain);
+    RUN_TEST(test_sig_dsp_TiltEQ_positiveGainBoostsHighs);
+    RUN_TEST(test_sig_dsp_TiltEQ_negativeGainBoostsLows);
+    RUN_TEST(test_sig_dsp_OnePoleLowPass);
+    RUN_TEST(test_sig_dsp_OnePoleLowPass_isThreeDecibelsDownAtCutoff);
+    RUN_TEST(test_sig_dsp_OnePoleHighPass_isThreeDecibelsDownAtCutoff);
+    RUN_TEST(test_sig_dsp_OnePoleHighPass_blocksConstantSource);
+    RUN_TEST(test_sig_dsp_OnePoleHighPass_passesHighestFrequency);
+    RUN_TEST(test_sig_dsp_OnePoleLowPass_new_cutsOffAtOneKilohertz);
+    RUN_TEST(test_sig_dsp_OnePoleHighPass_new_cutsOffAtOneKilohertz);
+    RUN_TEST(test_sig_dsp_SVF_new_cutsOffAtOneKilohertz);
+    RUN_TEST(test_sig_dsp_SVFLowPass_new_cutsOffAtOneKilohertz);
+    RUN_TEST(test_sig_dsp_Ladder_new_cutsOffAtOneKilohertz);
+    RUN_TEST(test_sig_dsp_TiltEQ_new_boostsBelowOneKilohertz);
     RUN_TEST(test_sig_dsp_Delay_spec);
     RUN_TEST(test_sig_dsp_DelayTap_spec);
     RUN_TEST(test_sig_dsp_DelayWrite_spec);
     RUN_TEST(test_sig_dsp_Comb_spec);
     RUN_TEST(test_sig_dsp_Allpass_spec);
+    RUN_TEST(test_sig_dsp_OnePoleLowPass_spec);
+    RUN_TEST(test_sig_dsp_OnePoleHighPass_spec);
+    RUN_TEST(test_sig_dsp_Value_spec);
+    RUN_TEST(test_sig_dsp_Phasor_spec);
+    RUN_TEST(test_sig_dsp_RatioPhasor_spec);
+    RUN_TEST(test_sig_dsp_SineOscillator_spec);
+    RUN_TEST(test_sig_dsp_LFTriangle_spec);
+    RUN_TEST(test_sig_dsp_FastLFSineOscillator_spec);
+    RUN_TEST(test_sig_dsp_SVF_spec);
+    RUN_TEST(test_sig_dsp_SVFLowPass_spec);
+    RUN_TEST(test_sig_dsp_Ladder_spec);
+    RUN_TEST(test_sig_dsp_TiltEQ_spec);
     RUN_TEST(test_sig_dsp_ScaleOffset_spec);
     RUN_TEST(test_sig_dsp_Add_spec);
     RUN_TEST(test_sig_dsp_Sub_spec);

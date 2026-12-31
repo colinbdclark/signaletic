@@ -42,7 +42,7 @@ int main(int argc, char *argv[]) {
         context, 440.0f);
     struct sig_dsp_ConstantValue* amp = sig_dsp_ConstantValue_new(&allocator,
         context, 1.0f);
-    sine->inputs.freq = freq->outputs.main;
+    sine->inputs.frequency = freq->outputs.main;
     sine->inputs.mul = amp->outputs.main;
 
     puts("Sine wave (three blocks): ");

@@ -41,7 +41,7 @@ class SignaleticOscillator extends AudioWorkletProcessor {
 
         /** Carrier **/
         this.carrier = sig.dsp.SineOscillator_new(this.allocator, this.signalContext);
-        this.carrier.inputs.freq = this.freqMod.outputs.main;
+        this.carrier.inputs.frequency = this.freqMod.outputs.main;
         this.carrier.inputs.mul = this.ampMod.outputs.main;
 
         /** Gain **/

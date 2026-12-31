@@ -110,20 +110,24 @@ interface sig_filter_Ladder {
 
 interface sig_osc_Oscillator {
     attribute unsigned long phaseAccumulator;
+    attribute float eoc;
 };
 
 interface sig_osc_Wavetable {
     attribute unsigned long phaseAccumulator;
+    attribute float eoc;
     attribute sig_Buffer wavetable;
 };
 
 interface sig_osc_WavetableBank {
     attribute unsigned long phaseAccumulator;
+    attribute float eoc;
     attribute sig_WavetableBank wavetables;
 };
 
 interface sig_osc_AdditiveWavetableBank {
     attribute unsigned long phaseAccumulator;
+    attribute float eoc;
     attribute sig_AdditiveWavetableBank wavetables;
     attribute float previousFrequency;
     attribute float level;
@@ -167,6 +171,8 @@ interface sig_SignalContext {
     attribute sig_DelayLine oneSampleDelayLine;
     attribute sig_dsp_ConstantValue silence;
     attribute sig_dsp_ConstantValue unity;
+    attribute sig_dsp_ConstantValue oscillatorFrequency;
+    attribute sig_dsp_ConstantValue filterFrequency;
 };
 
 interface sig_Buffer {
@@ -411,7 +417,7 @@ interface sig_dsp_ToggleGate {
 };
 
 interface sig_dsp_Oscillator_Inputs {
-    attribute any freq;
+    attribute any frequency;
     attribute any phaseOffset;
     attribute any mul;
     attribute any add;
@@ -438,7 +444,7 @@ interface sig_dsp_WavetableOscillator {
 };
 
 interface sig_dsp_WavetableBankOscillator_Inputs {
-    attribute any freq;
+    attribute any frequency;
     attribute any phaseOffset;
     attribute any mul;
     attribute any add;
@@ -900,16 +906,6 @@ interface sig_dsp_TwoOpFM {
 
 };
 
-enum sig_dsp_OnePole_Mode {
-    "sig_dsp_OnePole_Mode_HIGH_PASS",
-    "sig_dsp_OnePole_Mode_LOW_PASS",
-    "sig_dsp_OnePole_Mode_NOT_SPECIFIED"
-};
-
-interface sig_dsp_OnePole_Parameters {
-    attribute sig_dsp_OnePole_Mode mode;
-};
-
 interface sig_dsp_OnePole_Inputs {
     attribute any source;
     attribute any frequency;
@@ -918,13 +914,10 @@ interface sig_dsp_OnePole_Inputs {
 interface sig_dsp_OnePole {
     [Value] attribute sig_dsp_Signal signal;
     [Value] attribute sig_dsp_OnePole_Inputs inputs;
-    [Value] attribute sig_dsp_OnePole_Parameters parameters;
     [Value] attribute sig_dsp_Signal_SingleMonoOutput outputs;
-    attribute float b0;
     attribute float a1;
-    attribute sig_dsp_OnePole_Mode previousMode;
     attribute float previousFrequency;
-    attribute float previousSample;
+    attribute float previousLow;
 };
 
 interface sig_dsp_FourPoleFilter_Inputs {
@@ -1163,6 +1156,7 @@ interface Signals {
     void SignalListEvaluator_evaluate(sig_dsp_SignalEvaluator evaluator);
     void SignalListEvaluator_destroy(sig_Allocator allocator, sig_dsp_SignalListEvaluator evaluator);
 
+    [Const] sig_spec_Signal Value_spec();
     sig_dsp_Value Value_new(sig_Allocator allocator, sig_SignalContext context);
     void Value_init(sig_dsp_Value signal, sig_SignalContext context);
     void Value_generate(any signal);
@@ -1285,6 +1279,7 @@ interface Signals {
 
     void Oscillator_destroy(sig_Allocator allocator, sig_dsp_Oscillator signal);
 
+    [Const] sig_spec_Signal SineOscillator_spec();
     void SineOscillator_init(sig_dsp_Oscillator signal,
         sig_SignalContext context);
     sig_dsp_Oscillator SineOscillator_new(sig_Allocator allocator,
@@ -1293,6 +1288,7 @@ interface Signals {
     void SineOscillator_destroy(sig_Allocator allocator,
         sig_dsp_Oscillator signal);
 
+    [Const] sig_spec_Signal LFTriangle_spec();
     void LFTriangle_init(sig_dsp_Oscillator signal, sig_SignalContext context);
     sig_dsp_Oscillator LFTriangle_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1325,12 +1321,14 @@ interface Signals {
     void AdditiveWavetableBankOscillator_destroy(sig_Allocator allocator,
         sig_dsp_AdditiveWavetableBankOscillator signal);
 
+    [Const] sig_spec_Signal Phasor_spec();
     void Phasor_init(sig_dsp_Phasor signal, sig_SignalContext context);
     sig_dsp_Phasor Phasor_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Phasor_generate(any signal);
     void Phasor_destroy(sig_Allocator allocator, sig_dsp_Phasor signal);
 
+    [Const] sig_spec_Signal RatioPhasor_spec();
     void RatioPhasor_init(sig_dsp_RatioPhasor signal,
         sig_SignalContext context);
     sig_dsp_RatioPhasor RatioPhasor_new(sig_Allocator allocator,
@@ -1364,6 +1362,7 @@ interface Signals {
     void AdditiveWavetableBankReader_destroy(sig_Allocator allocator,
         sig_dsp_AdditiveWavetableBankReader signal);
 
+    [Const] sig_spec_Signal FastLFSineOscillator_spec();
     void FastLFSineOscillator_init(sig_dsp_FastLFSineOscillator signal,
         sig_SignalContext context);
     sig_dsp_FastLFSineOscillator FastLFSineOscillator_new(
@@ -1526,13 +1525,22 @@ interface Signals {
     void TwoOpFM_generate(any signal);
     void TwoOpFM_destroy(sig_Allocator allocator, sig_dsp_TwoOpFM signal);
 
-    void OnePole_init(sig_dsp_OnePole signal, sig_SignalContext context);
-    sig_dsp_OnePole OnePole_new(sig_Allocator allocator,
+    [Const] sig_spec_Signal OnePoleLowPass_spec();
+    sig_dsp_OnePole OnePoleLowPass_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void OnePole_recalculateCoefficients(sig_dsp_OnePole signal,
-        float frequency);
-    void OnePole_generate(any signal);
-    void OnePole_destroy(sig_Allocator allocator, sig_dsp_OnePole signal);
+    void OnePoleLowPass_init(sig_dsp_OnePole signal, sig_SignalContext context);
+    void OnePoleLowPass_generate(any signal);
+    void OnePoleLowPass_destroy(sig_Allocator allocator,
+        sig_dsp_OnePole signal);
+
+    [Const] sig_spec_Signal OnePoleHighPass_spec();
+    sig_dsp_OnePole OnePoleHighPass_new(sig_Allocator allocator,
+        sig_SignalContext context);
+    void OnePoleHighPass_init(sig_dsp_OnePole signal,
+        sig_SignalContext context);
+    void OnePoleHighPass_generate(any signal);
+    void OnePoleHighPass_destroy(sig_Allocator allocator,
+        sig_dsp_OnePole signal);
 
     void FourPoleFilter_Outputs_newAudioBlocks(sig_Allocator allocator,
         sig_AudioSettings audioSettings,
@@ -1540,12 +1548,14 @@ interface Signals {
     void FourPoleFilter_Outputs_destroyAudioBlocks(sig_Allocator allocator,
          sig_dsp_FourPoleFilter_Outputs outputs);
 
+    [Const] sig_spec_Signal Ladder_spec();
     sig_dsp_Ladder Ladder_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Ladder_init(sig_dsp_Ladder signal, sig_SignalContext context);
     void Ladder_generate(any signal);
     void Ladder_destroy(sig_Allocator allocator, sig_dsp_Ladder signal);
 
+    [Const] sig_spec_Signal TiltEQ_spec();
     sig_dsp_TiltEQ TiltEQ_new(sig_Allocator allocator,
         sig_SignalContext context);
     void TiltEQ_init(sig_dsp_TiltEQ signal, sig_SignalContext context);
@@ -1557,11 +1567,13 @@ interface Signals {
     void SVF_Outputs_destroyAudioBlocks(sig_Allocator allocator,
         sig_dsp_SVF_Outputs outputs);
 
+    [Const] sig_spec_Signal SVF_spec();
     sig_dsp_SVF SVF_new(sig_Allocator allocator, sig_SignalContext context);
     void SVF_init(sig_dsp_SVF signal, sig_SignalContext context);
     void SVF_generate(any signal);
     void SVF_destroy(sig_Allocator allocator, sig_dsp_SVF signal);
 
+    [Const] sig_spec_Signal SVFLowPass_spec();
     sig_dsp_SVFLowPass SVFLowPass_new(sig_Allocator allocator,
         sig_SignalContext context);
     void SVFLowPass_init(sig_dsp_SVFLowPass signal,
@@ -1722,13 +1734,11 @@ interface Signaletic {
     float filter_mean(any values, unsigned long length);
     float filter_meanExcludeMinMax(any values, unsigned long length);
     float filter_ema(float current, float previous, float a);
-    float filter_onepole(float current, float previous, float b0, float a1);
-    float filter_onepole_HPF_calculateA1(float frequency, float sampleRate);
-    float filter_onepole_HPF_calculateB0(float a1);
-    float filter_onepole_LPF_calculateA1(float frequency, float sampleRate);
-    float filter_onepole_LPF_calculateB0(float a1);
-    float filter_smooth(float current, float previous, float coeff);
-    float filter_smooth_calculateCoefficient(float timeSecs, float sampleRate);
+    float filter_onepole(float current, float previous, float a1);
+    float filter_onepole_highPass(float current, float previousLow, float a1);
+    float filter_onepole_calculateCoefficient(float frequency,
+        float sampleRate);
+    float filter_smooth_calculateCoefficient(float time, float sampleRate);
     float filter_dcBlock(float current, float previousInput,
         float previousOutput, float r);
     float filter_dcBlock_calculateCoefficient(float frequency,
@@ -1808,11 +1818,10 @@ interface Signaletic {
         unsigned long harmonic, unsigned long numHarmonics);
 
     void osc_Oscillator_init(sig_osc_Oscillator oscillator);
-    float osc_Oscillator_eoc(float phase);
     float osc_Oscillator_wrapPhase(float phase);
     float osc_Oscillator_normalizedPhase(unsigned long phaseAccumulator);
     unsigned long osc_Oscillator_phaseIncrement(float cycles);
-    void osc_Oscillator_accumulatePhase(any phaseAccumulator,
+    float osc_Oscillator_accumulatePhase(any phaseAccumulator,
         float frequency, float sampleRate);
 
     void osc_Wavetable_init(sig_osc_Wavetable oscillator,

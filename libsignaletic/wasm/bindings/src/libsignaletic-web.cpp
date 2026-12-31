@@ -55,6 +55,10 @@ public:
         sig_dsp_SignalListEvaluator_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Value_spec() {
+        return &sig_dsp_Value_spec;
+    }
+
     struct sig_dsp_Value* Value_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -449,6 +453,10 @@ public:
         sig_dsp_Oscillator_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* SineOscillator_spec() {
+        return &sig_dsp_SineOscillator_spec;
+    }
+
     struct sig_dsp_Oscillator* SineOscillator_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -467,6 +475,10 @@ public:
     void SineOscillator_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Oscillator* self) {
         return sig_dsp_SineOscillator_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* LFTriangle_spec() {
+        return &sig_dsp_LFTriangle_spec;
     }
 
     struct sig_dsp_Oscillator* LFTriangle_new(struct sig_Allocator* allocator,
@@ -550,6 +562,10 @@ public:
         sig_dsp_AdditiveWavetableBankOscillator_destroy(allocator, self);
     }
 
+    const struct sig_spec_Signal* Phasor_spec() {
+        return &sig_dsp_Phasor_spec;
+    }
+
     void Phasor_init(struct sig_dsp_Phasor* self,
         struct sig_SignalContext* context) {
         sig_dsp_Phasor_init(self, context);
@@ -567,6 +583,10 @@ public:
     void Phasor_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Phasor* self) {
         sig_dsp_Phasor_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* RatioPhasor_spec() {
+        return &sig_dsp_RatioPhasor_spec;
     }
 
     void RatioPhasor_init(struct sig_dsp_RatioPhasor* self,
@@ -645,6 +665,10 @@ public:
     void AdditiveWavetableBankReader_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_AdditiveWavetableBankReader* self) {
         sig_dsp_AdditiveWavetableBankReader_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* FastLFSineOscillator_spec() {
+        return &sig_dsp_FastLFSineOscillator_spec;
     }
 
     void FastLFSineOscillator_init(
@@ -736,28 +760,50 @@ public:
         return sig_dsp_EMA_destroy(allocator, self);
     }
 
-    struct sig_dsp_OnePole* OnePole_new(struct sig_Allocator* allocator,
+    const struct sig_spec_Signal* OnePoleLowPass_spec() {
+        return &sig_dsp_OnePoleLowPass_spec;
+    }
+
+    struct sig_dsp_OnePole* OnePoleLowPass_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
-        return sig_dsp_OnePole_new(allocator, context);
+        return sig_dsp_OnePoleLowPass_new(allocator, context);
     }
 
-    void OnePole_init(struct sig_dsp_OnePole* self,
+    void OnePoleLowPass_init(struct sig_dsp_OnePole* self,
         struct sig_SignalContext* context) {
-        sig_dsp_OnePole_init(self, context);
+        sig_dsp_OnePoleLowPass_init(self, context);
     }
 
-    void OnePole_recalculateCoefficients(struct sig_dsp_OnePole* self,
-        float frequency) {
-        sig_dsp_OnePole_recalculateCoefficients(self, frequency);
+    void OnePoleLowPass_generate(void* signal) {
+        sig_dsp_OnePoleLowPass_generate(signal);
     }
 
-    void OnePole_generate(void* signal) {
-        sig_dsp_OnePole_generate(signal);
-    }
-
-    void OnePole_destroy(struct sig_Allocator* allocator,
+    void OnePoleLowPass_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_OnePole* self) {
-        return sig_dsp_OnePole_destroy(allocator, self);
+        return sig_dsp_OnePoleLowPass_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* OnePoleHighPass_spec() {
+        return &sig_dsp_OnePoleHighPass_spec;
+    }
+
+    struct sig_dsp_OnePole* OnePoleHighPass_new(struct sig_Allocator* allocator,
+        struct sig_SignalContext* context) {
+        return sig_dsp_OnePoleHighPass_new(allocator, context);
+    }
+
+    void OnePoleHighPass_init(struct sig_dsp_OnePole* self,
+        struct sig_SignalContext* context) {
+        sig_dsp_OnePoleHighPass_init(self, context);
+    }
+
+    void OnePoleHighPass_generate(void* signal) {
+        sig_dsp_OnePoleHighPass_generate(signal);
+    }
+
+    void OnePoleHighPass_destroy(struct sig_Allocator* allocator,
+        struct sig_dsp_OnePole* self) {
+        return sig_dsp_OnePoleHighPass_destroy(allocator, self);
     }
 
     const struct sig_spec_Signal* Tanh_spec() {
@@ -1188,6 +1234,10 @@ public:
         sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
+    const struct sig_spec_Signal* Ladder_spec() {
+        return &sig_dsp_Ladder_spec;
+    }
+
     struct sig_dsp_Ladder* Ladder_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
@@ -1207,6 +1257,10 @@ public:
     void Ladder_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_Ladder* self) {
         return sig_dsp_Ladder_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* TiltEQ_spec() {
+        return &sig_dsp_TiltEQ_spec;
     }
 
     struct sig_dsp_TiltEQ* TiltEQ_new(
@@ -1240,6 +1294,10 @@ public:
         sig_dsp_SVF_Outputs_destroyAudioBlocks(allocator, outputs);
     }
 
+    const struct sig_spec_Signal* SVF_spec() {
+        return &sig_dsp_SVF_spec;
+    }
+
     struct sig_dsp_SVF* SVF_new(struct sig_Allocator* allocator,
         struct sig_SignalContext* context) {
         return sig_dsp_SVF_new(allocator, context);
@@ -1257,6 +1315,10 @@ public:
     void SVF_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_SVF* self) {
         return sig_dsp_SVF_destroy(allocator, self);
+    }
+
+    const struct sig_spec_Signal* SVFLowPass_spec() {
+        return &sig_dsp_SVFLowPass_spec;
     }
 
     struct sig_dsp_SVFLowPass* SVFLowPass_new(
@@ -1731,35 +1793,22 @@ public:
         return sig_filter_ema(current, previous, a);
     }
 
-    float filter_onepole(float current, float previous, float b0,
+    float filter_onepole(float current, float previous, float a1) {
+        return sig_filter_onepole(current, previous, a1);
+    }
+
+    float filter_onepole_highPass(float current, float previousLow,
         float a1) {
-        return sig_filter_onepole(current, previous, b0, a1);
+        return sig_filter_onepole_highPass(current, previousLow, a1);
     }
 
-    float filter_onepole_HPF_calculateA1(float frequency, float sampleRate) {
-        return sig_filter_onepole_HPF_calculateA1(frequency, sampleRate);
-    }
-
-
-    float filter_onepole_HPF_calculateB0(float a1) {
-        return sig_filter_onepole_HPF_calculateB0(a1);
-    }
-
-    float filter_onepole_LPF_calculateA1(float frequency, float sampleRate) {
-        return sig_filter_onepole_LPF_calculateA1(frequency, sampleRate);
-    }
-
-    float filter_onepole_LPF_calculateB0(float a1) {
-        return sig_filter_onepole_LPF_calculateB0(a1);
-    }
-
-    float filter_smooth(float current, float previous, float coeff) {
-        return sig_filter_smooth(current, previous, coeff);
-    }
-
-    float filter_smooth_calculateCoefficient(float timeSecs,
+    float filter_onepole_calculateCoefficient(float frequency,
         float sampleRate) {
-        return sig_filter_smooth_calculateCoefficient(timeSecs, sampleRate);
+        return sig_filter_onepole_calculateCoefficient(frequency, sampleRate);
+    }
+
+    float filter_smooth_calculateCoefficient(float time, float sampleRate) {
+        return sig_filter_smooth_calculateCoefficient(time, sampleRate);
     }
 
     float filter_dcBlock(float current, float previousInput,
@@ -1968,10 +2017,6 @@ public:
         sig_osc_Oscillator_init(self);
     }
 
-    float osc_Oscillator_eoc(float phase) {
-        return sig_osc_Oscillator_eoc(phase);
-    }
-
     float osc_Oscillator_wrapPhase(float phase) {
         return sig_osc_Oscillator_wrapPhase(phase);
     }
@@ -1984,9 +2029,9 @@ public:
         return sig_osc_Oscillator_phaseIncrement(cycles);
     }
 
-    void osc_Oscillator_accumulatePhase(void* phaseAccumulator,
+    float osc_Oscillator_accumulatePhase(void* phaseAccumulator,
         float frequency, float sampleRate) {
-        sig_osc_Oscillator_accumulatePhase((uint32_t*) phaseAccumulator,
+        return sig_osc_Oscillator_accumulatePhase((uint32_t*) phaseAccumulator,
             frequency, sampleRate);
     }
 

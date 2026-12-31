@@ -108,7 +108,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     leftLFO = sig_dsp_LFTriangle_new(&allocator, context);
     sig_List_append(&signals, leftLFO, status);
-    leftLFO->inputs.freq = lfoSpeedKnob->outputs.main;
+    leftLFO->inputs.frequency = lfoSpeedKnob->outputs.main;
     leftLFO->inputs.mul = lfoDepth->outputs.main;
     leftLFO->inputs.add = lfoOffset->outputs.main;
 
@@ -135,7 +135,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     lfoPhaseOffset = sig_dsp_ConstantValue_new(&allocator, context, 0.5f);
     rightLFO = sig_dsp_LFTriangle_new(&allocator, context);
     sig_List_append(&signals, rightLFO, status);
-    rightLFO->inputs.freq = lfoSpeedKnob->outputs.main;
+    rightLFO->inputs.frequency = lfoSpeedKnob->outputs.main;
     rightLFO->inputs.phaseOffset = lfoPhaseOffset->outputs.main;
     rightLFO->inputs.mul = lfoDepth->outputs.main;
     rightLFO->inputs.add = lfoOffset->outputs.main;

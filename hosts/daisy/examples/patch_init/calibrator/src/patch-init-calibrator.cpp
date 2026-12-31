@@ -56,7 +56,7 @@ void buildGraph(struct sig_SignalContext* context, struct sig_Status* status) {
 
     sine1 = sig_dsp_SineOscillator_new(&allocator, context);
     sig_List_append(&signals, sine1, status);
-    sine1->inputs.freq = sine1Voct->outputs.main;
+    sine1->inputs.frequency = sine1Voct->outputs.main;
     sine1->inputs.mul = ampScale->outputs.main;
 
     audio1Out = sig_host_AudioOut_new(&allocator, context);

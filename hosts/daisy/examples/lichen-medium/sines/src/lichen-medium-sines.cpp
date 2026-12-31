@@ -51,7 +51,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     osc = sig_dsp_SineOscillator_new(&allocator, context);
     sig_List_append(&signals, osc, status);
-    osc->inputs.freq = freqSum->outputs.main;
+    osc->inputs.frequency = freqSum->outputs.main;
 
     leftOut = sig_host_AudioOut_new(&allocator, context);
     leftOut->hardware = &host.device.hardware;

@@ -63,6 +63,16 @@ extern "C" {
 #define sig_FREQ_C4 261.6256f
 
 /**
+ * @brief The default frequency for audio rate oscillators.
+ */
+#define sig_DEFAULT_OSCILLATOR_FREQUENCY 440.0f
+
+/**
+ * @brief The default filter cutoff frequency.
+ */
+#define sig_DEFAULT_FILTER_FREQUENCY 1000.0f
+
+/**
  * Returns the smaller of two floating point arguments.
  *
  * ARM-optimized 32-bit floating point implementation
@@ -406,71 +416,47 @@ inline float sig_filter_meanExcludeMinMax(float_array_ptr values, size_t length)
 inline float sig_filter_ema(float current, float previous, float a);
 
 /**
- * @brief A one pole filter that implements the formula
- * y[n] = b0 * x[n] + a1 * y[n-1].
+ * @brief A low pass one pole filter that implements the formula
+ * y[n] = x[n] + a1 * (y[n-1] - x[n]).
  *
  * @param current the current sample (i.e. x[n])
  * @param previous the previous output sample (i.e. y[n-1])
- * @param b0 the forward coefficient
  * @param a1 the feedback coefficient
  * @return float the filtered sample (i.e. y[n])
  */
-inline float sig_filter_onepole(float current, float previous, float b0,
+inline float sig_filter_onepole(float current, float previous, float a1);
+
+/**
+ * @brief Calculates the high pass output of a low pass one pole filter.
+ *
+ * @param current the current sample
+ * @param previousLow the filter's previous low pass output sample
+ * @param a1 the feedback coefficient for the low pass filter
+ * @return the high pass sample
+ */
+inline float sig_filter_onepole_highPass(float current, float previousLow,
     float a1);
 
 /**
- * @brief Calculates the feedback coefficient for a high pass one pole filter.
+ * @brief Calculates a one pole filter feedback coefficient for the specified
+ * cutoff frequency.
  *
- * @param frequency the cutoff frequency of the filter
+ * @param frequency the cutoff frequency
  * @param sampleRate the current sample rate
- * @return float the feedback coeffient (a1)
+ * @return float the feedback coefficient (a1)
  */
-inline float sig_filter_onepole_HPF_calculateA1(float frequency, float sampleRate);
+inline float sig_filter_onepole_calculateCoefficient(float frequency,
+    float sampleRate);
 
 /**
- * @brief Calculates the forward coefficient for a high pass one pole filter.
+ * @brief Calculates a one pole filter feedback coefficient for a
+ * 60 dB convergence time.
  *
- * @param a1 the feedback coefficient
- * @return float the forward coefficient (b0)
- */
-inline float sig_filter_onepole_HPF_calculateB0(float a1);
-
-/**
- * @brief Calculates the feedback coefficient for a low pass one pole filter.
- *
- * @param frequency the cutoff frequency of the filter
+ * @param time the time for the filter to converge on its source, in seconds
  * @param sampleRate the current sample rate
- * @return float the feedback coeffient (a1)
+ * @return float the feedback coefficient (a1)
  */
-inline float sig_filter_onepole_LPF_calculateA1(float frequency, float sampleRate);
-
-/**
- * @brief Calculates the forward coefficient for a low pass one pole filter.
- *
- * @param a1 the feedback coefficient
- * @return float the forward coefficient (b0)
- */
-inline float sig_filter_onepole_LPF_calculateB0(float a1);
-
-/**
- * An optimized one pole low-pass filter,
- * typically used for smoothing parameter values.
- *
- * @param current the current sample (n)
- * @param previous the previous sample (n-1)
- * @param coeff the filter coefficient (a1)
- */
-inline float sig_filter_smooth(float current, float previous, float coeff);
-
-/**
- * @brief Calculates the coefficient from a 60 dB convergence time for
- * a low pass one pole filter.
- *
- * @param timeSecs the time (in seconds) for the filter to converge on the value
- * @param sampleRate the current sample rate
- * @return float the coefficient (a1)
- */
-inline float sig_filter_smooth_calculateCoefficient(float timeSecs,
+inline float sig_filter_smooth_calculateCoefficient(float time,
     float sampleRate);
 
 /**
@@ -1236,6 +1222,11 @@ struct sig_osc_Oscillator {
      * convert a phase accumulator to a normalized phase between 0.0 and 1.0.
      */
     uint32_t phaseAccumulator;
+
+    /**
+     * @brief The end of cycle output for the current sample.
+     */
+    float eoc;
 };
 
 /**
@@ -1244,16 +1235,6 @@ struct sig_osc_Oscillator {
  * @param self the oscillator state to initialize
  */
 void sig_osc_Oscillator_init(struct sig_osc_Oscillator* self);
-
-/**
- * @brief Determines whether the current sample is the end of the
- * oscillator's cycle. Returns 1.0f if it's the end of cycle,
- * and 0.0f if not.
- *
- * @param phase the normalized phase in cycles
- * @return float
- */
-inline float sig_osc_Oscillator_eoc(float phase);
 
 /**
  * @brief Wraps the phase of an oscillator around in the range between 0.0f and 1.0f.
@@ -1291,8 +1272,9 @@ inline uint32_t sig_osc_Oscillator_phaseIncrement(float cycles);
  * @param phaseAccumulator a pointer to the phase accumulator
  * @param frequency the oscillator's frequency
  * @param sampleRate the current sample rate
+ * @return 1.0 if the phase reached or passed the end of its cycle, 0.0 if not
  */
-inline void sig_osc_Oscillator_accumulatePhase(uint32_t* phaseAccumulator,
+inline float sig_osc_Oscillator_accumulatePhase(uint32_t* phaseAccumulator,
     float frequency, float sampleRate);
 
 /**
@@ -1303,6 +1285,12 @@ struct sig_osc_Wavetable {
      * @brief The oscillator's current phase.
      */
     uint32_t phaseAccumulator;
+
+    /**
+     * @brief The end of cycle output for the current sample.
+     */
+    float eoc;
+
     struct sig_Buffer* wavetable;
 };
 
@@ -1337,6 +1325,12 @@ struct sig_osc_WavetableBank {
      * @brief The oscillator's current phase.
      */
     uint32_t phaseAccumulator;
+
+    /**
+     * @brief The end of cycle output for the current sample.
+     */
+    float eoc;
+
     struct sig_WavetableBank* wavetables;
 };
 
@@ -1390,6 +1384,11 @@ struct sig_osc_AdditiveWavetableBank {
      * @brief The oscillator's current phase.
      */
     uint32_t phaseAccumulator;
+
+    /**
+     * @brief The end of cycle output for the current sample.
+     */
+    float eoc;
 
     /**
      * @brief The bank to read from.
@@ -2137,12 +2136,44 @@ void sig_AudioSettings_destroy(struct sig_Allocator* allocator,
 
 
 // TODO: Move to the DSP namespace.
+/**
+ * @brief A context for signal generation.
+ */
 struct sig_SignalContext {
+    /**
+     * @brief The audio settings.
+     */
     struct sig_AudioSettings* audioSettings;
+
+    /**
+     * @brief An empty buffer.
+     */
     struct sig_Buffer* emptyBuffer;
+
+    /**
+     * @brief A delay line that contains one sample.
+     */
     struct sig_DelayLine* oneSampleDelayLine;
+
+    /**
+     * @brief The constant value of 0.0.
+     */
     struct sig_dsp_ConstantValue* silence;
+
+    /**
+     * @brief The constant value of 1.0.
+     */
     struct sig_dsp_ConstantValue* unity;
+
+    /**
+     * @brief The constant value of the default oscillator frequency.
+     */
+    struct sig_dsp_ConstantValue* oscillatorFrequency;
+
+    /**
+     * @brief The constant value of the default filter frequency.
+     */
+    struct sig_dsp_ConstantValue* filterFrequency;
 };
 
 struct sig_SignalContext* sig_SignalContext_new(
@@ -3174,7 +3205,6 @@ struct sig_spec_Port {
     /**
      * @brief The default value of an input or parameter.
      *
-     * Must be 0.0 or 1.0 for an audio rate input.
      */
     float defaultValue;
 };
@@ -3205,7 +3235,7 @@ struct sig_spec_Port {
  *
  * @param T the name of the Signal's struct
  * @param member the member of the struct's inputs that names the port
- * @param value the default value, which must be 0.0 or 1.0
+ * @param value the default value
  */
 #define sig_spec_INPUT(T, member, value) { \
     #member, \
@@ -3440,10 +3470,14 @@ struct sig_dsp_Value {
     float lastSample;
 };
 
+/**
+ * @brief The specification of sig_dsp_Value.
+ */
+extern const struct sig_spec_Signal sig_dsp_Value_spec;
+
 struct sig_dsp_Value* sig_dsp_Value_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
-void sig_dsp_Value_init(struct sig_dsp_Value* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Value_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Value_generate(void* signal);
 void sig_dsp_Value_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Value* self);
@@ -3517,7 +3551,7 @@ struct sig_dsp_Detent_Parameters {
     /**
      * @brief How close a sample must be to a whole number to snap it.
      *
-     * Defaults to 0.0, leaving the signal unchanged.
+     * Defaults to 0.01.
      */
     float tolerance;
 };
@@ -3928,14 +3962,24 @@ void sig_dsp_ToggleGate_destroy(
 
 // TODO: Rename mul and add to scale and offset.
 struct sig_dsp_Oscillator_Inputs {
-    float_array_ptr freq;
+    float_array_ptr frequency;
     float_array_ptr phaseOffset;
     float_array_ptr mul;
     float_array_ptr add;
 };
 
+/**
+ * @brief The outputs of an oscillator.
+ */
 struct sig_dsp_Oscillator_Outputs {
+    /**
+     * @brief The oscillator's waveform.
+     */
     float_array_ptr main;
+
+    /**
+     * @brief The end of cycle output.
+     */
     float_array_ptr eoc;
 };
 
@@ -3959,15 +4003,17 @@ struct sig_dsp_Oscillator* sig_dsp_Oscillator_new(
     sig_dsp_generateFn generate);
 void sig_dsp_Oscillator_init(struct sig_dsp_Oscillator* self,
     struct sig_SignalContext* context, sig_dsp_generateFn generate);
-float sig_dsp_Oscillator_eoc(float phase);
-float sig_dsp_Oscillator_wrapPhase(float phase);
-void sig_dsp_Oscillator_accumulatePhase(struct sig_dsp_Oscillator* self,
-    size_t i);
 void sig_dsp_Oscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Oscillator* self);
 
 
-void sig_dsp_SineOscillator_init(struct sig_dsp_Oscillator* self,
+/**
+ * @brief The specification of sig_dsp_SineOscillator, which is a
+ * sig_dsp_Oscillator.
+ */
+extern const struct sig_spec_Signal sig_dsp_SineOscillator_spec;
+
+void sig_dsp_SineOscillator_init(void* signal,
     struct sig_SignalContext* context);
 struct sig_dsp_Oscillator* sig_dsp_SineOscillator_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
@@ -3988,7 +4034,12 @@ struct sig_dsp_FastLFSineOscillator {
     struct sig_osc_FastLFSine state;
 };
 
-void sig_dsp_FastLFSineOscillator_init(struct sig_dsp_FastLFSineOscillator* self,
+/**
+ * @brief The specification of sig_dsp_FastLFSineOscillator.
+ */
+extern const struct sig_spec_Signal sig_dsp_FastLFSineOscillator_spec;
+
+void sig_dsp_FastLFSineOscillator_init(void* signal,
     struct sig_SignalContext* context);
 struct sig_dsp_FastLFSineOscillator* sig_dsp_FastLFSineOscillator_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
@@ -3997,8 +4048,13 @@ void sig_dsp_FastLFSineOscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_FastLFSineOscillator* self);
 
 
-void sig_dsp_LFTriangle_init(struct sig_dsp_Oscillator* self,
-    struct sig_SignalContext* context);
+/**
+ * @brief The specification of sig_dsp_LFTriangle, which is a
+ * sig_dsp_Oscillator.
+ */
+extern const struct sig_spec_Signal sig_dsp_LFTriangle_spec;
+
+void sig_dsp_LFTriangle_init(void* signal, struct sig_SignalContext* context);
 struct sig_dsp_Oscillator* sig_dsp_LFTriangle_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 void sig_dsp_LFTriangle_generate(void* signal);
@@ -4024,7 +4080,7 @@ void sig_dsp_WavetableOscillator_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_WavetableOscillator* self);
 
 struct sig_dsp_WavetableBankOscillator_Inputs {
-    float_array_ptr freq;
+    float_array_ptr frequency;
     float_array_ptr phaseOffset;
     float_array_ptr mul;
     float_array_ptr add;
@@ -4051,7 +4107,7 @@ void sig_dsp_WavetableBankOscillator_destroy(struct sig_Allocator* allocator,
  * @brief An oscillator that crossfades between band-limited waveforms.
  *
  * Inputs:
- *  - freq: the oscillator's frequency
+ *  - frequency: the oscillator's frequency
  *  - phaseOffset: the phase offset, in cycles
  *  - mul: the gain applied to the output
  *  - add: the offset added to the output
@@ -4104,6 +4160,8 @@ void sig_dsp_AdditiveWavetableBankOscillator_destroy(
 struct sig_dsp_Phasor_Inputs {
     /**
      * @brief The phasor's frequency.
+     *
+     * Defaults to 1 Hz.
      */
     float_array_ptr frequency;
 };
@@ -4137,13 +4195,17 @@ struct sig_dsp_Phasor {
 };
 
 /**
+ * @brief The specification of sig_dsp_Phasor.
+ */
+extern const struct sig_spec_Signal sig_dsp_Phasor_spec;
+
+/**
  * @brief Initialises a phasor Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_Phasor_init(struct sig_dsp_Phasor* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Phasor_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises a phasor Signal.
@@ -4214,7 +4276,8 @@ struct sig_dsp_RatioPhasor_Parameters {
     /**
      * @brief The highest frequency for the phasor.
      *
-     * Defaults to half the sample rate, which is also the maximum.
+     * A phasor never runs faster than half the sample rate,
+     * even when is set higher. Defaults to FLT_MAX.
      */
     float maxFrequency;
 };
@@ -4268,13 +4331,17 @@ struct sig_dsp_RatioPhasor {
 };
 
 /**
+ * @brief The specification of sig_dsp_RatioPhasor.
+ */
+extern const struct sig_spec_Signal sig_dsp_RatioPhasor_spec;
+
+/**
  * @brief Initialises a ratio phasor Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_RatioPhasor_init(struct sig_dsp_RatioPhasor* self,
-    struct sig_SignalContext* context);
+void sig_dsp_RatioPhasor_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises a ratio phasor Signal.
@@ -4708,42 +4775,88 @@ void sig_dsp_EMA_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_EMA* self);
 
 
-
-enum sig_dsp_OnePole_Mode {
-    sig_dsp_OnePole_Mode_HIGH_PASS,
-    sig_dsp_OnePole_Mode_LOW_PASS,
-    sig_dsp_OnePole_Mode_NOT_SPECIFIED
-};
-
-struct sig_dsp_OnePole_Parameters {
-    enum sig_dsp_OnePole_Mode mode;
-};
-
+/**
+ * @brief The inputs of a one pole filter.
+ */
 struct sig_dsp_OnePole_Inputs {
+    /**
+     * @brief The signal to filter.
+     */
     float_array_ptr source;
+
+    /**
+     * @brief The cutoff frequency.
+     *
+     * Defaults to sig_DEFAULT_FILTER_FREQUENCY.
+     */
     float_array_ptr frequency;
 };
 
+/**
+ * @brief A one pole filter.
+ *
+ * Inputs:
+ *  - source: the signal to filter
+ *  - frequency: the cutoff frequency
+ */
 struct sig_dsp_OnePole {
+    /**
+     * @brief The base Signal.
+     */
     struct sig_dsp_Signal signal;
+
+    /**
+     * @brief The filter's inputs.
+     */
     struct sig_dsp_OnePole_Inputs inputs;
-    struct sig_dsp_OnePole_Parameters parameters;
+
+    /**
+     * @brief The filter's output.
+     */
     struct sig_dsp_Signal_SingleMonoOutput outputs;
-    float b0;
+
+    /**
+     * @brief The feedback coefficient.
+     */
     float a1;
-    enum sig_dsp_OnePole_Mode previousMode;
+
+    /**
+     * @brief The frequency from the previous sample.
+     */
     float previousFrequency;
-    float previousSample;
+
+    /**
+     * @brief The previous low pass sample.
+     */
+    float previousLow;
 };
 
-void sig_dsp_OnePole_init(struct sig_dsp_OnePole* self,
+/**
+ * @brief The specification of sig_dsp_OnePoleLowPass, which is a
+ * sig_dsp_OnePole.
+ */
+extern const struct sig_spec_Signal sig_dsp_OnePoleLowPass_spec;
+
+struct sig_dsp_OnePole* sig_dsp_OnePoleLowPass_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+void sig_dsp_OnePoleLowPass_init(void* signal,
     struct sig_SignalContext* context);
-struct sig_dsp_OnePole* sig_dsp_OnePole_new(struct sig_Allocator* allocator,
+void sig_dsp_OnePoleLowPass_generate(void* signal);
+void sig_dsp_OnePoleLowPass_destroy(struct sig_Allocator* allocator,
+    struct sig_dsp_OnePole* self);
+
+/**
+ * @brief The specification of sig_dsp_OnePoleHighPass, which is a
+ * sig_dsp_OnePole.
+ */
+extern const struct sig_spec_Signal sig_dsp_OnePoleHighPass_spec;
+
+struct sig_dsp_OnePole* sig_dsp_OnePoleHighPass_new(
+    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+void sig_dsp_OnePoleHighPass_init(void* signal,
     struct sig_SignalContext* context);
-void sig_dsp_OnePole_recalculateCoefficients(struct sig_dsp_OnePole* self,
-    float frequency);
-void sig_dsp_OnePole_generate(void* signal);
-void sig_dsp_OnePole_destroy(struct sig_Allocator* allocator,
+void sig_dsp_OnePoleHighPass_generate(void* signal);
+void sig_dsp_OnePoleHighPass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_OnePole* self);
 
 
@@ -5013,7 +5126,7 @@ struct sig_dsp_Dust_Inputs {
  * If bipolar >0, impulses between -1 and 1 will be generated.
  *
  * Inputs:
- * - density: the number of impulses per second
+ * - density: the average number of impulses per second. Defaults to 1.
  *
  * Parameters:
  * - bipolar: the output will be unipolar if <=0, bipolar if >0
@@ -5692,11 +5805,14 @@ struct sig_dsp_Ladder {
     float previousFrequency;
 };
 
+/**
+ * @brief The specification of sig_dsp_Ladder.
+ */
+extern const struct sig_spec_Signal sig_dsp_Ladder_spec;
+
 struct sig_dsp_Ladder* sig_dsp_Ladder_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_Ladder_init(
-    struct sig_dsp_Ladder* self,
-    struct sig_SignalContext* context);
+void sig_dsp_Ladder_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Ladder_generate(void* signal);
 void sig_dsp_Ladder_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Ladder* self);
@@ -5706,16 +5822,18 @@ void sig_dsp_Ladder_destroy(struct sig_Allocator* allocator,
 struct sig_dsp_TiltEQ_Inputs {
     float_array_ptr source;
     float_array_ptr frequency; // 20-20000 Hz
-    float_array_ptr gain; // -6 to +6 dB, normalized to -1.0 to 1.0
+    float_array_ptr gain; // -1.0 to 1.0, for -6 to +6 dB
 };
 
 /**
  * @brief A Tilt Equalizer.
- * Boosts a range of the spectrum above or below the centre frequency,
- * while attunuating the opposite range. More extreme settings will
- * turn the filter into first order low-pass or high-pass.
- * This is achieved with greater gain factors
- * (ex: +6db for high pass, or -6db for low pass)
+ *
+ * Boosts a range of the spectrum above or below the centre frequency
+ * while attenuating the opposite range by five times as many decibels.
+ *
+ * More extreme settings will turn the filter into a first order low-pass
+ * or high-pass. This is achieved with greater gain factors
+ * (e.g.: +6db for high pass, or -6db for low pass)
  *
  * This implementation is written by moc.liamg@321tiloen
  * from the musicdsp.org archive. It is an emulation
@@ -5726,7 +5844,7 @@ struct sig_dsp_TiltEQ_Inputs {
  *  Inputs:
  *  - source: the input to filter
  *  - frequency: the centre frequency in Hz (20-20000 Hz)
- *  - gain: the EQ gain, in dB (-6.0 to +6.0 dB)
+ *  - gain: the EQ gain, from -1.0 (-6 dB) to 1.0 (+6 dB)
  */
 struct sig_dsp_TiltEQ {
     struct sig_dsp_Signal signal;
@@ -5737,10 +5855,14 @@ struct sig_dsp_TiltEQ {
     float lpOut;
 };
 
+/**
+ * @brief The specification of sig_dsp_TiltEQ.
+ */
+extern const struct sig_spec_Signal sig_dsp_TiltEQ_spec;
+
 struct sig_dsp_TiltEQ* sig_dsp_TiltEQ_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
-void sig_dsp_TiltEQ_init(struct sig_dsp_TiltEQ* self,
-    struct sig_SignalContext* context);
+void sig_dsp_TiltEQ_init(void* signal, struct sig_SignalContext* context);
 void sig_dsp_TiltEQ_generate(void* signal);
 void sig_dsp_TiltEQ_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TiltEQ* self);
@@ -5864,13 +5986,17 @@ struct sig_dsp_SVF {
 };
 
 /**
+ * @brief The specification of sig_dsp_SVF.
+ */
+extern const struct sig_spec_Signal sig_dsp_SVF_spec;
+
+/**
  * @brief Initialises a state variable filter Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_SVF_init(struct sig_dsp_SVF* self,
-    struct sig_SignalContext* context);
+void sig_dsp_SVF_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises a state variable filter Signal.
@@ -5943,13 +6069,17 @@ struct sig_dsp_SVFLowPass {
 };
 
 /**
+ * @brief The specification of sig_dsp_SVFLowPass.
+ */
+extern const struct sig_spec_Signal sig_dsp_SVFLowPass_spec;
+
+/**
  * @brief Initialises a low pass state variable filter Signal.
  *
- * @param self the Signal to initialise
+ * @param signal the Signal to initialise
  * @param context the signal context
  */
-void sig_dsp_SVFLowPass_init(struct sig_dsp_SVFLowPass* self,
-    struct sig_SignalContext* context);
+void sig_dsp_SVFLowPass_init(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Allocates and initialises a low pass state variable filter Signal.
@@ -6544,34 +6674,19 @@ inline float sig_filter_ema(float current, float previous,
     return (a * current) + (1 - a) * previous;
 }
 
-inline float sig_filter_onepole(float current,
-    float previous, float b0, float a1) {
-    return b0 * current - a1 * previous;
+inline float sig_filter_onepole(float current, float previous, float a1) {
+    return current + a1 * (previous - current);
 }
 
-inline float sig_filter_onepole_HPF_calculateA1(
+inline float sig_filter_onepole_highPass(float current, float previousLow,
+    float a1) {
+    // Passes half the sample rate at its original level.
+    return 0.5f * (1.0f + a1) * (current - previousLow);
+}
+
+inline float sig_filter_onepole_calculateCoefficient(
     float frequency, float sampleRate) {
-    float fc = frequency / sampleRate;
-    return -expf(-2.0f * sig_PI * (0.5f - fc));
-}
-
-inline float sig_filter_onepole_HPF_calculateB0(float a1) {
-    return 1.0f + a1;
-}
-
-inline float sig_filter_onepole_LPF_calculateA1(
-    float frequency, float sampleRate) {
-    float fc = frequency / sampleRate;
-    return expf(-2.0f * sig_PI * fc);
-}
-
-inline float sig_filter_onepole_LPF_calculateB0(float a1) {
-    return 1.0f - a1;
-}
-
-inline float sig_filter_smooth(float current,
-    float previous, float coeff) {
-    return current + coeff * (previous - current);
+    return expf(-2.0f * sig_PI * (frequency / sampleRate));
 }
 
 inline float sig_filter_smooth_calculateCoefficient(
@@ -6616,7 +6731,7 @@ inline float sig_filter_allpass(float x, float previousX, float previousY,
 
 inline float sig_filter_Smooth_generate(
     struct sig_filter_Smooth* self, float value) {
-    float smoothed = sig_filter_smooth(value, self->previous, self->coeff);
+    float smoothed = sig_filter_onepole(value, self->previous, self->coeff);
     self->previous = smoothed;
 
     return smoothed;
@@ -6742,10 +6857,6 @@ inline void sig_filter_Ladder_generate(struct sig_filter_Ladder* self,
     taps->pole4 = totals[4];
 }
 
-inline float sig_osc_Oscillator_eoc(float phase) {
-    return phase < 0.0f || phase > 1.0f ? 1.0f : 0.0f;
-}
-
 inline float sig_osc_Oscillator_wrapPhase(float phase) {
     return sig_fastMod1f(phase);
 }
@@ -6769,11 +6880,21 @@ inline uint32_t sig_osc_Oscillator_phaseIncrement(float cycles) {
     return (uint32_t) (int32_t) (cycles * 4294967296.0f);
 }
 
-inline void sig_osc_Oscillator_accumulatePhase(
+inline float sig_osc_Oscillator_accumulatePhase(
     uint32_t* phaseAccumulator, float frequency, float sampleRate) {
     // Dividing separately lets the compiler move the division out of loops.
-    *phaseAccumulator += sig_osc_Oscillator_phaseIncrement(
+    const uint32_t increment = sig_osc_Oscillator_phaseIncrement(
         frequency * (1.0f / sampleRate));
+    const uint32_t previousPhase = *phaseAccumulator;
+    *phaseAccumulator = previousPhase + increment;
+
+    // Increments above half a cycle are negative numbers that wrapped around.
+    const bool isBackward = increment > UINT32_MAX / 2 + 1;
+    const uint32_t distance = isBackward ? 0u - increment : increment;
+    // This is 0 when the phase is at the start of its cycle.
+    const uint32_t remaining = isBackward ? previousPhase : 0u - previousPhase;
+
+    return remaining > 0 && distance >= remaining ? 1.0f : 0.0f;
 }
 
 inline float sig_osc_Wavetable_generate(
@@ -6781,11 +6902,11 @@ inline float sig_osc_Wavetable_generate(
     float phaseOffset, float sampleRate, float* eocOut) {
     float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
         self->phaseAccumulator) + phaseOffset;
-    *eocOut = sig_osc_Oscillator_eoc(modulatedPhase);
+    *eocOut = self->eoc;
     modulatedPhase = sig_osc_Oscillator_wrapPhase(modulatedPhase);
     float sample = sig_Buffer_readLinearAtPhase(self->wavetable,
         modulatedPhase);
-    sig_osc_Oscillator_accumulatePhase(&self->phaseAccumulator,
+    self->eoc = sig_osc_Oscillator_accumulatePhase(&self->phaseAccumulator,
         frequency, sampleRate);
 
     return sample;
@@ -6800,12 +6921,12 @@ inline float sig_osc_WavetableBank_generate(
         // TODO: Reduce duplication with sig_osc_Wavetable
         float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
             self->phaseAccumulator) + phaseOffset;
-        *eocOut = sig_osc_Oscillator_eoc(modulatedPhase);
+        *eocOut = self->eoc;
         modulatedPhase = sig_fastMod1f(modulatedPhase);
         float scaledTableIdx = tableIndex * numTables;
         float sample = sig_WavetableBank_readLinearAtPhase(
             self->wavetables, scaledTableIdx, modulatedPhase);
-        sig_osc_Oscillator_accumulatePhase(&self->phaseAccumulator,
+        self->eoc = sig_osc_Oscillator_accumulatePhase(&self->phaseAccumulator,
             frequency, sampleRate);
 
         return sample;
@@ -6833,10 +6954,10 @@ inline float sig_osc_AdditiveWavetableBank_generate(
     float phaseOffset, float tableIndex, float sampleRate, float* eocOut) {
     float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
         self->phaseAccumulator) + phaseOffset;
-    *eocOut = sig_osc_Oscillator_eoc(modulatedPhase);
+    *eocOut = self->eoc;
     float sample = sig_osc_AdditiveWavetableBank_readAtPhase(self, frequency,
         sig_osc_Oscillator_wrapPhase(modulatedPhase), tableIndex);
-    sig_osc_Oscillator_accumulatePhase(&self->phaseAccumulator,
+    self->eoc = sig_osc_Oscillator_accumulatePhase(&self->phaseAccumulator,
         frequency, sampleRate);
 
     return sample;

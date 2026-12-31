@@ -44,7 +44,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     triangle = sig_dsp_LFTriangle_new(&allocator, context);
     sig_List_append(&signals, triangle, status);
-    triangle->inputs.freq = frequency->outputs.main;
+    triangle->inputs.frequency = frequency->outputs.main;
 
     triangleGain =sig_host_CVIn_new(&allocator, context);        triangleGain->hardware = &host.device.hardware;
     sig_List_append(&signals, triangleGain, status);

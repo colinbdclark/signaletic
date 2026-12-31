@@ -40,7 +40,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     osc = sig_dsp_SineOscillator_new(&allocator, context);
     sig_List_append(&signals, osc, status);
-    osc->inputs.freq = freqCV->outputs.main;
+    osc->inputs.frequency = freqCV->outputs.main;
 
     gain = sig_host_CVIn_new(&allocator, context);
     gain->hardware = &host.device.hardware;

@@ -71,7 +71,7 @@ struct sig_dsp_Oscillator* makeLFO(struct sig_SignalContext* context,
     struct sig_dsp_Oscillator* lfo = sig_dsp_LFTriangle_new(&allocator,
         context);
     sig_List_append(&signals, lfo, status);
-    lfo->inputs.freq = frequency->outputs.main;
+    lfo->inputs.frequency = frequency->outputs.main;
     lfo->inputs.mul = scaleInput->outputs.main;
 
     return lfo;

@@ -1,3 +1,4 @@
+#include <float.h>  // For FLT_MAX
 #include <math.h>   // For powf, fmodf, sinf, roundf, fabsf
 #include <stdlib.h> // For labs
 #include <string.h> // For strcmp
@@ -204,21 +205,14 @@ extern inline float sig_filter_meanExcludeMinMax(
 extern inline float sig_filter_ema(float current, float previous,
     float a);
 
-extern inline float sig_filter_onepole(float current,
-    float previous, float b0, float a1);
+extern inline float sig_filter_onepole(float current, float previous,
+    float a1);
 
-extern inline float sig_filter_onepole_HPF_calculateA1(
+extern inline float sig_filter_onepole_highPass(float current,
+    float previousLow, float a1);
+
+extern inline float sig_filter_onepole_calculateCoefficient(
     float frequency, float sampleRate);
-
-extern inline float sig_filter_onepole_HPF_calculateB0(float a1);
-
-extern inline float sig_filter_onepole_LPF_calculateA1(
-    float frequency, float sampleRate);
-
-extern inline float sig_filter_onepole_LPF_calculateB0(float a1);
-
-extern inline float sig_filter_smooth(float current,
-    float previous, float coeff);
 
 extern inline float sig_filter_smooth_calculateCoefficient(
     float time, float sampleRate);
@@ -628,9 +622,8 @@ float sig_waveform_harmonicTaper(enum sig_HarmonicTaper taper,
 
 void sig_osc_Oscillator_init(struct sig_osc_Oscillator* self) {
     self->phaseAccumulator = 0;
+    self->eoc = 0.0f;
 }
-
-extern inline float sig_osc_Oscillator_eoc(float phase);
 
 extern inline float sig_osc_Oscillator_wrapPhase(float phase);
 
@@ -639,12 +632,13 @@ extern inline float sig_osc_Oscillator_normalizedPhase(
 
 extern inline uint32_t sig_osc_Oscillator_phaseIncrement(float cycles);
 
-extern inline void sig_osc_Oscillator_accumulatePhase(
+extern inline float sig_osc_Oscillator_accumulatePhase(
     uint32_t* phaseAccumulator, float frequency, float sampleRate);
 
 void sig_osc_Wavetable_init(struct sig_osc_Wavetable* self,
     struct sig_Buffer* wavetable) {
     self->phaseAccumulator = 0;
+    self->eoc = 0.0f;
     self->wavetable = wavetable;
 }
 
@@ -656,6 +650,7 @@ extern inline float sig_osc_Wavetable_generate(
 void sig_osc_WavetableBank_init(struct sig_osc_WavetableBank* self,
     struct sig_WavetableBank* wavetables) {
     self->phaseAccumulator = 0;
+    self->eoc = 0.0f;
     self->wavetables = wavetables;
 }
 
@@ -672,6 +667,7 @@ void sig_osc_AdditiveWavetableBank_init(
     struct sig_osc_AdditiveWavetableBank* self,
     struct sig_AdditiveWavetableBank* wavetables) {
     self->phaseAccumulator = 0;
+    self->eoc = 0.0f;
     self->wavetables = wavetables;
     self->previousFrequency = 0.0f;
     self->level = 0.0f;
@@ -1016,6 +1012,11 @@ struct sig_SignalContext* sig_SignalContext_new(
         allocator, self, 1.0f);
     self->unity = unity;
 
+    self->oscillatorFrequency = sig_dsp_ConstantValue_new(allocator, self,
+        sig_DEFAULT_OSCILLATOR_FREQUENCY);
+    self->filterFrequency = sig_dsp_ConstantValue_new(allocator, self,
+        sig_DEFAULT_FILTER_FREQUENCY);
+
     return self;
 }
 
@@ -1025,6 +1026,8 @@ void sig_SignalContext_destroy(struct sig_Allocator* allocator,
     sig_DelayLine_destroy(allocator, self->oneSampleDelayLine);
     sig_dsp_ConstantValue_destroy(allocator, self->silence);
     sig_dsp_ConstantValue_destroy(allocator, self->unity);
+    sig_dsp_ConstantValue_destroy(allocator, self->oscillatorFrequency);
+    sig_dsp_ConstantValue_destroy(allocator, self->filterFrequency);
     allocator->impl->free(allocator, self);
 }
 
@@ -2325,6 +2328,19 @@ static void sig_spec_destroyOutputs(struct sig_Allocator* allocator,
     }
 }
 
+static float_array_ptr sig_spec_defaultBlock(
+    struct sig_SignalContext* context, float defaultValue) {
+    if (defaultValue == 1.0f) {
+        return context->unity->outputs.main;
+    } else if (defaultValue == sig_DEFAULT_OSCILLATOR_FREQUENCY) {
+        return context->oscillatorFrequency->outputs.main;
+    } else if (defaultValue == sig_DEFAULT_FILTER_FREQUENCY) {
+        return context->filterFrequency->outputs.main;
+    }
+
+    return context->silence->outputs.main;
+}
+
 void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
     const struct sig_spec_Signal* spec) {
     struct sig_dsp_Signal* self = (struct sig_dsp_Signal*) signal;
@@ -2337,9 +2353,8 @@ void sig_spec_initSignal(void* signal, struct sig_SignalContext* context,
         if (input->rate == SIG_SPEC_PORT_RATE_CONTROL) {
             *sig_spec_valueAt(signal, input->offset) = input->defaultValue;
         } else {
-            *sig_spec_blockAt(signal, input->offset) =
-                input->defaultValue == 1.0f ? context->unity->outputs.main :
-                context->silence->outputs.main;
+            *sig_spec_blockAt(signal, input->offset) = sig_spec_defaultBlock(
+                context, input->defaultValue);
         }
     }
 }
@@ -2524,34 +2539,41 @@ void sig_dsp_SignalListEvaluator_destroy(
     allocator->impl->free(allocator, self);
 }
 
+static const struct sig_spec_Port sig_dsp_Value_inputs[] = {
+    sig_spec_PARAMETER(sig_dsp_Value, value, 1.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Value_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Value, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Value_spec = {
+    .name = "sig.dsp.value",
+    .size = sizeof(struct sig_dsp_Value),
+    .inputs = sig_dsp_Value_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Value_inputs),
+    .outputs = sig_dsp_Value_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Value_outputs),
+    .init = sig_dsp_Value_init,
+    .generate = sig_dsp_Value_generate
+};
+
 struct sig_dsp_Value* sig_dsp_Value_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Value* self = sig_MALLOC(allocator, struct sig_dsp_Value);
-    sig_dsp_Value_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Value_spec, NULL);
 }
 
-void sig_dsp_Value_init(struct sig_dsp_Value* self,
-    struct sig_SignalContext* context) {
+void sig_dsp_Value_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Value* self = (struct sig_dsp_Value*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Value_spec);
 
-    struct sig_dsp_Value_Parameters params = {
-        .value = 1.0f
-    };
-
-    sig_dsp_Signal_init(self, context, *sig_dsp_Value_generate);
-
-    self->parameters = params;
+    self->lastSample = NAN;
 }
 
 void sig_dsp_Value_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Value* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 void sig_dsp_Value_generate(void* signal) {
@@ -2697,7 +2719,7 @@ void sig_dsp_Clamp_destroy(struct sig_Allocator* allocator,
 
 static const struct sig_spec_Port sig_dsp_Detent_inputs[] = {
     sig_spec_INPUT(sig_dsp_Detent, source, 0.0f),
-    sig_spec_PARAMETER(sig_dsp_Detent, tolerance, 0.0f)
+    sig_spec_PARAMETER(sig_dsp_Detent, tolerance, 0.01f)
 };
 
 static const struct sig_spec_Port sig_dsp_Detent_outputs[] = {
@@ -2874,6 +2896,12 @@ static const struct sig_spec_Port sig_dsp_BinaryOp_inputs[] = {
     sig_spec_INPUT(sig_dsp_BinaryOp, right, 0.0f)
 };
 
+// Mul and Div don't scale the left input if the right input is disconnected.
+static const struct sig_spec_Port sig_dsp_BinaryOp_scalingInputs[] = {
+    sig_spec_INPUT(sig_dsp_BinaryOp, left, 0.0f),
+    sig_spec_INPUT(sig_dsp_BinaryOp, right, 1.0f)
+};
+
 static const struct sig_spec_Port sig_dsp_BinaryOp_outputs[] = {
     sig_spec_OUTPUT(sig_dsp_BinaryOp, main)
 };
@@ -2959,8 +2987,8 @@ void sig_dsp_Sub_destroy(struct sig_Allocator* allocator,
 const struct sig_spec_Signal sig_dsp_Mul_spec = {
     .name = "sig.dsp.mul",
     .size = sizeof(struct sig_dsp_BinaryOp),
-    .inputs = sig_dsp_BinaryOp_inputs,
-    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
+    .inputs = sig_dsp_BinaryOp_scalingInputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_scalingInputs),
     .outputs = sig_dsp_BinaryOp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
     .init = sig_dsp_Mul_init,
@@ -2998,8 +3026,8 @@ void sig_dsp_Mul_generate(void* signal) {
 const struct sig_spec_Signal sig_dsp_Div_spec = {
     .name = "sig.dsp.div",
     .size = sizeof(struct sig_dsp_BinaryOp),
-    .inputs = sig_dsp_BinaryOp_inputs,
-    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
+    .inputs = sig_dsp_BinaryOp_scalingInputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_scalingInputs),
     .outputs = sig_dsp_BinaryOp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
     .init = sig_dsp_Div_init,
@@ -3083,7 +3111,7 @@ void sig_dsp_Invert_destroy(struct sig_Allocator* allocator,
 static const struct sig_spec_Port sig_dsp_Accumulate_inputs[] = {
     sig_spec_INPUT(sig_dsp_Accumulate, source, 0.0f),
     sig_spec_INPUT(sig_dsp_Accumulate, reset, 0.0f),
-    sig_spec_PARAMETER(sig_dsp_Accumulate, accumulatorStart, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_Accumulate, accumulatorStart, 0.0f),
     sig_spec_PARAMETER(sig_dsp_Accumulate, wrap, 0.0f),
     sig_spec_PARAMETER(sig_dsp_Accumulate, maxValue, 1.0f)
 };
@@ -3477,7 +3505,7 @@ void sig_dsp_Oscillator_init(struct sig_dsp_Oscillator* self,
     sig_dsp_generateFn generate) {
     sig_dsp_Signal_init(self, context, generate);
 
-    sig_CONNECT_TO_SILENCE(self, freq, context);
+    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
     sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
     sig_CONNECT_TO_UNITY(self, mul, context);
     sig_CONNECT_TO_SILENCE(self, add, context);
@@ -3485,15 +3513,42 @@ void sig_dsp_Oscillator_init(struct sig_dsp_Oscillator* self,
     sig_osc_Oscillator_init(&self->state);
 }
 
-void sig_dsp_SineOscillator_init(struct sig_dsp_Oscillator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Oscillator_init(self, context, *sig_dsp_SineOscillator_generate);
-}
+static const struct sig_spec_Port sig_dsp_Oscillator_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Oscillator, frequency,
+        sig_DEFAULT_OSCILLATOR_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_Oscillator, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_Oscillator, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_Oscillator, add, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_Oscillator_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Oscillator, main),
+    sig_spec_OUTPUT(sig_dsp_Oscillator, eoc)
+};
+
+const struct sig_spec_Signal sig_dsp_SineOscillator_spec = {
+    .name = "sig.dsp.sineOscillator",
+    .size = sizeof(struct sig_dsp_Oscillator),
+    .inputs = sig_dsp_Oscillator_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Oscillator_inputs),
+    .outputs = sig_dsp_Oscillator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Oscillator_outputs),
+    .init = sig_dsp_SineOscillator_init,
+    .generate = sig_dsp_SineOscillator_generate
+};
 
 struct sig_dsp_Oscillator* sig_dsp_SineOscillator_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_dsp_Oscillator_new(allocator, context, *sig_dsp_SineOscillator_generate);
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_SineOscillator_spec, NULL);
+}
+
+void sig_dsp_SineOscillator_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_SineOscillator_spec);
+    sig_osc_Oscillator_init(&self->state);
 }
 
 void sig_dsp_SineOscillator_destroy(struct sig_Allocator* allocator,
@@ -3505,7 +3560,7 @@ void sig_dsp_SineOscillator_generate(void* signal) {
     struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
-    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.freq);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT phaseOffset = FLOAT_ARRAY(self->inputs.phaseOffset);
     const float* SIG_RESTRICT mul = FLOAT_ARRAY(self->inputs.mul);
     const float* SIG_RESTRICT add = FLOAT_ARRAY(self->inputs.add);
@@ -3513,11 +3568,11 @@ void sig_dsp_SineOscillator_generate(void* signal) {
     float* SIG_RESTRICT eocOutput = FLOAT_ARRAY(self->outputs.eoc);
 
     uint32_t phaseAccumulator = self->state.phaseAccumulator;
+    float eoc = self->state.eoc;
 
     for (size_t i = 0; i < blockSize; i++) {
         float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
             phaseAccumulator) + phaseOffset[i];
-        float eoc = sig_osc_Oscillator_eoc(modulatedPhase);
         modulatedPhase = sig_osc_Oscillator_wrapPhase(modulatedPhase);
 
         float angularPhase = modulatedPhase * sig_TWOPI;
@@ -3527,37 +3582,49 @@ void sig_dsp_SineOscillator_generate(void* signal) {
         mainOutput[i] = scaledSample;
         eocOutput[i] = eoc;
 
-        sig_osc_Oscillator_accumulatePhase(&phaseAccumulator,
+        eoc = sig_osc_Oscillator_accumulatePhase(&phaseAccumulator,
             frequency[i], sampleRate);
     }
 
     self->state.phaseAccumulator = phaseAccumulator;
+    self->state.eoc = eoc;
 }
 
 
-void sig_dsp_FastLFSineOscillator_init(
-    struct sig_dsp_FastLFSineOscillator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_FastLFSineOscillator_generate);
+static const struct sig_spec_Port sig_dsp_FastLFSineOscillator_inputs[] = {
+    sig_spec_INPUT(sig_dsp_FastLFSineOscillator, frequency, 1.0f),
+    sig_spec_INPUT(sig_dsp_FastLFSineOscillator, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_FastLFSineOscillator, add, 0.0f)
+};
 
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_UNITY(self, mul, context);
-    sig_CONNECT_TO_SILENCE(self, add, context);
+static const struct sig_spec_Port sig_dsp_FastLFSineOscillator_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_FastLFSineOscillator, main)
+};
 
-    sig_osc_FastLFSine_init(&self->state,
-        self->signal.audioSettings->sampleRate);
-}
+const struct sig_spec_Signal sig_dsp_FastLFSineOscillator_spec = {
+    .name = "sig.dsp.fastLFSineOscillator",
+    .size = sizeof(struct sig_dsp_FastLFSineOscillator),
+    .inputs = sig_dsp_FastLFSineOscillator_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_FastLFSineOscillator_inputs),
+    .outputs = sig_dsp_FastLFSineOscillator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_FastLFSineOscillator_outputs),
+    .init = sig_dsp_FastLFSineOscillator_init,
+    .generate = sig_dsp_FastLFSineOscillator_generate
+};
 
 struct sig_dsp_FastLFSineOscillator* sig_dsp_FastLFSineOscillator_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_FastLFSineOscillator* self = sig_MALLOC(allocator,
-        struct sig_dsp_FastLFSineOscillator);
-    sig_dsp_FastLFSineOscillator_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_FastLFSineOscillator_spec, NULL);
+}
 
-    return self;
+void sig_dsp_FastLFSineOscillator_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_FastLFSineOscillator* self =
+        (struct sig_dsp_FastLFSineOscillator*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_FastLFSineOscillator_spec);
+    sig_osc_FastLFSine_init(&self->state, context->audioSettings->sampleRate);
 }
 
 void sig_dsp_FastLFSineOscillator_generate(void* signal) {
@@ -3585,30 +3652,46 @@ void sig_dsp_FastLFSineOscillator_generate(void* signal) {
 void sig_dsp_FastLFSineOscillator_destroy(
     struct sig_Allocator* allocator,
     struct sig_dsp_FastLFSineOscillator* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
-    self = NULL;
+    sig_spec_destroySignal(allocator, self);
 }
 
 
-void sig_dsp_LFTriangle_init(struct sig_dsp_Oscillator* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Oscillator_init(self, context, *sig_dsp_LFTriangle_generate);
+static const struct sig_spec_Port sig_dsp_LFTriangle_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Oscillator, frequency, 1.0f),
+    sig_spec_INPUT(sig_dsp_Oscillator, phaseOffset, 0.0f),
+    sig_spec_INPUT(sig_dsp_Oscillator, mul, 1.0f),
+    sig_spec_INPUT(sig_dsp_Oscillator, add, 0.0f)
+};
+
+const struct sig_spec_Signal sig_dsp_LFTriangle_spec = {
+    .name = "sig.dsp.lfTriangle",
+    .size = sizeof(struct sig_dsp_Oscillator),
+    .inputs = sig_dsp_LFTriangle_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_LFTriangle_inputs),
+    .outputs = sig_dsp_Oscillator_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Oscillator_outputs),
+    .init = sig_dsp_LFTriangle_init,
+    .generate = sig_dsp_LFTriangle_generate
 };
 
 struct sig_dsp_Oscillator* sig_dsp_LFTriangle_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return sig_dsp_Oscillator_new(allocator, context,
-        *sig_dsp_LFTriangle_generate);
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_LFTriangle_spec, NULL);
+}
+
+void sig_dsp_LFTriangle_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_LFTriangle_spec);
+    sig_osc_Oscillator_init(&self->state);
 }
 
 void sig_dsp_LFTriangle_generate(void* signal) {
     struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
-    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.freq);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT phaseOffset = FLOAT_ARRAY(self->inputs.phaseOffset);
     const float* SIG_RESTRICT mul = FLOAT_ARRAY(self->inputs.mul);
     const float* SIG_RESTRICT add = FLOAT_ARRAY(self->inputs.add);
@@ -3616,11 +3699,11 @@ void sig_dsp_LFTriangle_generate(void* signal) {
     float* SIG_RESTRICT eocOutput = FLOAT_ARRAY(self->outputs.eoc);
 
     uint32_t phaseAccumulator = self->state.phaseAccumulator;
+    float eoc = self->state.eoc;
 
     for (size_t i = 0; i < blockSize; i++) {
         float modulatedPhase = sig_osc_Oscillator_normalizedPhase(
             phaseAccumulator) + phaseOffset[i];
-        float eoc = sig_osc_Oscillator_eoc(modulatedPhase);
         modulatedPhase = sig_osc_Oscillator_wrapPhase(modulatedPhase) *
             sig_TWOPI;
 
@@ -3630,11 +3713,12 @@ void sig_dsp_LFTriangle_generate(void* signal) {
 
         mainOutput[i] = scaledSample;
         eocOutput[i] = eoc;
-        sig_osc_Oscillator_accumulatePhase(&phaseAccumulator,
+        eoc = sig_osc_Oscillator_accumulatePhase(&phaseAccumulator,
             frequency[i], sampleRate);
     }
 
     self->state.phaseAccumulator = phaseAccumulator;
+    self->state.eoc = eoc;
 }
 
 void sig_dsp_LFTriangle_destroy(struct sig_Allocator* allocator,
@@ -3648,7 +3732,7 @@ void sig_dsp_WavetableOscillator_init(
     struct sig_SignalContext* context) {
     sig_dsp_Signal_init(self, context, *sig_dsp_WavetableOscillator_generate);
 
-    sig_CONNECT_TO_SILENCE(self, freq, context);
+    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
     sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
     sig_CONNECT_TO_UNITY(self, mul, context);
     sig_CONNECT_TO_SILENCE(self, add, context);
@@ -3673,7 +3757,7 @@ void sig_dsp_WavetableOscillator_generate(void* signal) {
         (struct sig_dsp_WavetableOscillator*) signal;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
-    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.freq);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT phaseOffset = FLOAT_ARRAY(self->inputs.phaseOffset);
     const float* SIG_RESTRICT mul = FLOAT_ARRAY(self->inputs.mul);
     const float* SIG_RESTRICT add = FLOAT_ARRAY(self->inputs.add);
@@ -3711,7 +3795,7 @@ void sig_dsp_WavetableBankOscillator_init(
     struct sig_SignalContext* context) {
     sig_dsp_Signal_init(self, context, *sig_dsp_WavetableBankOscillator_generate);
 
-    sig_CONNECT_TO_SILENCE(self, freq, context);
+    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
     sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
     sig_CONNECT_TO_UNITY(self, mul, context);
     sig_CONNECT_TO_SILENCE(self, add, context);
@@ -3739,7 +3823,7 @@ extern inline void sig_dsp_WavetableBankOscillator_generate(
     self->state.wavetables = self->wavetables;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
-    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.freq);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT phaseOffset = FLOAT_ARRAY(self->inputs.phaseOffset);
     const float* SIG_RESTRICT tableIndex = FLOAT_ARRAY(self->inputs.tableIndex);
     const float* SIG_RESTRICT mul = FLOAT_ARRAY(self->inputs.mul);
@@ -3777,7 +3861,7 @@ void sig_dsp_AdditiveWavetableBankOscillator_init(
     self->wavetables = NULL;
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
 
-    sig_CONNECT_TO_SILENCE(self, freq, context);
+    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
     sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
     sig_CONNECT_TO_UNITY(self, mul, context);
     sig_CONNECT_TO_SILENCE(self, add, context);
@@ -3802,7 +3886,7 @@ extern inline void sig_dsp_AdditiveWavetableBankOscillator_generate(
         (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
     const size_t blockSize = self->signal.audioSettings->blockSize;
     const float sampleRate = self->signal.audioSettings->sampleRate;
-    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.freq);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
     const float* SIG_RESTRICT phaseOffset = FLOAT_ARRAY(self->inputs.phaseOffset);
     const float* SIG_RESTRICT tableIndex = FLOAT_ARRAY(self->inputs.tableIndex);
     const float* SIG_RESTRICT mul = FLOAT_ARRAY(self->inputs.mul);
@@ -3832,22 +3916,35 @@ void sig_dsp_AdditiveWavetableBankOscillator_destroy(
     sig_dsp_Signal_destroy(allocator, (void*) self);
 }
 
-struct sig_dsp_Phasor* sig_dsp_Phasor_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_Phasor* self = sig_MALLOC(allocator, struct sig_dsp_Phasor);
-    sig_dsp_Phasor_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
+static const struct sig_spec_Port sig_dsp_Phasor_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Phasor, frequency, 1.0f)
+};
 
-    return self;
+static const struct sig_spec_Port sig_dsp_Phasor_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Phasor, main)
+};
+
+const struct sig_spec_Signal sig_dsp_Phasor_spec = {
+    .name = "sig.dsp.phasor",
+    .size = sizeof(struct sig_dsp_Phasor),
+    .inputs = sig_dsp_Phasor_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Phasor_inputs),
+    .outputs = sig_dsp_Phasor_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Phasor_outputs),
+    .init = sig_dsp_Phasor_init,
+    .generate = sig_dsp_Phasor_generate
+};
+
+struct sig_dsp_Phasor* sig_dsp_Phasor_new(
+    struct sig_Allocator* allocator,
+    struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Phasor_spec, NULL);
 }
 
-void sig_dsp_Phasor_init(struct sig_dsp_Phasor* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Phasor_generate);
+void sig_dsp_Phasor_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Phasor* self = (struct sig_dsp_Phasor*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Phasor_spec);
     sig_osc_Oscillator_init(&self->state);
-
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
 }
 
 void sig_dsp_Phasor_generate(void* signal) {
@@ -3869,36 +3966,50 @@ void sig_dsp_Phasor_generate(void* signal) {
 
 void sig_dsp_Phasor_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Phasor* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
+
+static const struct sig_spec_Port sig_dsp_RatioPhasor_inputs[] = {
+    sig_spec_INPUT(sig_dsp_RatioPhasor, reference, 0.0f),
+    sig_spec_INPUT(sig_dsp_RatioPhasor, numerator, 1.0f),
+    sig_spec_INPUT(sig_dsp_RatioPhasor, denominator, 1.0f),
+    sig_spec_INPUT(sig_dsp_RatioPhasor, octaves, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_RatioPhasor, glide, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_RatioPhasor, maxFrequency, FLT_MAX)
+};
+
+static const struct sig_spec_Port sig_dsp_RatioPhasor_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_RatioPhasor, main)
+};
+
+const struct sig_spec_Signal sig_dsp_RatioPhasor_spec = {
+    .name = "sig.dsp.ratioPhasor",
+    .size = sizeof(struct sig_dsp_RatioPhasor),
+    .inputs = sig_dsp_RatioPhasor_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_RatioPhasor_inputs),
+    .outputs = sig_dsp_RatioPhasor_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_RatioPhasor_outputs),
+    .init = sig_dsp_RatioPhasor_init,
+    .generate = sig_dsp_RatioPhasor_generate
+};
 
 struct sig_dsp_RatioPhasor* sig_dsp_RatioPhasor_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_RatioPhasor* self = sig_MALLOC(allocator,
-        struct sig_dsp_RatioPhasor);
-    sig_dsp_RatioPhasor_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    struct sig_Allocator* allocator,
+    struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_RatioPhasor_spec, NULL);
 }
 
-void sig_dsp_RatioPhasor_init(struct sig_dsp_RatioPhasor* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_RatioPhasor_generate);
+void sig_dsp_RatioPhasor_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_RatioPhasor* self = (struct sig_dsp_RatioPhasor*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_RatioPhasor_spec);
     sig_osc_RatioPhasor_init(&self->state);
-    self->parameters.glide = 0.0f;
-    self->previousGlide = 0.0f;
-    self->parameters.maxFrequency = self->signal.audioSettings->sampleRate *
-        0.5f;
+    sig_osc_RatioPhasor_calculateCoefficient(&self->state,
+        self->parameters.glide, context->audioSettings->sampleRate);
+    sig_osc_RatioPhasor_setMaxFrequency(&self->state,
+        self->parameters.maxFrequency, context->audioSettings->sampleRate);
+    self->previousGlide = self->parameters.glide;
     self->previousMaxFrequency = self->parameters.maxFrequency;
-
-    sig_CONNECT_TO_SILENCE(self, reference, context);
-    sig_CONNECT_TO_UNITY(self, numerator, context);
-    sig_CONNECT_TO_UNITY(self, denominator, context);
-    sig_CONNECT_TO_SILENCE(self, octaves, context);
 }
 
 void sig_dsp_RatioPhasor_generate(void* signal) {
@@ -3938,9 +4049,7 @@ void sig_dsp_RatioPhasor_generate(void* signal) {
 
 void sig_dsp_RatioPhasor_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_RatioPhasor* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 struct sig_dsp_WavetableReader* sig_dsp_WavetableReader_new(
@@ -4185,7 +4294,7 @@ void sig_dsp_Smooth_generate(void* signal) {
     const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
     for (size_t i = 0; i < blockSize; i++) {
         out[i] = previousSample =
-            sig_filter_smooth(
+            sig_filter_onepole(
                 in[i], previousSample, a1);
     }
 
@@ -4261,86 +4370,136 @@ void sig_dsp_DCBlock_destroy(struct sig_Allocator* allocator,
 }
 
 
-void sig_dsp_OnePole_init(struct sig_dsp_OnePole* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_OnePole_generate);
-    self->parameters.mode = sig_dsp_OnePole_Mode_LOW_PASS;
-    self->a1 = 0.0f;
-    self->b0 = 1.0f;
-    self->previousFrequency = 0.0f;
-    self->previousMode = sig_dsp_OnePole_Mode_NOT_SPECIFIED;
-    self->previousSample = 0.0f;
+static const struct sig_spec_Port sig_dsp_OnePole_inputs[] = {
+    sig_spec_INPUT(sig_dsp_OnePole, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_OnePole, frequency, sig_DEFAULT_FILTER_FREQUENCY)
+};
 
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-}
+static const struct sig_spec_Port sig_dsp_OnePole_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_OnePole, main)
+};
 
-struct sig_dsp_OnePole* sig_dsp_OnePole_new(
+const struct sig_spec_Signal sig_dsp_OnePoleLowPass_spec = {
+    .name = "sig.dsp.onePoleLowPass",
+    .size = sizeof(struct sig_dsp_OnePole),
+    .inputs = sig_dsp_OnePole_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_inputs),
+    .outputs = sig_dsp_OnePole_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_outputs),
+    .init = sig_dsp_OnePoleLowPass_init,
+    .generate = sig_dsp_OnePoleLowPass_generate
+};
+
+struct sig_dsp_OnePole* sig_dsp_OnePoleLowPass_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_OnePole* self = sig_MALLOC(allocator,
-        struct sig_dsp_OnePole);
-    sig_dsp_OnePole_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_OnePoleLowPass_spec, NULL);
 }
 
-extern inline void sig_dsp_OnePole_recalculateCoefficients(
-    struct sig_dsp_OnePole* self, float frequency) {
-    float sampleRate = self->signal.audioSettings->sampleRate;
-    enum sig_dsp_OnePole_Mode mode = self->parameters.mode;
-
-    self->previousFrequency = frequency;
-    self->previousMode = mode;
-
-    if (mode == sig_dsp_OnePole_Mode_HIGH_PASS) {
-        self->a1 = sig_filter_onepole_HPF_calculateA1(frequency, sampleRate);
-        self->b0 = sig_filter_onepole_HPF_calculateB0(self->a1);
-    } else {
-        self->a1 = sig_filter_onepole_LPF_calculateA1(frequency, sampleRate);
-        self->b0 = sig_filter_onepole_LPF_calculateB0(self->a1);
-    }
+void sig_dsp_OnePoleLowPass_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_OnePoleLowPass_spec);
+    self->a1 = 0.0f;
+    self->previousFrequency = -1.0f;
+    self->previousLow = 0.0f;
 }
 
-void sig_dsp_OnePole_generate(void* signal) {
+void sig_dsp_OnePoleLowPass_generate(void* signal) {
     struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
 
     const size_t blockSize = self->signal.audioSettings->blockSize;
+    const float sampleRate = self->signal.audioSettings->sampleRate;
     float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
-    const float* SIG_RESTRICT in = FLOAT_ARRAY(self->inputs.source);
-    const float* SIG_RESTRICT freqIn = FLOAT_ARRAY(self->inputs.frequency);
+    const float* SIG_RESTRICT source = FLOAT_ARRAY(self->inputs.source);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
 
-    float previousSample = self->previousSample;
-    float previousFrequency = self->previousFrequency;
-    bool hasModeChanged = self->previousMode != self->parameters.mode;
-    float b0 = self->b0;
     float a1 = self->a1;
+    float previousFrequency = self->previousFrequency;
+    float previousLow = self->previousLow;
 
     for (size_t i = 0; i < blockSize; i++) {
-        float frequency = freqIn[i];
-        if (previousFrequency != frequency || hasModeChanged) {
-            sig_dsp_OnePole_recalculateCoefficients(self, frequency);
-            previousFrequency = frequency;
-            hasModeChanged = false;
-            b0 = self->b0;
-            a1 = self->a1;
+        if (frequency[i] != previousFrequency) {
+            previousFrequency = frequency[i];
+            a1 = sig_filter_onepole_calculateCoefficient(previousFrequency,
+                sampleRate);
         }
 
-        float sample = sig_filter_onepole(in[i], previousSample, b0, a1);
-        out[i] = sample;
-        previousSample = sample;
+        previousLow = sig_filter_onepole(source[i], previousLow, a1);
+        out[i] = previousLow;
     }
 
-    self->previousSample = previousSample;
+    self->a1 = a1;
+    self->previousFrequency = previousFrequency;
+    self->previousLow = previousLow;
 }
 
-void sig_dsp_OnePole_destroy(struct sig_Allocator* allocator,
+void sig_dsp_OnePoleLowPass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_OnePole* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, (void*) self);
+    sig_spec_destroySignal(allocator, self);
+}
+
+
+const struct sig_spec_Signal sig_dsp_OnePoleHighPass_spec = {
+    .name = "sig.dsp.onePoleHighPass",
+    .size = sizeof(struct sig_dsp_OnePole),
+    .inputs = sig_dsp_OnePole_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_inputs),
+    .outputs = sig_dsp_OnePole_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_outputs),
+    .init = sig_dsp_OnePoleHighPass_init,
+    .generate = sig_dsp_OnePoleHighPass_generate
+};
+
+struct sig_dsp_OnePole* sig_dsp_OnePoleHighPass_new(
+    struct sig_Allocator* allocator,
+    struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_OnePoleHighPass_spec, NULL);
+}
+
+void sig_dsp_OnePoleHighPass_init(void* signal,
+    struct sig_SignalContext* context) {
+    struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_OnePoleHighPass_spec);
+    self->a1 = 0.0f;
+    self->previousFrequency = -1.0f;
+    self->previousLow = 0.0f;
+}
+
+void sig_dsp_OnePoleHighPass_generate(void* signal) {
+    struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
+
+    const size_t blockSize = self->signal.audioSettings->blockSize;
+    const float sampleRate = self->signal.audioSettings->sampleRate;
+    float* SIG_RESTRICT out = FLOAT_ARRAY(self->outputs.main);
+    const float* SIG_RESTRICT source = FLOAT_ARRAY(self->inputs.source);
+    const float* SIG_RESTRICT frequency = FLOAT_ARRAY(self->inputs.frequency);
+
+    float a1 = self->a1;
+    float previousFrequency = self->previousFrequency;
+    float previousLow = self->previousLow;
+
+    for (size_t i = 0; i < blockSize; i++) {
+        if (frequency[i] != previousFrequency) {
+            previousFrequency = frequency[i];
+            a1 = sig_filter_onepole_calculateCoefficient(previousFrequency,
+                sampleRate);
+        }
+
+        out[i] = sig_filter_onepole_highPass(source[i], previousLow, a1);
+        previousLow = sig_filter_onepole(source[i], previousLow, a1);
+    }
+
+    self->a1 = a1;
+    self->previousFrequency = previousFrequency;
+    self->previousLow = previousLow;
+}
+
+void sig_dsp_OnePoleHighPass_destroy(struct sig_Allocator* allocator,
+    struct sig_dsp_OnePole* self) {
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -4696,7 +4855,7 @@ void sig_dsp_Downsample_destroy(struct sig_Allocator* allocator,
 
 
 static const struct sig_spec_Port sig_dsp_Dust_inputs[] = {
-    sig_spec_INPUT(sig_dsp_Dust, density, 0.0f),
+    sig_spec_INPUT(sig_dsp_Dust, density, 1.0f),
     sig_spec_PARAMETER(sig_dsp_Dust, bipolar, 0.0f)
 };
 
@@ -5605,8 +5764,8 @@ static const struct sig_spec_Port sig_dsp_LinearMap_inputs[] = {
     sig_spec_INPUT(sig_dsp_LinearMap, source, 0.0f),
     sig_spec_PARAMETER(sig_dsp_LinearMap, fromMin, -1.0f),
     sig_spec_PARAMETER(sig_dsp_LinearMap, fromMax, 1.0f),
-    sig_spec_PARAMETER(sig_dsp_LinearMap, toMin, -5.0f),
-    sig_spec_PARAMETER(sig_dsp_LinearMap, toMax, 5.0f)
+    sig_spec_PARAMETER(sig_dsp_LinearMap, toMin, -1.0f),
+    sig_spec_PARAMETER(sig_dsp_LinearMap, toMax, 1.0f)
 };
 
 static const struct sig_spec_Port sig_dsp_LinearMap_outputs[] = {
@@ -5705,9 +5864,9 @@ void sig_dsp_TwoOpFM_init(struct sig_dsp_TwoOpFM* self,
     sig_osc_Wavetable_init(&self->modulatorState, self->sineTable);
     sig_DelayLine_init(&self->feedbackDelay);
 
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
+    self->inputs.frequency = context->oscillatorFrequency->outputs.main;
     sig_CONNECT_TO_SILENCE(self, index, context);
-    sig_CONNECT_TO_SILENCE(self, ratio, context);
+    sig_CONNECT_TO_UNITY(self, ratio, context);
     sig_CONNECT_TO_SILENCE(self, phaseOffset, context);
     sig_CONNECT_TO_SILENCE(self, modulatorPhaseOffset, context);
     sig_CONNECT_TO_SILENCE(self, feedbackGain, context);
@@ -5787,39 +5946,46 @@ void sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(
 }
 
 
+static const struct sig_spec_Port sig_dsp_Ladder_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Ladder, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Ladder, frequency, sig_DEFAULT_FILTER_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_Ladder, resonance, 0.0f),
+    sig_spec_INPUT(sig_dsp_Ladder, inputGain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Ladder, pole1Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Ladder, pole2Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Ladder, pole3Gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_Ladder, pole4Gain, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_Ladder, passbandGain, 0.5f)
+};
+
+static const struct sig_spec_Port sig_dsp_Ladder_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_Ladder, main),
+    sig_spec_OUTPUT(sig_dsp_Ladder, twoPole),
+    sig_spec_OUTPUT(sig_dsp_Ladder, fourPole)
+};
+
+const struct sig_spec_Signal sig_dsp_Ladder_spec = {
+    .name = "sig.dsp.ladder",
+    .size = sizeof(struct sig_dsp_Ladder),
+    .inputs = sig_dsp_Ladder_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Ladder_inputs),
+    .outputs = sig_dsp_Ladder_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Ladder_outputs),
+    .init = sig_dsp_Ladder_init,
+    .generate = sig_dsp_Ladder_generate
+};
+
 struct sig_dsp_Ladder* sig_dsp_Ladder_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_Ladder* self = sig_MALLOC(allocator,
-        struct sig_dsp_Ladder);
-    sig_dsp_Ladder_init(self, context);
-    sig_dsp_FourPoleFilter_Outputs_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_Ladder_spec, NULL);
 }
 
-void sig_dsp_Ladder_init(
-    struct sig_dsp_Ladder* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_Ladder_generate);
-
-    struct sig_dsp_Ladder_Parameters parameters = {
-        .passbandGain = 0.5f
-    };
-    self->parameters = parameters;
-
+void sig_dsp_Ladder_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Ladder* self = (struct sig_dsp_Ladder*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_Ladder_spec);
     sig_filter_Ladder_init(&self->state, 4);
     self->previousFrequency = -1.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_SILENCE(self, resonance, context);
-    sig_CONNECT_TO_SILENCE(self, inputGain, context);
-    sig_CONNECT_TO_SILENCE(self, pole1Gain, context);
-    sig_CONNECT_TO_SILENCE(self, pole2Gain, context);
-    sig_CONNECT_TO_SILENCE(self, pole3Gain, context);
-    sig_CONNECT_TO_UNITY(self, pole4Gain, context);
 }
 
 void sig_dsp_Ladder_generate(void* signal) {
@@ -5871,33 +6037,42 @@ void sig_dsp_Ladder_generate(void* signal) {
 
 void sig_dsp_Ladder_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Ladder* self) {
-    sig_dsp_FourPoleFilter_Outputs_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
+
+static const struct sig_spec_Port sig_dsp_TiltEQ_inputs[] = {
+    sig_spec_INPUT(sig_dsp_TiltEQ, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_TiltEQ, frequency, sig_DEFAULT_FILTER_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_TiltEQ, gain, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_TiltEQ_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_TiltEQ, main)
+};
+
+const struct sig_spec_Signal sig_dsp_TiltEQ_spec = {
+    .name = "sig.dsp.tiltEQ",
+    .size = sizeof(struct sig_dsp_TiltEQ),
+    .inputs = sig_dsp_TiltEQ_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_TiltEQ_inputs),
+    .outputs = sig_dsp_TiltEQ_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_TiltEQ_outputs),
+    .init = sig_dsp_TiltEQ_init,
+    .generate = sig_dsp_TiltEQ_generate
+};
 
 struct sig_dsp_TiltEQ* sig_dsp_TiltEQ_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    struct sig_dsp_TiltEQ* self = sig_MALLOC(allocator,
-        struct sig_dsp_TiltEQ);
-    sig_dsp_TiltEQ_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    return sig_spec_newSignal(allocator, context, &sig_dsp_TiltEQ_spec, NULL);
 }
 
-void sig_dsp_TiltEQ_init(struct sig_dsp_TiltEQ* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_TiltEQ_generate);
-    self->sr3 = 3.0f * self->signal.audioSettings->sampleRate;
+void sig_dsp_TiltEQ_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_TiltEQ* self = (struct sig_dsp_TiltEQ*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_TiltEQ_spec);
+    self->sr3 = 3.0f * context->audioSettings->sampleRate;
     self->lpOut = 0.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_SILENCE(self, gain, context);
 }
 
 void sig_dsp_TiltEQ_generate(void* signal) {
@@ -5931,10 +6106,9 @@ void sig_dsp_TiltEQ_generate(void* signal) {
 
         float omega = 2.0f * sig_PI * f0;
         float n = 1.0 / (sr3 + omega);
-        float a0 = 2.0 * omega * n;
-        float b1 = (sr3 - omega) * n;
+        float a1 = (sr3 - omega) * n;
 
-        lpOut = a0 * source + b1 * lpOut;
+        lpOut = sig_filter_onepole(source, lpOut, a1);
         out[i] = source + lgain * lpOut +
             hgain * (source - lpOut);
     }
@@ -5944,9 +6118,7 @@ void sig_dsp_TiltEQ_generate(void* signal) {
 
 void sig_dsp_TiltEQ_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_TiltEQ* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -5986,26 +6158,44 @@ static inline void sig_dsp_SVF_updateCoefficients(struct sig_filter_SVF* state,
     }
 }
 
-struct sig_dsp_SVF* sig_dsp_SVF_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_SVF* self = sig_MALLOC(allocator, struct sig_dsp_SVF);
-    sig_dsp_SVF_init(self, context);
-    sig_dsp_SVF_Outputs_newAudioBlocks(allocator, context->audioSettings,
-        &self->outputs);
+static const struct sig_spec_Port sig_dsp_SVF_inputs[] = {
+    sig_spec_INPUT(sig_dsp_SVF, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_SVF, frequency, sig_DEFAULT_FILTER_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_SVF, resonance, 0.0f)
+};
 
-    return self;
+static const struct sig_spec_Port sig_dsp_SVF_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_SVF, low),
+    sig_spec_OUTPUT(sig_dsp_SVF, band),
+    sig_spec_OUTPUT(sig_dsp_SVF, high),
+    sig_spec_OUTPUT(sig_dsp_SVF, notch),
+    sig_spec_OUTPUT(sig_dsp_SVF, peak),
+    sig_spec_OUTPUT(sig_dsp_SVF, all)
+};
+
+const struct sig_spec_Signal sig_dsp_SVF_spec = {
+    .name = "sig.dsp.svf",
+    .size = sizeof(struct sig_dsp_SVF),
+    .inputs = sig_dsp_SVF_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_SVF_inputs),
+    .outputs = sig_dsp_SVF_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SVF_outputs),
+    .init = sig_dsp_SVF_init,
+    .generate = sig_dsp_SVF_generate
+};
+
+struct sig_dsp_SVF* sig_dsp_SVF_new(
+    struct sig_Allocator* allocator,
+    struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context, &sig_dsp_SVF_spec, NULL);
 }
 
-void sig_dsp_SVF_init(struct sig_dsp_SVF* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_SVF_generate);
+void sig_dsp_SVF_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_SVF* self = (struct sig_dsp_SVF*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_SVF_spec);
     sig_filter_SVF_init(&self->state);
     self->previousFrequency = -1.0f;
     self->previousResonance = -1.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_SILENCE(self, resonance, context);
 }
 
 void sig_dsp_SVF_generate(void* signal) {
@@ -6053,31 +6243,43 @@ void sig_dsp_SVF_generate(void* signal) {
 
 void sig_dsp_SVF_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_SVF* self) {
-    sig_dsp_SVF_Outputs_destroyAudioBlocks(allocator, &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
+
+static const struct sig_spec_Port sig_dsp_SVFLowPass_inputs[] = {
+    sig_spec_INPUT(sig_dsp_SVFLowPass, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_SVFLowPass, frequency, sig_DEFAULT_FILTER_FREQUENCY),
+    sig_spec_INPUT(sig_dsp_SVFLowPass, resonance, 0.0f)
+};
+
+static const struct sig_spec_Port sig_dsp_SVFLowPass_outputs[] = {
+    sig_spec_OUTPUT(sig_dsp_SVFLowPass, main)
+};
+
+const struct sig_spec_Signal sig_dsp_SVFLowPass_spec = {
+    .name = "sig.dsp.svfLowPass",
+    .size = sizeof(struct sig_dsp_SVFLowPass),
+    .inputs = sig_dsp_SVFLowPass_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_SVFLowPass_inputs),
+    .outputs = sig_dsp_SVFLowPass_outputs,
+    .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SVFLowPass_outputs),
+    .init = sig_dsp_SVFLowPass_init,
+    .generate = sig_dsp_SVFLowPass_generate
+};
 
 struct sig_dsp_SVFLowPass* sig_dsp_SVFLowPass_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    struct sig_dsp_SVFLowPass* self = sig_MALLOC(allocator,
-        struct sig_dsp_SVFLowPass);
-    sig_dsp_SVFLowPass_init(self, context);
-    sig_dsp_Signal_SingleMonoOutput_newAudioBlocks(allocator,
-        context->audioSettings, &self->outputs);
-
-    return self;
+    struct sig_Allocator* allocator,
+    struct sig_SignalContext* context) {
+    return sig_spec_newSignal(allocator, context,
+        &sig_dsp_SVFLowPass_spec, NULL);
 }
 
-void sig_dsp_SVFLowPass_init(struct sig_dsp_SVFLowPass* self,
-    struct sig_SignalContext* context) {
-    sig_dsp_Signal_init(self, context, *sig_dsp_SVFLowPass_generate);
+void sig_dsp_SVFLowPass_init(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_SVFLowPass* self = (struct sig_dsp_SVFLowPass*) signal;
+    sig_spec_initSignal(self, context, &sig_dsp_SVFLowPass_spec);
     sig_filter_SVF_init(&self->state);
     self->previousFrequency = -1.0f;
     self->previousResonance = -1.0f;
-
-    sig_CONNECT_TO_SILENCE(self, source, context);
-    sig_CONNECT_TO_SILENCE(self, frequency, context);
-    sig_CONNECT_TO_SILENCE(self, resonance, context);
 }
 
 void sig_dsp_SVFLowPass_generate(void* signal) {
@@ -6112,9 +6314,7 @@ void sig_dsp_SVFLowPass_generate(void* signal) {
 
 void sig_dsp_SVFLowPass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_SVFLowPass* self) {
-    sig_dsp_Signal_SingleMonoOutput_destroyAudioBlocks(allocator,
-        &self->outputs);
-    sig_dsp_Signal_destroy(allocator, self);
+    sig_spec_destroySignal(allocator, self);
 }
 
 
@@ -6362,7 +6562,7 @@ void sig_dsp_Comb_generate(void* signal) {
         }
 
         float read = sig_DelayLine_linearReadAt(self->delayLine, readPos);
-        previousSample = sig_filter_smooth(read, previousSample,
+        previousSample = sig_filter_onepole(read, previousSample,
             lpfCoefficient);
         float toWrite = sig_DelayLine_feedback(source, previousSample,
             feedbackGain);
@@ -6794,7 +6994,7 @@ void sig_dsp_Calibrator_destroy(struct sig_Allocator* allocator,
 
 static const struct sig_spec_Port sig_dsp_SineWavefolder_inputs[] = {
     sig_spec_INPUT(sig_dsp_SineWavefolder, source, 0.0f),
-    sig_spec_INPUT(sig_dsp_SineWavefolder, gain, 0.0f),
+    sig_spec_INPUT(sig_dsp_SineWavefolder, gain, 1.0f),
     sig_spec_INPUT(sig_dsp_SineWavefolder, factor, 0.0f)
 };
 

@@ -160,7 +160,7 @@ This rule is about who acts, not about word order. A sentence does not have to s
 
 Keep sentences short. Define each term in its own sentence, and avoid long chains of qualifications.
 
-- Not "A frequency change recalculates the coefficients," but "When the frequency input changes, the OnePole Signal recalculates its filter coefficients."
+- Not "A frequency change recalculates the coefficients," but "When the frequency input changes, the SVF Signal recalculates its filter coefficients."
 - Not "Unconnected inputs are fed silence," but "The Signal's init function connects each unconnected input to the signal context's silence signal."
 - Keep "Delaying a saw by half a cycle negates its odd harmonics." It states a mathematical fact, and nothing in the program acts.
 - Keep "The gate is delayed by a block." The reader needs to know the delay, not which code causes it.

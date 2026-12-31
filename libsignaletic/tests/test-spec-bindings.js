@@ -118,7 +118,7 @@ const signalCases = [
         name: "LinearMap",
         structName: "sig_dsp_LinearMap",
         inputs: {source: 1},
-        expected: 5
+        expected: 1
     },
     {
         name: "LinearToFreq",
@@ -190,7 +190,7 @@ const signalCases = [
         name: "Accumulate",
         structName: "sig_dsp_Accumulate",
         inputs: {source: 0.5},
-        expected: 1.5
+        expected: 0.5
     },
     {
         name: "DCBlock",
@@ -239,6 +239,42 @@ const signalCases = [
         structName: "sig_dsp_Allpass",
         inputs: {source: 6},
         expected: 6
+    },
+    {
+        name: "Value",
+        structName: "sig_dsp_Value",
+        inputs: {},
+        expected: 1
+    },
+    {
+        name: "RatioPhasor",
+        structName: "sig_dsp_RatioPhasor",
+        inputs: {reference: 0.25, numerator: 2},
+        expected: 0.5
+    },
+    {
+        name: "SineOscillator",
+        structName: "sig_dsp_Oscillator",
+        inputs: {phaseOffset: 0.25, mul: 2, add: 3},
+        expected: 5
+    },
+    {
+        name: "LFTriangle",
+        structName: "sig_dsp_Oscillator",
+        inputs: {phaseOffset: 0.5, mul: 2, add: 3},
+        expected: 1
+    },
+    {
+        name: "FastLFSineOscillator",
+        structName: "sig_dsp_FastLFSineOscillator",
+        inputs: {frequency: 0, add: 6},
+        expected: 6
+    },
+    {
+        name: "TiltEQ",
+        structName: "sig_dsp_TiltEQ",
+        inputs: {source: 6},
+        expected: 6
     }
 ];
 
@@ -276,6 +312,64 @@ test("ClockPhasor is created from its specification", () => {
 
     // The block ends seven eighths of the way through a cycle.
     assert.equal(lastSample(phasor.outputs.main), 0.875);
+});
+
+test("Phasor is created from its specification", () => {
+    const phasor = newSignalAndAssertSuccess(sig.dsp.Phasor_spec(),
+        Module.sig_dsp_Phasor);
+    phasor.inputs.frequency = newBlock(audioSettings.sampleRate / 64);
+
+    generate(phasor);
+
+    // Each sample is a 64th of a cycle.
+    assert.equal(lastSample(phasor.outputs.main), 47 / 64);
+});
+
+test("an oscillator's eoc output is 1.0 at the start of a cycle", () => {
+    const sine = newSignalAndAssertSuccess(sig.dsp.SineOscillator_spec(),
+        Module.sig_dsp_Oscillator);
+    sine.inputs.frequency = newBlock(audioSettings.sampleRate / 32);
+
+    generate(sine);
+
+    const start = sine.outputs.eoc / Float32Array.BYTES_PER_ELEMENT;
+    assert.equal(Module.HEAPF32[start + 31], 0);
+    assert.equal(Module.HEAPF32[start + 32], 1);
+    assert.equal(Module.HEAPF32[start + 33], 0);
+});
+
+const filterCases = [
+    {name: "OnePoleLowPass", structName: "sig_dsp_OnePole", output: "main"},
+    {name: "SVF", structName: "sig_dsp_SVF", output: "low"},
+    {name: "SVFLowPass", structName: "sig_dsp_SVFLowPass", output: "main"},
+    {name: "Ladder", structName: "sig_dsp_Ladder", output: "main"}
+];
+
+for (const {name, structName, output} of filterCases) {
+    test(`${name} is created from its specification`, () => {
+        const filter = newSignalAndAssertSuccess(sig.dsp[`${name}_spec`](),
+            Module[structName]);
+        filter.inputs.source = newBlock(0.01);
+        filter.inputs.frequency = newBlock(audioSettings.sampleRate / 4);
+
+        generate(filter);
+
+        const difference = lastSample(filter.outputs[output]) - 0.01;
+        assert.ok(Math.abs(difference) < 0.0001, `off by ${difference}`);
+    });
+}
+
+test("OnePoleHighPass is created from its specification", () => {
+    const filter = newSignalAndAssertSuccess(sig.dsp.OnePoleHighPass_spec(),
+        Module.sig_dsp_OnePole);
+    filter.inputs.source = newBlock(1);
+    filter.inputs.frequency = newBlock(audioSettings.sampleRate / 4);
+
+    generate(filter);
+
+    // The filter passes the start of a constant source, and then blocks it.
+    assert.ok(firstSample(filter.outputs.main) > 0.5);
+    assert.ok(Math.abs(lastSample(filter.outputs.main)) < 0.0001);
 });
 
 test("DelayWrite is created from its specification", () => {
@@ -352,6 +446,11 @@ test("spec_initSignal restores a Signal's defaults", () => {
     sig.spec_initSignal(dust, context, sig.dsp.Dust_spec());
 
     assert.equal(dust.parameters.bipolar, 0);
+});
+
+test("the context provides default frequencies", () => {
+    assert.equal(firstSample(context.oscillatorFrequency.outputs.main), 440);
+    assert.equal(firstSample(context.filterFrequency.outputs.main), 1000);
 });
 
 test("spec_destroySignal frees the Signal's memory", () => {
