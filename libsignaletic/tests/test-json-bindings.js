@@ -1,4 +1,3 @@
-// Tests the bindings for the functions that write JSON.
 "use strict";
 
 const assert = require("node:assert/strict");

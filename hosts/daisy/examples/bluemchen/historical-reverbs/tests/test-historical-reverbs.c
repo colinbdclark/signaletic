@@ -813,7 +813,6 @@ void test_sig_dsp_ReverbControls_turningSelects(void) {
     turnEncoder(controls, 1.0f, 0.0f);
     assertControls(controls, 2.0f, 0.5f, 0.0f);
 
-    // The selection wraps in both directions.
     turnEncoder(controls, 1.0f, 0.0f);
     assertControls(controls, 0.0f, 0.5f, 0.0f);
     turnEncoder(controls, -1.0f, 0.0f);

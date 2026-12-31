@@ -76,8 +76,8 @@ void UpdateOled() {
     host.device.display.Fill(!foregroundOn);
 
     sig_ui_daisy_LooperView_render(&looperView,
-        startKnob->filter->previousSample,
-        endKnob->filter->previousSample,
+        startKnob->previousSample,
+        endKnob->previousSample,
         leftLooper->playbackPos,
         foregroundOn);
 

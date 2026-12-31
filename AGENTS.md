@@ -77,6 +77,8 @@ Write expected values as literals that follow from the documented behaviour, suc
 
 Name a test helper for everything it does. A helper that acts and then asserts says both, as in `setAndAssertSuccess`.
 
+Do not write a comment that repeats what a test's name, a helper's name, or the code already shows. Comment only on what they cannot show, such as where an expected value comes from or why a test uses an unusual technique.
+
 ### Test procedure
 
 1. Add a test function whose body passes vacuously (e.g. `TEST_ASSERT(true)`) and register it in `main()` with `RUN_TEST`. Build and run the tests as described in [Build and test](#build-and-test), and confirm that the test appears in the output. Unity runs only registered tests, so this step catches a missing `RUN_TEST`.

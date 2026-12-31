@@ -1,5 +1,3 @@
-// Tests the bindings for Signal specifications, and for the functions that
-// find a Signal's inputs, parameters, and outputs by name.
 "use strict";
 
 const assert = require("node:assert/strict");
@@ -31,8 +29,6 @@ beforeEach(() => {
     status = sig.Status_new(allocator);
 });
 
-// Creates a Signal from a specification, and returns it as an instance of the
-// given struct's class.
 function newSignalAndAssertSuccess(spec, struct) {
     const pointer = sig.Signal_new(allocator, context, spec, status);
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
@@ -52,7 +48,6 @@ function newBuffer(samples) {
     return buffer;
 }
 
-// Creates a block with a one-sample pulse at the start of each period.
 function newPulseBlock(period) {
     const block = newBlock(0);
     const start = block / Float32Array.BYTES_PER_ELEMENT;
@@ -72,7 +67,6 @@ function lastSample(block) {
         audioSettings.blockSize - 1];
 }
 
-// Generates a block of samples with the function in a Signal's specification.
 function generate(signal) {
     const signals = sig.List_new(allocator, 1);
     sig.List_append(signals, signal, status);
@@ -562,7 +556,6 @@ test("Signal_destroy frees the Signal's memory", () => {
     sig.TLSFAllocator_destroy(smallAllocator);
 });
 
-// Returns the address of the specifications in the library's vocabulary.
 function vocabularySpecs() {
     const words = new Uint32Array(Module.HEAPF32.buffer);
     const wordAt = (address) => words[address / Uint32Array.BYTES_PER_ELEMENT];

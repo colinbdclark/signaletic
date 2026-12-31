@@ -189,7 +189,6 @@ void test_sig_linearMap_clampedAbove(void) {
 }
 
 void test_sig_linearMap_reversedSourceRange(void) {
-    // Map [1, 0] -> [0, 5].
     TEST_ASSERT_EQUAL_FLOAT(0.0f,
         sig_linearMap(1.0f, 1.0f, 0.0f, 0.0f, 5.0f));
     TEST_ASSERT_EQUAL_FLOAT(1.25f,
@@ -199,7 +198,6 @@ void test_sig_linearMap_reversedSourceRange(void) {
     TEST_ASSERT_EQUAL_FLOAT(5.0f,
         sig_linearMap(0.0f, 1.0f, 0.0f, 0.0f, 5.0f));
 
-    // Values outside the source range should clamp to the nearest end.
     TEST_ASSERT_EQUAL_FLOAT(0.0f,
         sig_linearMap(2.0f, 1.0f, 0.0f, 0.0f, 5.0f));
     TEST_ASSERT_EQUAL_FLOAT(5.0f,
@@ -2764,7 +2762,6 @@ void test_sig_dsp_TimedGate_bipolar(void) {
         thirdGate->samples, thirdGate->length);
 }
 
-// Creates a TimedGate with a silent trigger input and a gate duration in samples.
 struct sig_dsp_TimedGate* newTimedGateWithDuration(float duration) {
     struct sig_dsp_TimedGate* gate = sig_dsp_TimedGate_new(&allocator,
         context);
@@ -6765,7 +6762,6 @@ void test_sig_dsp_NoiseGate_unconnectedThresholdIsSilent(void) {
         context);
     noiseGate->inputs.source = source;
 
-    // A source above a threshold of zero passes through the gate.
     noiseGate->signal.generate(noiseGate);
     testAssertBufferContainsValueOnly(&allocator, 0.5f,
         noiseGate->outputs.main, audioSettings->blockSize);
@@ -6788,7 +6784,6 @@ struct sig_test_Amplifier_Outputs {
     float_array_ptr inverted;
 };
 
-// Scales and offsets a signal.
 struct sig_test_Amplifier {
     struct sig_Signal signal;
     struct sig_test_Amplifier_Inputs inputs;
@@ -7038,7 +7033,6 @@ void test_sig_Signal_set_rejectsInvalidArguments(void) {
 void test_sig_Signal_set_reportsMissingName(void) {
     struct sig_test_Amplifier* amplifier = newAmplifier();
     setAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, amplifier, "missing");
-    // This is the name of an output.
     setAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, amplifier, "main");
 }
 
@@ -7089,7 +7083,6 @@ void test_sig_Signal_connect_reportsMissingName(void) {
         reader, "source");
     connectAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, source, "main", reader,
         "missing");
-    // This is the name of an input.
     connectAndAssertResult(SIG_ERROR_NAME_NOT_FOUND, source, "gain", reader,
         "source");
 }
@@ -7109,7 +7102,6 @@ void connectAndAssertSuccess(void* source, const char* outputName, void* reader,
     TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, inputName);
 }
 
-// Connects a constant value to a Signal's input by name.
 void connectValueAndAssertSuccess(float value, void* reader,
     const char* inputName) {
     struct sig_test_Amplifier* source = newAmplifier();
@@ -7118,7 +7110,6 @@ void connectValueAndAssertSuccess(float value, void* reader,
     connectAndAssertSuccess(source, "main", reader, inputName);
 }
 
-// Creates a block that repeats a pattern of four samples.
 float_array_ptr newPatternBlock(const float pattern[4]) {
     float_array_ptr block = sig_AudioBlock_new(&allocator, audioSettings);
     for (size_t i = 0; i < audioSettings->blockSize; i++) {
@@ -7624,7 +7615,6 @@ void test_sig_dsp_EMA_stepResponse(void) {
     ema->signal.generate(ema);
     TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, FLOAT_ARRAY(ema->outputs.main), 4);
 
-    // The second block continues from the end of the first.
     ema->signal.generate(ema);
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.9943f,
         FLOAT_ARRAY(ema->outputs.main)[0]);
@@ -7651,7 +7641,6 @@ void test_sig_dsp_EMA_unconnectedSourceIsSilent(void) {
     testAssertBlockContainsValueOnly(0.0f, ema->outputs.main);
 }
 
-// Generates numBlocks blocks and asserts the value of the last sample.
 void generateAndAssertLastSample(float expected, size_t numBlocks,
     void* signal, float_array_ptr output) {
     for (size_t i = 0; i < numBlocks; i++) {
@@ -7705,11 +7694,9 @@ void test_sig_dsp_ToggleGate(void) {
         context);
     gate->inputs.trigger = sig_AudioBlock_newSilent(&allocator, audioSettings);
     float* trigger = FLOAT_ARRAY(gate->inputs.trigger);
-    // This trigger is two samples long.
     trigger[2] = 1.0f;
     trigger[3] = 1.0f;
     trigger[6] = 0.5f;
-    // This trigger rises from a negative value.
     trigger[8] = -1.0f;
     trigger[9] = 1.0f;
 
@@ -7728,7 +7715,6 @@ void test_sig_dsp_ToggleGate_continuesAcrossBlocks(void) {
     gate->inputs.trigger = context->unity->outputs.main;
     gate->signal.generate(gate);
 
-    // The trigger is still high, so the gate should stay open.
     gate->signal.generate(gate);
 
     testAssertBlockContainsValueOnly(1.0f, gate->outputs.main);
@@ -7978,7 +7964,6 @@ void test_sig_dsp_Accumulate_resets(void) {
     accumulate->signal.generate(accumulate);
     testAssertBlockContainsValueOnly(1.0f, accumulate->outputs.main);
 
-    // The reset input is still high, so the accumulator should not reset again.
     accumulate->signal.generate(accumulate);
     testAssertBlockContainsValueOnly(1.5f, accumulate->outputs.main);
 }
@@ -8147,7 +8132,6 @@ void test_sig_dsp_SoftClip_unconnectedSourceIsSilent(void) {
     testAssertBlockContainsValueOnly(0.0f, softClip->outputs.main);
 }
 
-// Creates a block with a one-sample pulse at the start of each period.
 float_array_ptr newPulseBlock(size_t period, float value) {
     float_array_ptr block = sig_AudioBlock_newSilent(&allocator,
         audioSettings);
@@ -8289,11 +8273,9 @@ void test_sig_dsp_ClockSource_oneTapIsSilent(void) {
 }
 
 void test_sig_dsp_ClockSource_averagesThirdTap(void) {
-    // The taps are 10 and then 14 samples apart.
     const size_t taps[3] = {0, 10, 24};
     struct sig_dsp_ClockSource* clock = newTappedClockSource(taps, 3);
 
-    // There is a pulse every 12 samples.
     generateAndAssertPulses(4, 12, clock, clock->outputs.main);
 }
 
@@ -8407,7 +8389,6 @@ void test_sig_dsp_Calibrator_new_doesNotChangeSource(void) {
     testAssertBlockRepeatsPattern(source, calibrator->outputs.main);
 }
 
-// Records a block of the source, and then closes the gate.
 void recordCalibrationBlock(struct sig_dsp_Calibrator* calibrator,
     float_array_ptr source) {
     calibrator->inputs.source = source;
@@ -8517,7 +8498,6 @@ void test_sig_dsp_Calibrator_offsetsSourceOutsideRecordedRange(void) {
 }
 
 void test_sig_dsp_Calibrator_offsetsSourceOutsideEqualReadings(void) {
-    // The first two readings are equal, and so are the last two.
     const float recorded[6] = {1.0f, 1.0f, 2.0f, 3.0f, 4.0f, 4.0f};
     struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
         context);
@@ -8751,7 +8731,6 @@ struct sig_dsp_TiltEQ* newTiltEQ(float gain) {
     return eq;
 }
 
-// Asserts the equalizer's level after its output has settled.
 void generateAndAssertTiltEQLevel(float expected, float gain,
     const float source[4]) {
     struct sig_dsp_TiltEQ* eq = newTiltEQ(gain);
@@ -8956,7 +8935,6 @@ void test_sig_dsp_AdditiveWavetableBankOscillator_eoc(void) {
     generateAndAssertEOC(32, osc, osc->outputs.eoc);
 }
 
-// Creates an FM oscillator whose modulator is an octave above its carrier.
 struct sig_dsp_TwoOpFM* newTwoOpFM(void) {
     struct sig_dsp_TwoOpFM* fm = sig_dsp_TwoOpFM_new(&allocator, context);
     fm->inputs.frequency = sig_AudioBlock_newWithValue(&allocator,
@@ -9082,9 +9060,8 @@ void test_sig_dsp_OnePoleLowPass(void) {
     generateAndAssertLastSample(1.0f, 200, filter, filter->outputs.main);
 }
 
-// Filters a sine wave, and asserts the peak level of the output once it has
-// settled. The sine's cycle must be a whole number of samples that divides
-// evenly into a block.
+// The sine's cycle must be a whole number of samples that divides evenly into
+// a block.
 void generateAndAssertSineLevel(float expected, float frequency,
     void* filter, float_array_ptr output) {
     const size_t blockSize = audioSettings->blockSize;

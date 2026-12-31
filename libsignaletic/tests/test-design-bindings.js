@@ -1,4 +1,3 @@
-// Tests the bindings for the functions that design oversampling filters.
 "use strict";
 
 const assert = require("node:assert/strict");
