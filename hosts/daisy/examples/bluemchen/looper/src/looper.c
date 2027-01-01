@@ -24,23 +24,28 @@ const struct sig_spec_Signal sig_dsp_Looper_spec = {
     .generate = sig_dsp_Looper_generate
 };
 
+static inline void sig_dsp_Looper_clearBuffer(struct sig_dsp_Looper* self) {
+    // For performance reasons, the buffer is never actually zeroed,
+    // it's just marked as empty.
+    // TODO: Fade out before clearing the buffer (gh-28).
+    self->loop.length = 0;
+    self->loop.isEmpty = true;
+    self->loopLastIdx = self->loop.buffer->length - 1;
+}
+
 void sig_dsp_Looper_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Looper* self = (struct sig_dsp_Looper*) signal;
     sig_Signal_init(self, context, &sig_dsp_Looper_spec);
 
-    struct sig_dsp_Looper_Loop loop = {
-        .buffer = NULL,
-        .startIdx = 0,
-        .length = 0,
-        .isEmpty = true
-    };
+    if (self->loop.buffer == NULL) {
+        self->loop.buffer = context->emptyBuffer;
+    }
 
-    self->loop = loop;
+    sig_dsp_Looper_clearBuffer(self);
+    self->loop.startIdx = 0;
     self->playbackPos = 0.0f;
     self->previousRecord = 0.0f;
     self->previousClear = 0.0f;
-
-    sig_dsp_Looper_setBuffer(self, context->emptyBuffer);
 }
 
 struct sig_dsp_Looper* sig_dsp_Looper_new(
@@ -93,15 +98,6 @@ static inline float sig_dsp_Looper_record(struct sig_dsp_Looper* self,
     recordBuffer[playbackIdx] = sample;
 
     return sample;
-}
-
-static inline void sig_dsp_Looper_clearBuffer(struct sig_dsp_Looper* self) {
-    // For performance reasons, the buffer is never actually zeroed,
-    // it's just marked as empty.
-    // TODO: Fade out before clearing the buffer (gh-28).
-    self->loop.length = 0;
-    self->loop.isEmpty = true;
-    self->loopLastIdx = self->loop.buffer->length - 1;
 }
 
 static inline float sig_dsp_Looper_play(struct sig_dsp_Looper* self, size_t i) {

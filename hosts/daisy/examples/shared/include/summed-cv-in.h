@@ -118,7 +118,9 @@ struct sig_host_SummedCVIn* sig_host_SummedCVIn_new(
 void sig_host_SummedCVIn_init(void* signal, struct sig_SignalContext* context) {
     struct sig_host_SummedCVIn* self = (struct sig_host_SummedCVIn*) signal;
     sig_Signal_init(self, context, &sig_host_SummedCVIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_SummedCVIn_generate(void* signal) {

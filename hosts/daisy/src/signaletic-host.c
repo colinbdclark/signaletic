@@ -64,7 +64,9 @@ void sig_host_GateIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_GateIn* self = (struct sig_host_GateIn*) signal;
     sig_Signal_init(self, context, &sig_host_GateIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_GateIn_generate(void* signal) {
@@ -128,7 +130,9 @@ void sig_host_GateOut_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_GateOut* self = (struct sig_host_GateOut*) signal;
     sig_Signal_init(self, context, &sig_host_GateOut_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_GateOut_generate(void* signal) {
@@ -186,7 +190,9 @@ void sig_host_CVIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_CVIn* self = (struct sig_host_CVIn*) signal;
     sig_Signal_init(self, context, &sig_host_CVIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_CVIn_generate(void* signal) {
@@ -237,7 +243,9 @@ void sig_host_FilteredCVIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_FilteredCVIn* self = (struct sig_host_FilteredCVIn*) signal;
     sig_Signal_init(self, context, &sig_host_FilteredCVIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
     self->a1 = 0.0f;
     self->previousTime = -1.0f;
     self->previousSample = 0.0f;
@@ -307,7 +315,9 @@ void sig_host_VOctCVIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_VOctCVIn* self = (struct sig_host_VOctCVIn*) signal;
     sig_Signal_init(self, context, &sig_host_VOctCVIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_VOctCVIn_generate(void* signal) {
@@ -360,7 +370,9 @@ void sig_host_CVOut_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_CVOut* self = (struct sig_host_CVOut*) signal;
     sig_Signal_init(self, context, &sig_host_CVOut_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_CVOut_generate(void* signal) {
@@ -418,7 +430,9 @@ void sig_host_AudioOut_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_AudioOut* self = (struct sig_host_AudioOut*) signal;
     sig_Signal_init(self, context, &sig_host_AudioOut_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_AudioOut_generate(void* signal) {
@@ -482,7 +496,9 @@ void sig_host_AudioIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_AudioIn* self = (struct sig_host_AudioIn*) signal;
     sig_Signal_init(self, context, &sig_host_AudioIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_AudioIn_generate(void* signal) {
@@ -543,7 +559,9 @@ void sig_host_SwitchIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_SwitchIn* self = (struct sig_host_SwitchIn*) signal;
     sig_Signal_init(self, context, &sig_host_SwitchIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_SwitchIn_generate(void* signal) {
@@ -593,7 +611,9 @@ void sig_host_TriSwitchIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_TriSwitchIn* self = (struct sig_host_TriSwitchIn*) signal;
     sig_Signal_init(self, context, &sig_host_TriSwitchIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
 }
 
 void sig_host_TriSwitchIn_generate(void* signal) {
@@ -646,7 +666,9 @@ void sig_host_EncoderIn_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_EncoderIn* self = (struct sig_host_EncoderIn*) signal;
     sig_Signal_init(self, context, &sig_host_EncoderIn_spec);
-    self->hardware = &sig_host_emptyHardwareInterface;
+    if (self->hardware == NULL) {
+        self->hardware = &sig_host_emptyHardwareInterface;
+    }
     self->accumulator = 0.0f;
 }
 

@@ -210,7 +210,9 @@ void sig_test_BufferPlayer_init(void* signal,
     struct sig_SignalContext* context) {
     struct sig_test_BufferPlayer* self = (struct sig_test_BufferPlayer*) signal;
     sig_Signal_init(self, context, &sig_test_BufferPlayer_spec);
-    self->buffer = context->emptyBuffer;
+    if (self->buffer == NULL) {
+        self->buffer = context->emptyBuffer;
+    }
     self->currentSample = 0;
 }
 
@@ -270,7 +272,9 @@ void sig_test_BufferRecorder_init(void* signal,
     struct sig_test_BufferRecorder* self =
         (struct sig_test_BufferRecorder*) signal;
     sig_Signal_init(self, context, &sig_test_BufferRecorder_spec);
-    self->buffer = context->emptyBuffer;
+    if (self->buffer == NULL) {
+        self->buffer = context->emptyBuffer;
+    }
     self->currentSample = 0;
 }
 

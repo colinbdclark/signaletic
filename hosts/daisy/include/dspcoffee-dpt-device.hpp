@@ -57,6 +57,8 @@ enum {
 namespace dspcoffee {
 namespace dpt {
     static const size_t NUM_ADC_CHANNELS = 8;
+    static_assert(sig_host_CV_IN_8 < NUM_ADC_CHANNELS,
+        "All analog controls should have a channel.");
 
     // DPT exposes eight CV inputs from the PatchSM;
     // its knobs configured as hardware attenuators of the incoming

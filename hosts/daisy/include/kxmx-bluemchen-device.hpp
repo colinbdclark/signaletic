@@ -38,6 +38,8 @@ enum {
 namespace kxmx {
 namespace bluemchen {
     static const size_t NUM_ADC_CHANNELS = 4;
+    static_assert(sig_host_CV_IN_2 < NUM_ADC_CHANNELS,
+        "All analog controls should have a channel.");
     static const size_t NUM_BUTTONS = 1;
     static dsy_gpio_pin BUTTON_PINS[NUM_BUTTONS] = {
         seed::PIN_D28

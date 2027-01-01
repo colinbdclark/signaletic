@@ -452,18 +452,20 @@ for (const {name, cascade} of BOUNDARY_SIGNALS) {
 }
 
 for (const {name, cascade} of BOUNDARY_SIGNALS) {
-    test(name + "_init connects the input to the context's silence", () => {
+    test(name + "_init keeps the input and filters", () => {
         const context = newContext();
         const region = sig.SignalContext_newOversampled(allocator, context, 2,
             Module.NULL);
         const signal = sig.dsp[name + "_new"](allocator, context, region,
             getDesign("fir60"), Module.NULL);
-        signal.inputs.source = newSilence(BLOCK_SIZE * 2);
+        const source = newSilence(BLOCK_SIZE * 2);
+        signal.inputs.source = source;
+        const filters = Module.getPointer(signal[cascade]);
 
         sig.dsp[name + "_init"](signal, context);
 
-        assert.equal(signal.inputs.source, context.silence.outputs.main);
-        assert.equal(Module.getPointer(signal[cascade]), 0);
+        assert.equal(signal.inputs.source, source);
+        assert.equal(Module.getPointer(signal[cascade]), filters);
     });
 }
 

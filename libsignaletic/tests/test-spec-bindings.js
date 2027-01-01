@@ -528,14 +528,53 @@ test("a name that is not in the specification is reported", () => {
     assert.equal(status.result, Module.SIG_ERROR_NAME_NOT_FOUND);
 });
 
-test("Signal_init restores a Signal's defaults", () => {
+test("Signal_init keeps a Signal's parameters", () => {
     const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
         Module.sig_dsp_Dust);
     dust.parameters.bipolar = 1;
 
     sig.Signal_init(dust, context, sig.dsp.Dust_spec());
 
+    assert.equal(dust.parameters.bipolar, 1);
+});
+
+test("Signal_setDefaults restores a Signal's defaults", () => {
+    const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
+        Module.sig_dsp_Dust);
+    dust.parameters.bipolar = 1;
+
+    sig.Signal_setDefaults(dust, context, sig.dsp.Dust_spec(), status);
+
+    assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     assert.equal(dust.parameters.bipolar, 0);
+});
+
+test("Signal_silenceOutputs silences a Signal", () => {
+    const value = newSignalAndAssertSuccess(sig.dsp.Value_spec(),
+        Module.sig_dsp_Value);
+    value.parameters.value = 2;
+    sig.dsp.Value_generate(value);
+
+    sig.Signal_silenceOutputs(value);
+
+    const start = value.outputs.main / Float32Array.BYTES_PER_ELEMENT;
+    assert.equal(Module.HEAPF32[start], 0);
+});
+
+test("ports are found by name", () => {
+    const spec = sig.dsp.Dust_spec();
+    const dust = newSignalAndAssertSuccess(spec, Module.sig_dsp_Dust);
+    dust.parameters.bipolar = 1;
+
+    const bipolar = sig.spec_valueAt(dust, sig.spec_findInput(spec,
+        "bipolar"));
+    const main = sig.spec_blockAt(dust, sig.spec_findOutput(spec, "main"));
+
+    assert.equal(Module.HEAPF32[bipolar / Float32Array.BYTES_PER_ELEMENT], 1);
+    const pointers = new Uint32Array(Module.HEAPF32.buffer);
+    assert.equal(pointers[main / Uint32Array.BYTES_PER_ELEMENT],
+        dust.outputs.main);
+    assert.equal(Module.getPointer(sig.spec_findInput(spec, "missing")), 0);
 });
 
 test("the context provides default frequencies", () => {

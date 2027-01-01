@@ -6897,10 +6897,9 @@ void test_sig_Signal_new_setsDefaultsOfEveryType(void) {
 
         for (size_t j = 0; j < spec->numInputs; j++) {
             const struct sig_spec_Port* input = &spec->inputs[j];
-            void* member = (char*) signal + input->offset;
             float* value = input->rate == SIG_SPEC_PORT_RATE_CONTROL ?
-                (float*) member :
-                FLOAT_ARRAY(*((float_array_ptr*) member));
+                sig_spec_valueAt(signal, input) :
+                FLOAT_ARRAY(*sig_spec_blockAt(signal, input));
 
             char message[128];
             snprintf(message, sizeof(message), "%s %s", spec->name,
@@ -7013,7 +7012,7 @@ void test_sig_dsp_vocabulary_everyTypeGeneratesFiniteDefaultOutput(void) {
             snprintf(message, sizeof(message), "%s %s", spec->name,
                 output->name);
             const float* samples = FLOAT_ARRAY(
-                *((float_array_ptr*) ((char*) signal + output->offset)));
+                *sig_spec_blockAt(signal, output));
             for (size_t k = 0; k < audioSettings->blockSize; k++) {
                 TEST_ASSERT_TRUE_MESSAGE(isfinite(samples[k]), message);
             }
@@ -8520,15 +8519,15 @@ void test_sig_dsp_Calibrator_averagesShortRecordings(void) {
     generateAndAssertCalibratedValues(expected, calibrator, recorded);
 }
 
-void test_sig_dsp_Calibrator_offsetsSourceOutsideRecordedRange(void) {
-    const float recorded[6] = {0.1f, 1.2f, 2.0f, 2.9f, 4.1f, 4.9f};
+void test_sig_dsp_Calibrator_extendsReadingsOutsideRecordedRange(void) {
+    // An input whose gain is 1% too low.
+    const float recorded[6] = {0.0f, 0.99f, 1.98f, 2.97f, 3.96f, 4.7025f};
     struct sig_dsp_Calibrator* calibrator = sig_dsp_Calibrator_new(&allocator,
         context);
     recordCalibration(calibrator, recorded);
 
-    // 0 volts was recorded as 0.1, and 4.75 volts as 4.9.
-    const float source[4] = {-0.4f, 0.05f, 5.0f, 5.9f};
-    const float expected[4] = {-0.5f, -0.05f, 4.85f, 5.75f};
+    const float source[4] = {-4.95f, -2.97f, -0.99f, 4.95f};
+    const float expected[4] = {-5.0f, -3.0f, -1.0f, 5.0f};
     generateAndAssertCalibratedValues(expected, calibrator, source);
 }
 
@@ -8663,15 +8662,20 @@ void test_sig_dsp_DelayTap_repeatsNewestSampleForShortDelays(void) {
     testAssertBlockContainsValueOnly(48.0f, delayTap->outputs.main);
 }
 
-void generateAndAssertAllpassImpulseResponse(float g,
-    const float expected[4]) {
+struct sig_dsp_Allpass* newAllpass(float g) {
     struct sig_dsp_Allpass* allpass = sig_dsp_Allpass_new(&allocator, context);
     allpass->delayLine = sig_DelayLine_new(&allocator, 64);
-    allpass->inputs.source = newPulseBlock(audioSettings->blockSize, 1.0f);
     allpass->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 10.0f / audioSettings->sampleRate);
     allpass->inputs.g = sig_AudioBlock_newWithValue(&allocator, audioSettings,
         g);
+
+    return allpass;
+}
+
+void generateAndAssertAllpassImpulseResponse(struct sig_dsp_Allpass* allpass,
+    const float expected[4]) {
+    allpass->inputs.source = newPulseBlock(audioSettings->blockSize, 1.0f);
 
     allpass->signal.generate(allpass);
 
@@ -8683,17 +8687,17 @@ void generateAndAssertAllpassImpulseResponse(float g,
 
 void test_sig_dsp_Allpass_impulseResponse(void) {
     const float expected[4] = {-0.7f, 0.51f, 0.357f, 0.2499f};
-    generateAndAssertAllpassImpulseResponse(0.7f, expected);
+    generateAndAssertAllpassImpulseResponse(newAllpass(0.7f), expected);
 }
 
 void test_sig_dsp_Allpass_impulseResponseWithNegativeGain(void) {
     const float expected[4] = {0.7f, 0.51f, -0.357f, 0.2499f};
-    generateAndAssertAllpassImpulseResponse(-0.7f, expected);
+    generateAndAssertAllpassImpulseResponse(newAllpass(-0.7f), expected);
 }
 
 void test_sig_dsp_Allpass_outputsSourceWithoutGain(void) {
     const float expected[4] = {1.0f, 0.0f, 0.0f, 0.0f};
-    generateAndAssertAllpassImpulseResponse(0.0f, expected);
+    generateAndAssertAllpassImpulseResponse(newAllpass(0.0f), expected);
 }
 
 struct sig_dsp_Comb* newComb(float feedbackGain, float lpfCoefficient) {
@@ -10282,95 +10286,464 @@ void test_sig_dsp_TwoOpFM_destroy_freesSineTable(void) {
         countingAllocator_numFrees);
 }
 
-void test_sig_dsp_boundarySignals_areSilentWithoutFilters(void) {
-    const struct sig_spec_Signal* specs[2] = {
-        &sig_dsp_Upsample_spec, &sig_dsp_Downsample_spec
+void test_sig_dsp_vocabulary_isSilentWithoutResources(void) {
+    const struct sig_spec_Signal* specs[] = {
+        &sig_dsp_WavetableOscillator_spec,
+        &sig_dsp_WavetableBankOscillator_spec,
+        &sig_dsp_AdditiveWavetableBankOscillator_spec,
+        &sig_dsp_TwoOpFM_spec,
+        &sig_dsp_WavetableReader_spec,
+        &sig_dsp_WavetableBankReader_spec,
+        &sig_dsp_AdditiveWavetableBankReader_spec,
+        &sig_dsp_List_spec,
+        &sig_dsp_Sequencer_spec,
+        &sig_dsp_Upsample_spec,
+        &sig_dsp_Downsample_spec
     };
 
-    for (size_t i = 0; i < 2; i++) {
-        void* signal = sig_Signal_new(&allocator, context, specs[i], NULL);
-        connectValueAndAssertSuccess(1.0f, signal, "source");
-        generateAndAssertOutput(0.0f, 1, signal, "main");
+    for (size_t i = 0; i < sizeof(specs) / sizeof(specs[0]); i++) {
+        struct sig_Signal* signal = (struct sig_Signal*) sig_Signal_new(
+            &allocator, context, specs[i], NULL);
+        for (size_t j = 0; j < specs[i]->numInputs; j++) {
+            if (strcmp(specs[i]->inputs[j].name, "source") == 0) {
+                connectValueAndAssertSuccess(1.0f, signal, "source");
+            }
+        }
+        float_array_ptr output = *sig_spec_blockAt(signal,
+            sig_spec_findOutput(specs[i], "main"));
+        sig_fillWithValue(output, audioSettings->blockSize, 1.0f);
+
+        signal->generate(signal);
+
+        testAssertBlockContainsValueOnly(0.0f, output);
     }
 }
 
+void test_sig_Signal_init_keepsPorts(void) {
+    struct sig_test_Amplifier* source = newAmplifier();
+    struct sig_dsp_ScaleOffset* reader = sig_dsp_ScaleOffset_new(&allocator,
+        context);
+    connectAndAssertSuccess(source, "main", reader, "source");
+    reader->parameters.scale = 3.0f;
 
-void initAndAssertSilence(void* signal, const char* outputName) {
-    struct sig_Signal* self = (struct sig_Signal*) signal;
+    sig_dsp_ScaleOffset_init(reader, context);
+
+    TEST_ASSERT_EQUAL_PTR(source->outputs.main, reader->inputs.source);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, reader->parameters.scale);
+}
+
+void test_sig_dsp_TwoOpFM_init_keepsSineTable(void) {
+    struct sig_dsp_TwoOpFM* fm = sig_dsp_TwoOpFM_new(&allocator, context);
+    struct sig_Buffer* sineTable = fm->sineTable;
+
+    sig_dsp_TwoOpFM_init(fm, context);
+
+    TEST_ASSERT_EQUAL_PTR(sineTable, fm->sineTable);
+}
+
+void test_sig_dsp_Comb_init_keepsDelayLine(void) {
+    struct sig_dsp_Comb* comb = sig_dsp_Comb_new(&allocator, context);
+    struct sig_DelayLine* delayLine = sig_DelayLine_new(&allocator, 8);
+    comb->delayLine = delayLine;
+
+    sig_dsp_Comb_init(comb, context);
+
+    TEST_ASSERT_EQUAL_PTR(delayLine, comb->delayLine);
+}
+
+void test_sig_Signal_new_rejectsUnsupportedDefaultOfAudioInput(void) {
+    const struct sig_spec_Port inputs[] = {
+        sig_spec_INPUT(sig_test_Amplifier, gain, 0.5f)
+    };
+    struct sig_spec_Signal spec = sig_test_Amplifier_spec;
+    spec.inputs = inputs;
+    spec.numInputs = 1;
+    struct sig_Status status;
+    sig_Status_init(&status);
+    countingAllocator_reset(0);
+
+    TEST_ASSERT_NULL(sig_Signal_new(&countingAllocator, context, &spec,
+        &status));
+    TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+    TEST_ASSERT_EQUAL_size_t(countingAllocator_numAllocations,
+        countingAllocator_numFrees);
+}
+
+void test_sig_Signal_setDefaults_restoresPorts(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_test_Amplifier* source = newAmplifier();
     struct sig_test_Amplifier* reader = newAmplifier();
-    connectAndAssertSuccess(signal, outputName, reader, "source");
-    sig_fillWithValue(reader->inputs.source, audioSettings->blockSize, 1.0f);
+    connectAndAssertSuccess(source, "main", reader, "source");
+    connectAndAssertSuccess(source, "main", reader, "gain");
+    reader->parameters.offset = 3.0f;
 
-    self->spec->init(signal, context);
-    self->generate(signal);
+    sig_Signal_setDefaults(reader, context, &sig_test_Amplifier_spec,
+        &status);
 
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
     testAssertBlockContainsValueOnly(0.0f, reader->inputs.source);
+    testAssertBlockContainsValueOnly(1.0f, reader->inputs.gain);
+    TEST_ASSERT_EQUAL_FLOAT(0.25f, reader->parameters.offset);
 }
 
-void test_sig_dsp_WavetableOscillator_init_isSilent(void) {
-    struct sig_dsp_WavetableOscillator* osc = sig_dsp_WavetableOscillator_new(
-        &allocator, context);
-    osc->wavetable = newSineTable(64);
-    initAndAssertSilence(osc, "main");
-    initAndAssertSilence(osc, "eoc");
+void test_sig_Signal_silenceOutputs(void) {
+    struct sig_test_Amplifier* amplifier = newAmplifier();
+    amplifier->signal.generate(amplifier);
+
+    sig_Signal_silenceOutputs(amplifier);
+
+    testAssertBlockContainsValueOnly(0.0f, amplifier->outputs.main);
+    testAssertBlockContainsValueOnly(0.0f, amplifier->outputs.inverted);
 }
 
+void test_sig_spec_findInput(void) {
+    const struct sig_spec_Signal* spec = &sig_test_Amplifier_spec;
 
-void test_sig_dsp_WavetableBankOscillator_init_isSilent(void) {
-    struct sig_dsp_WavetableBankOscillator* osc =
-        sig_dsp_WavetableBankOscillator_new(&allocator, context);
-    osc->wavetables = newConstantWavetableBank(2);
-    sig_Buffer_fillWithValue(osc->wavetables->waves[0], 5.0f);
-    initAndAssertSilence(osc, "main");
-    initAndAssertSilence(osc, "eoc");
+    TEST_ASSERT_EQUAL_PTR(&spec->inputs[1], sig_spec_findInput(spec, "gain"));
+    TEST_ASSERT_EQUAL_PTR(&spec->inputs[2],
+        sig_spec_findInput(spec, "offset"));
+    TEST_ASSERT_NULL(sig_spec_findInput(spec, "main"));
 }
 
+void test_sig_spec_findOutput(void) {
+    const struct sig_spec_Signal* spec = &sig_test_Amplifier_spec;
 
-void test_sig_dsp_AdditiveWavetableBankOscillator_init_isSilent(void) {
-    struct sig_dsp_AdditiveWavetableBankOscillator* osc =
-        sig_dsp_AdditiveWavetableBankOscillator_new(&allocator, context);
-    osc->wavetables = newSineAdditiveWavetableBank();
-    initAndAssertSilence(osc, "main");
-    initAndAssertSilence(osc, "eoc");
+    TEST_ASSERT_EQUAL_PTR(&spec->outputs[1],
+        sig_spec_findOutput(spec, "inverted"));
+    TEST_ASSERT_NULL(sig_spec_findOutput(spec, "gain"));
 }
 
+void test_sig_spec_locatesPorts(void) {
+    const struct sig_spec_Signal* spec = &sig_test_Amplifier_spec;
+    struct sig_test_Amplifier* amplifier = newAmplifier();
 
-void test_sig_dsp_WavetableReader_init_isSilent(void) {
-    struct sig_dsp_WavetableReader* reader = sig_dsp_WavetableReader_new(
-        &allocator, context);
-    reader->wavetable = newSineTable(64);
-    initAndAssertSilence(reader, "main");
+    TEST_ASSERT_EQUAL_PTR(&amplifier->parameters.offset,
+        sig_spec_valueAt(amplifier, sig_spec_findInput(spec, "offset")));
+    TEST_ASSERT_EQUAL_PTR(&amplifier->outputs.inverted,
+        sig_spec_blockAt(amplifier, sig_spec_findOutput(spec, "inverted")));
 }
 
+void test_sig_dsp_Comb_limitsDelayToDelayLine(void) {
+    struct sig_dsp_Comb* comb = newComb(0.5f, 0.0f);
+    comb->delayLine = sig_DelayLine_new(&allocator, 11);
+    connectValueAndAssertSuccess(1.0f, comb, "delayTime");
 
-void test_sig_dsp_WavetableBankReader_init_isSilent(void) {
-    struct sig_dsp_WavetableBankReader* reader =
-        sig_dsp_WavetableBankReader_new(&allocator, context);
-    reader->wavetables = newSineWavetableBank();
-    initAndAssertSilence(reader, "main");
+    const float expected[25] = {[10] = 1.0f, [20] = 0.5f};
+    generateAndAssertCombImpulseResponse(comb, expected);
 }
 
+void test_sig_dsp_Allpass_limitsDelayToDelayLine(void) {
+    struct sig_dsp_Allpass* allpass = newAllpass(0.5f);
+    allpass->delayLine = sig_DelayLine_new(&allocator, 11);
+    connectValueAndAssertSuccess(1.0f, allpass, "delayTime");
 
-void test_sig_dsp_AdditiveWavetableBankReader_init_isSilent(void) {
-    struct sig_dsp_AdditiveWavetableBankReader* reader =
-        sig_dsp_AdditiveWavetableBankReader_new(&allocator, context);
-    reader->wavetables = newSineAdditiveWavetableBank();
-    initAndAssertSilence(reader, "main");
+    const float expected[4] = {-0.5f, 0.75f, 0.375f, 0.1875f};
+    generateAndAssertAllpassImpulseResponse(allpass, expected);
 }
 
+void test_sig_dsp_SVF_band_peaksAtCutoff(void) {
+    struct sig_dsp_SVF* cutoff = newSVF(1000.0f, 0.0f);
+    generateAndAssertSineLevel(0.5f, 1000.0f, cutoff, cutoff->outputs.band);
 
-void test_sig_dsp_List_init_isSilent(void) {
-    const float item = 5.0f;
-    struct sig_dsp_List* list = sig_dsp_List_new(&allocator, context);
-    list->list = newBufferFromSamples(&item, 1);
-    initAndAssertSilence(list, "main");
-    initAndAssertSilence(list, "length");
+    // A decade below the cutoff, the level is 0.1 / 1.01.
+    struct sig_dsp_SVF* below = newSVF(1000.0f, 0.0f);
+    generateAndAssertSineLevel(0.099f, 100.0f, below, below->outputs.band);
 }
 
+void test_sig_dsp_TwoOpFM_modulatorPhaseOffset(void) {
+    struct sig_dsp_TwoOpFM* fm = sig_dsp_TwoOpFM_new(&allocator, context);
+    connectValueAndAssertSuccess(0.0f, fm, "frequency");
+    connectValueAndAssertSuccess(0.25f, fm, "modulatorPhaseOffset");
 
-void test_sig_dsp_Sequencer_init_isSilent(void) {
-    struct sig_dsp_Sequencer* sequencer = newTwoStageSequencer(4.0f, 4.0f);
-    initAndAssertSilence(sequencer, "main");
+    generateAndAssertOutput(1.0f, 1, fm, "modulator");
+}
+
+void test_sig_dsp_TwoOpFM_feedbackOffsetsModulatorPhase(void) {
+    struct sig_dsp_TwoOpFM* fm = sig_dsp_TwoOpFM_new(&allocator, context);
+    connectValueAndAssertSuccess(0.0f, fm, "frequency");
+    connectValueAndAssertSuccess(0.0f, fm, "index");
+    connectValueAndAssertSuccess(0.25f, fm, "phaseOffset");
+    connectValueAndAssertSuccess(0.25f, fm, "feedbackGain");
+
+    // The carrier is stopped at its peak, which is 1.
+    generateAndAssertOutput(1.0f, 1, fm, "modulator");
+}
+
+struct sig_dsp_DustGate* newDustGate(float density) {
+    struct sig_dsp_DustGate* dustGate = sig_dsp_DustGate_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(density, dustGate, "density");
+    connectValueAndAssertSuccess(0.01f, dustGate, "durationPercentage");
+
+    return dustGate;
+}
+
+void generateAndCountGates(struct sig_dsp_DustGate* dustGate,
+    size_t* numPositive, size_t* numNegative) {
+    const size_t numBlocks = 10000;
+    float previous = 0.0f;
+    *numPositive = 0;
+    *numNegative = 0;
+
+    for (size_t block = 0; block < numBlocks; block++) {
+        dustGate->signal.generate(dustGate);
+        for (size_t i = 0; i < audioSettings->blockSize; i++) {
+            float sample = FLOAT_ARRAY(dustGate->outputs.main)[i];
+            *numPositive += sample > 0.0f && previous == 0.0f ? 1 : 0;
+            *numNegative += sample < 0.0f && previous == 0.0f ? 1 : 0;
+            previous = sample;
+        }
+    }
+}
+
+void test_sig_dsp_DustGate_densityIsGatesPerSecond(void) {
+    size_t numPositive;
+    size_t numNegative;
+
+    // The gates are counted for ten seconds. The tolerance is three times the
+    // square root of the expected count.
+    sig_randf_seed(1);
+    generateAndCountGates(newDustGate(100.0f), &numPositive, &numNegative);
+    TEST_ASSERT_UINT32_WITHIN(95, 1000, numPositive);
+    TEST_ASSERT_EQUAL_size_t(0, numNegative);
+
+    generateAndCountGates(newDustGate(20.0f), &numPositive, &numNegative);
+    TEST_ASSERT_UINT32_WITHIN(42, 200, numPositive);
+}
+
+void test_sig_dsp_DustGate_bipolar(void) {
+    struct sig_dsp_DustGate* dustGate = newDustGate(100.0f);
+    setAndAssertSuccess(dustGate, "bipolar", 1.0f);
+    size_t numPositive;
+    size_t numNegative;
+
+    sig_randf_seed(1);
+    generateAndCountGates(dustGate, &numPositive, &numNegative);
+
+    TEST_ASSERT_UINT32_WITHIN(67, 500, numPositive);
+    TEST_ASSERT_UINT32_WITHIN(67, 500, numNegative);
+}
+
+#define RENDER_LENGTH 480
+#define MAX_OUTPUTS 8
+
+struct sig_test_Render {
+    float outputs[MAX_OUTPUTS][RENDER_LENGTH];
+};
+
+enum sig_test_ResourceType {
+    SIG_TEST_RESOURCE_WAVETABLE,
+    SIG_TEST_RESOURCE_WAVETABLE_BANK,
+    SIG_TEST_RESOURCE_ADDITIVE_WAVETABLE_BANK,
+    SIG_TEST_RESOURCE_VALUES,
+    SIG_TEST_RESOURCE_DURATIONS,
+    SIG_TEST_RESOURCE_DELAY_LINE
+};
+
+struct sig_test_Resource {
+    const struct sig_spec_Signal* spec;
+    size_t offset;
+    enum sig_test_ResourceType type;
+};
+
+#define RESOURCE(T, member, type) \
+    {&T##_spec, offsetof(struct T, member), SIG_TEST_RESOURCE_##type}
+
+// TODO: Replace this table when specifications describe resources.
+static const struct sig_test_Resource resources[] = {
+    RESOURCE(sig_dsp_WavetableOscillator, wavetable, WAVETABLE),
+    RESOURCE(sig_dsp_WavetableReader, wavetable, WAVETABLE),
+    RESOURCE(sig_dsp_TwoOpFM, sineTable, WAVETABLE),
+    RESOURCE(sig_dsp_WavetableBankOscillator, wavetables, WAVETABLE_BANK),
+    RESOURCE(sig_dsp_WavetableBankReader, wavetables, WAVETABLE_BANK),
+    RESOURCE(sig_dsp_AdditiveWavetableBankOscillator, wavetables,
+        ADDITIVE_WAVETABLE_BANK),
+    RESOURCE(sig_dsp_AdditiveWavetableBankReader, wavetables,
+        ADDITIVE_WAVETABLE_BANK),
+    RESOURCE(sig_dsp_List, list, VALUES),
+    RESOURCE(sig_dsp_Sequencer, durations, DURATIONS),
+    RESOURCE(sig_dsp_Sequencer, values, VALUES),
+    RESOURCE(sig_dsp_Delay, delayLine, DELAY_LINE),
+    RESOURCE(sig_dsp_Comb, delayLine, DELAY_LINE),
+    RESOURCE(sig_dsp_Allpass, delayLine, DELAY_LINE),
+    RESOURCE(sig_dsp_Chorus, delayLine, DELAY_LINE)
+};
+
+void* newResource(enum sig_test_ResourceType type) {
+    const float values[3] = {1.0f, 2.0f, 3.0f};
+    const float durations[3] = {0.001f, 0.002f, 0.0015f};
+
+    switch (type) {
+        case SIG_TEST_RESOURCE_WAVETABLE:
+            return newSineTable(64);
+        case SIG_TEST_RESOURCE_WAVETABLE_BANK:
+            return newSineWavetableBank();
+        case SIG_TEST_RESOURCE_ADDITIVE_WAVETABLE_BANK:
+            return newSineAdditiveWavetableBank();
+        case SIG_TEST_RESOURCE_VALUES:
+            return newBufferFromSamples(values, 3);
+        case SIG_TEST_RESOURCE_DURATIONS:
+            return newBufferFromSamples(durations, 3);
+        case SIG_TEST_RESOURCE_DELAY_LINE:
+            // Shorter than a render, so that the delayed samples are heard.
+            return sig_DelayLine_new(&allocator, 256);
+    }
+
+    return NULL;
+}
+
+void assignNewResources(void* signal) {
+    const struct sig_spec_Signal* spec = ((struct sig_Signal*) signal)->spec;
+    for (size_t i = 0; i < sizeof(resources) / sizeof(resources[0]); i++) {
+        if (resources[i].spec == spec) {
+            void* resource = newResource(resources[i].type);
+            memcpy((char*) signal + resources[i].offset, &resource,
+                sizeof(resource));
+        }
+    }
+}
+
+struct sig_Signal* newSignalWithResources(struct sig_SignalContext* context,
+    const struct sig_spec_Signal* spec) {
+    void* signal = sig_Signal_new(&allocator, context, spec, NULL);
+    assignNewResources(signal);
+
+    return (struct sig_Signal*) signal;
+}
+
+// Connects a sine wave of a different frequency to each audio input. It swings
+// around the input's default value.
+void renderVaryingInputs(struct sig_Signal* signal,
+    struct sig_test_Render* render) {
+    const struct sig_spec_Signal* spec = signal->spec;
+    const size_t blockSize = signal->audioSettings->blockSize;
+    for (size_t j = 0; j < spec->numInputs; j++) {
+        if (spec->inputs[j].rate != SIG_SPEC_PORT_RATE_CONTROL) {
+            *sig_spec_blockAt(signal, &spec->inputs[j]) = sig_AudioBlock_new(
+                &allocator, signal->audioSettings);
+        }
+    }
+
+    sig_randf_seed(1);
+    for (size_t i = 0; i < RENDER_LENGTH; i += blockSize) {
+        for (size_t j = 0; j < spec->numInputs; j++) {
+            const struct sig_spec_Port* input = &spec->inputs[j];
+            const float center = input->defaultValue;
+            const float depth = center == 0.0f ? 0.5f : center * 0.5f;
+            if (input->rate == SIG_SPEC_PORT_RATE_CONTROL) {
+                continue;
+            }
+
+            float* block = FLOAT_ARRAY(*sig_spec_blockAt(signal, input));
+            for (size_t k = 0; k < blockSize; k++) {
+                block[k] = center +
+                    depth * sinf((float) ((i + k) * (j + 3)) * 0.05f + 1.0f);
+            }
+        }
+
+        signal->generate(signal);
+
+        for (size_t j = 0; j < spec->numOutputs; j++) {
+            memcpy(&render->outputs[j][i],
+                FLOAT_ARRAY(*sig_spec_blockAt(signal, &spec->outputs[j])),
+                blockSize * sizeof(float));
+        }
+    }
+}
+
+void assertRendersEqual(const struct sig_spec_Signal* spec,
+    const struct sig_test_Render* expected,
+    const struct sig_test_Render* actual) {
+    for (size_t i = 0; i < spec->numOutputs; i++) {
+        char message[128];
+        snprintf(message, sizeof(message), "%s %s", spec->name,
+            spec->outputs[i].name);
+        TEST_ASSERT_EQUAL_FLOAT_ARRAY_MESSAGE(expected->outputs[i],
+            actual->outputs[i], RENDER_LENGTH, message);
+    }
+}
+
+void test_sig_dsp_vocabulary_outputDoesNotDependOnBlockSize(void) {
+    struct sig_AudioSettings sampleSettings = *audioSettings;
+    sampleSettings.blockSize = 1;
+    struct sig_SignalContext* sampleContext = sig_SignalContext_new(&allocator,
+        &sampleSettings);
+
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_Signal* spec =
+            sig_dsp_vocabulary.entries[i].spec;
+        // Accumulate reads its source once per block.
+        if (spec == &sig_dsp_Accumulate_spec) {
+            continue;
+        }
+
+        struct sig_test_Render blocks;
+        struct sig_test_Render samples;
+
+        renderVaryingInputs(newSignalWithResources(context, spec), &blocks);
+        renderVaryingInputs(newSignalWithResources(sampleContext, spec),
+            &samples);
+
+        assertRendersEqual(spec, &samples, &blocks);
+    }
+}
+
+void test_sig_dsp_vocabulary_initResetsEveryType(void) {
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_Signal* spec =
+            sig_dsp_vocabulary.entries[i].spec;
+        struct sig_Signal* signal = newSignalWithResources(context, spec);
+        struct sig_test_Render first;
+        struct sig_test_Render second;
+
+        renderVaryingInputs(signal, &first);
+        spec->init(signal, context);
+        assignNewResources(signal);
+        renderVaryingInputs(signal, &second);
+
+        assertRendersEqual(spec, &first, &second);
+    }
+}
+
+void test_sig_dsp_DustGate_init_closesGate(void) {
+    struct sig_dsp_DustGate* dustGate = sig_dsp_DustGate_new(&allocator,
+        context);
+    connectValueAndAssertSuccess(audioSettings->sampleRate, dustGate,
+        "density");
+    connectValueAndAssertSuccess(1000.0f, dustGate, "durationPercentage");
+    dustGate->signal.generate(dustGate);
+
+    sig_dsp_DustGate_init(dustGate, context);
+    connectValueAndAssertSuccess(0.0f, dustGate, "density");
+
+    dustGate->signal.generate(dustGate);
+    testAssertBlockContainsValueOnly(0.0f, dustGate->outputs.main);
+}
+
+bool isSilentByDefault(const struct sig_spec_Signal* spec) {
+    return spec == &sig_dsp_ConstantValue_spec ||
+        spec == &sig_dsp_Dust_spec || spec == &sig_dsp_DustGate_spec ||
+        spec == &sig_dsp_DelayWrite_spec ||
+        // These need filters created by their own constructors.
+        spec == &sig_dsp_Upsample_spec || spec == &sig_dsp_Downsample_spec;
+}
+
+void test_sig_dsp_vocabulary_makesSoundWithResources(void) {
+    for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
+        const struct sig_spec_Signal* spec =
+            sig_dsp_vocabulary.entries[i].spec;
+        struct sig_test_Render render;
+        bool isSilent = true;
+
+        renderVaryingInputs(newSignalWithResources(context, spec), &render);
+
+        for (size_t j = 0; j < RENDER_LENGTH; j++) {
+            isSilent = isSilent && render.outputs[0][j] == 0.0f;
+        }
+        TEST_ASSERT_EQUAL_MESSAGE(isSilentByDefault(spec), isSilent,
+            spec->name);
+    }
 }
 
 int main(void) {
@@ -10724,7 +11097,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Calibrator_replacesPreviousCalibration);
     RUN_TEST(test_sig_dsp_Calibrator_ignoresHighestAndLowestValues);
     RUN_TEST(test_sig_dsp_Calibrator_averagesShortRecordings);
-    RUN_TEST(test_sig_dsp_Calibrator_offsetsSourceOutsideRecordedRange);
+    RUN_TEST(test_sig_dsp_Calibrator_extendsReadingsOutsideRecordedRange);
     RUN_TEST(test_sig_dsp_Calibrator_offsetsSourceOutsideEqualReadings);
     RUN_TEST(test_sig_dsp_Calibrator_unconnectedSourceIsSilent);
     RUN_TEST(test_sig_dsp_DelayTap_outputsSourceWithoutDelay);
@@ -10844,15 +11217,27 @@ int main(void) {
     RUN_TEST(test_sig_dsp_DustGate_spec);
     RUN_TEST(test_sig_dsp_TwoOpFM_spec);
     RUN_TEST(test_sig_dsp_TwoOpFM_destroy_freesSineTable);
-    RUN_TEST(test_sig_dsp_boundarySignals_areSilentWithoutFilters);
-    RUN_TEST(test_sig_dsp_WavetableOscillator_init_isSilent);
-    RUN_TEST(test_sig_dsp_WavetableBankOscillator_init_isSilent);
-    RUN_TEST(test_sig_dsp_AdditiveWavetableBankOscillator_init_isSilent);
-    RUN_TEST(test_sig_dsp_WavetableReader_init_isSilent);
-    RUN_TEST(test_sig_dsp_WavetableBankReader_init_isSilent);
-    RUN_TEST(test_sig_dsp_AdditiveWavetableBankReader_init_isSilent);
-    RUN_TEST(test_sig_dsp_List_init_isSilent);
-    RUN_TEST(test_sig_dsp_Sequencer_init_isSilent);
+    RUN_TEST(test_sig_dsp_vocabulary_isSilentWithoutResources);
+    RUN_TEST(test_sig_Signal_init_keepsPorts);
+    RUN_TEST(test_sig_dsp_TwoOpFM_init_keepsSineTable);
+    RUN_TEST(test_sig_dsp_Comb_init_keepsDelayLine);
+    RUN_TEST(test_sig_Signal_new_rejectsUnsupportedDefaultOfAudioInput);
+    RUN_TEST(test_sig_Signal_setDefaults_restoresPorts);
+    RUN_TEST(test_sig_Signal_silenceOutputs);
+    RUN_TEST(test_sig_spec_findInput);
+    RUN_TEST(test_sig_spec_findOutput);
+    RUN_TEST(test_sig_spec_locatesPorts);
+    RUN_TEST(test_sig_dsp_Comb_limitsDelayToDelayLine);
+    RUN_TEST(test_sig_dsp_Allpass_limitsDelayToDelayLine);
+    RUN_TEST(test_sig_dsp_SVF_band_peaksAtCutoff);
+    RUN_TEST(test_sig_dsp_TwoOpFM_modulatorPhaseOffset);
+    RUN_TEST(test_sig_dsp_TwoOpFM_feedbackOffsetsModulatorPhase);
+    RUN_TEST(test_sig_dsp_DustGate_densityIsGatesPerSecond);
+    RUN_TEST(test_sig_dsp_DustGate_bipolar);
+    RUN_TEST(test_sig_dsp_vocabulary_outputDoesNotDependOnBlockSize);
+    RUN_TEST(test_sig_dsp_vocabulary_initResetsEveryType);
+    RUN_TEST(test_sig_dsp_DustGate_init_closesGate);
+    RUN_TEST(test_sig_dsp_vocabulary_makesSoundWithResources);
 
     return UNITY_END();
 }

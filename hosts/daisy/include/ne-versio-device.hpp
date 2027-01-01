@@ -43,6 +43,8 @@ enum {
 namespace ne {
 namespace versio {
     static const size_t NUM_ADC_CHANNELS = 7;
+    static_assert(sig_host_CV_IN_7 < NUM_ADC_CHANNELS,
+        "All analog controls should have a channel.");
     static ADCChannelSpec ADC_CHANNEL_SPECS[NUM_ADC_CHANNELS] = {
         {seed::PIN_D21, INVERT, NO_MUX},
         {seed::PIN_D22, INVERT, NO_MUX},

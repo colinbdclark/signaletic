@@ -39,6 +39,12 @@ jobs:
                   cd libsignaletic
                   meson test -C build/native -v
 
+            - name: Run Daisy host unit tests
+              if: runner.os != 'Windows'
+              run: |
+                  sh hosts/daisy/tests/run-tests.sh
+                  sh hosts/daisy/examples/bluemchen/historical-reverbs/tests/run-tests.sh
+
     build-wasm:
         runs-on: ubuntu-latest
 

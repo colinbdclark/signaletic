@@ -3232,6 +3232,8 @@ struct sig_spec_Port {
     /**
      * @brief The default value of an input or parameter.
      *
+     * An audio rate input must default to 0, 1, sig_DEFAULT_OSCILLATOR_FREQUENCY,
+     * or sig_DEFAULT_FILTER_FREQUENCY.
      */
     float defaultValue;
 };
@@ -3364,7 +3366,57 @@ struct sig_Signal {
 };
 
 /**
- * @brief Initializes a Signal.
+ * @brief Finds a port by name.
+ *
+ * @param ports the ports to search
+ * @param numPorts the number of ports
+ * @param name the name of the port
+ * @return the port or NULL if no port matches the specified name
+ */
+const struct sig_spec_Port* sig_spec_findPort(
+    const struct sig_spec_Port* ports, size_t numPorts, const char* name);
+
+/**
+ * @brief Finds an input or parameter of a type of Signal by name.
+ *
+ * @param spec the specification of the type
+ * @param name the name of the input or parameter
+ * @return the port or NULL if no port matches the specified name
+ */
+const struct sig_spec_Port* sig_spec_findInput(
+    const struct sig_spec_Signal* spec, const char* name);
+
+/**
+ * @brief Finds an output of a type of Signal by name.
+ *
+ * @param spec the specification of the type
+ * @param name the name of the output
+ * @return the output or NULL if no output matches the specified name
+ */
+const struct sig_spec_Port* sig_spec_findOutput(
+    const struct sig_spec_Signal* spec, const char* name);
+
+/**
+ * @brief Gets the value of a Signal's control rate port.
+ *
+ * @param signal the Signal
+ * @param port the port, which must be control rate
+ * @return the address of the value
+ */
+float* sig_spec_valueAt(void* signal, const struct sig_spec_Port* port);
+
+/**
+ * @brief Gets the block of a Signal's audio rate port.
+ *
+ * @param signal the Signal
+ * @param port the port, which must be audio rate
+ * @return the address of the pointer to the block
+ */
+float_array_ptr* sig_spec_blockAt(void* signal,
+    const struct sig_spec_Port* port);
+
+/**
+ * @brief Initializes the base of a Signal.
  *
  * @param signal the Signal to initialize
  * @param context the signal context
@@ -3374,13 +3426,31 @@ void sig_Signal_init(void* signal, struct sig_SignalContext* context,
     const struct sig_spec_Signal* spec);
 
 /**
+ * @brief Sets a Signal's inputs and parameters to their default values.
+ *
+ * Called by sig_Signal_new(). If you allocate a Signal yourself, fill the
+ * struct with zeros, assign its outputs, and then call this before the type's
+ * initialization function.
+ *
+ * @param signal the Signal
+ * @param context the signal context
+ * @param spec the specification of the Signal's type
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if the default of an
+ * audio rate input isn't supported. The input is then silent.
+ */
+void sig_Signal_setDefaults(void* signal, struct sig_SignalContext* context,
+    const struct sig_spec_Signal* spec, struct sig_Status* status);
+
+/**
  * @brief Creates a new Signal from a specification.
  *
  * @param allocator the allocator to use
  * @param context the signal context
  * @param spec the specification of the Signal's type
  * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
- * @return the new Signal, or NULL if an allocation fails
+ * SIG_ERROR_INVALID_ARGUMENT if the default of an audio rate input isn't
+ * supported.
+ * @return the new Signal or NULL if it could not be created
  */
 void* sig_Signal_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context, const struct sig_spec_Signal* spec,
@@ -3389,10 +3459,19 @@ void* sig_Signal_new(struct sig_Allocator* allocator,
 /**
  * @brief Frees a Signal and its outputs.
  *
+ * If the type has its own _destroy function, call that instead.
+ *
  * @param allocator the allocator used to create the Signal
  * @param signal the Signal to destroy, which must have a specification
  */
 void sig_Signal_destroy(struct sig_Allocator* allocator, void* signal);
+
+/**
+ * @brief Writes silence to all of a Signal's outputs.
+ *
+ * @param signal the Signal, which must have a specification
+ */
+void sig_Signal_silenceOutputs(void* signal);
 
 /**
  * @brief A vocabulary entry for a Signal type.
@@ -5712,6 +5791,8 @@ struct sig_dsp_List {
 
     /**
      * @brief The list to read.
+     *
+     * The main output is silent if it is NULL or empty.
      */
     struct sig_Buffer* list;
 };
@@ -5787,8 +5868,8 @@ struct sig_dsp_Sequencer {
     /**
      * @brief The duration of each stage in seconds.
      *
-     * A stage is always at least one sample long. The length of durations
-     * and values must be the same.
+     * A stage is at least one sample long. There must be as many durations as
+     * values.
      */
     struct sig_Buffer* durations;
 
@@ -6558,14 +6639,39 @@ size_t sig_dsp_Calibrator_locateIntervalForValue(float x,
     struct sig_dsp_Calibrator_Node* nodes, size_t numNodes);
 
 /**
+ * @brief The lowest slope at which to extend the line between two readings.
+ */
+#define sig_dsp_Calibrator_MIN_SLOPE 0.5f
+
+/**
+ * @brief The highest slope at which to extend the line between two readings.
+ */
+#define sig_dsp_Calibrator_MAX_SLOPE 2.0f
+
+/**
+ * @brief Calibrates a value outside the range of the readings.
+ *
+ * Extends the line between two readings. If the line is too steep or too shallow,
+ * a fixed offset is applied.
+ *
+ * @param x the value to calibrate
+ * @param nearest the reading nearest to the value
+ * @param interval the first of the two readings that define the line
+ * @return the calibrated value
+ */
+float sig_dsp_Calibrator_extrapolate(float x,
+    const struct sig_dsp_Calibrator_Node* nearest,
+    const struct sig_dsp_Calibrator_Node* interval);
+
+/**
  * @brief Calibrates a value by interpolating between the nearest readings.
  *
- * Outside the range of the readings, the value is offset by the difference
- * between the nearest reading and its target.
+ * Outside the range of the readings, the line through the two nearest readings
+ * is extended.
  *
  * @param x the value to calibrate
  * @param nodes the readings and their targets
- * @param numNodes the number of nodes
+ * @param numNodes the number of nodes, which must be at least 2
  * @return the calibrated value
  */
 float sig_dsp_Calibrator_fitValueToCalibrationData(float x,

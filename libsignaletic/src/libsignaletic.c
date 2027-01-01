@@ -2336,34 +2336,69 @@ extern inline float sig_shape_sineWavefolder(float x, float gain,
 
 extern inline float sig_shape_softClip(float x, float threshold);
 
-static float* sig_spec_valueAt(void* signal, size_t offset) {
-    return (float*) ((char*) signal + offset);
+const struct sig_spec_Port* sig_spec_findPort(
+    const struct sig_spec_Port* ports, size_t numPorts, const char* name) {
+    for (size_t i = 0; i < numPorts; i++) {
+        if (strcmp(ports[i].name, name) == 0) {
+            return &ports[i];
+        }
+    }
+
+    return NULL;
 }
 
-static float_array_ptr* sig_spec_blockAt(void* signal, size_t offset) {
-    return (float_array_ptr*) ((char*) signal + offset);
+const struct sig_spec_Port* sig_spec_findInput(
+    const struct sig_spec_Signal* spec, const char* name) {
+    return sig_spec_findPort(spec->inputs, spec->numInputs, name);
 }
 
-static void sig_spec_silenceOutputs(void* signal) {
+const struct sig_spec_Port* sig_spec_findOutput(
+    const struct sig_spec_Signal* spec, const char* name) {
+    return sig_spec_findPort(spec->outputs, spec->numOutputs, name);
+}
+
+float* sig_spec_valueAt(void* signal, const struct sig_spec_Port* port) {
+    return (float*) ((char*) signal + port->offset);
+}
+
+float_array_ptr* sig_spec_blockAt(void* signal,
+    const struct sig_spec_Port* port) {
+    return (float_array_ptr*) ((char*) signal + port->offset);
+}
+
+void sig_Signal_silenceOutputs(void* signal) {
     struct sig_Signal* self = (struct sig_Signal*) signal;
     for (size_t i = 0; i < self->spec->numOutputs; i++) {
         sig_fillWithSilence(
-            *sig_spec_blockAt(signal, self->spec->outputs[i].offset),
+            *sig_spec_blockAt(signal, &self->spec->outputs[i]),
             self->audioSettings->blockSize);
     }
 }
 
-static void sig_spec_destroyOutputs(struct sig_Allocator* allocator,
-    void* signal, const struct sig_spec_Port* outputs, size_t numOutputs) {
-    for (size_t i = 0; i < numOutputs; i++) {
-        sig_AudioBlock_destroy(allocator,
-            *sig_spec_blockAt(signal, outputs[i].offset));
+static void sig_spec_newOutputs(struct sig_Allocator* allocator,
+    void* signal, struct sig_SignalContext* context,
+    const struct sig_spec_Signal* spec, struct sig_Status* status) {
+    for (size_t i = 0; i < spec->numOutputs; i++) {
+        float_array_ptr block = sig_AudioBlock_new(allocator,
+            context->audioSettings);
+        if (block == NULL) {
+            sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+
+            return;
+        }
+
+        sig_fillWithSilence(block, context->audioSettings->blockSize);
+        *sig_spec_blockAt(signal, &spec->outputs[i]) = block;
     }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
 static float_array_ptr sig_spec_defaultBlock(
     struct sig_SignalContext* context, float defaultValue) {
-    if (defaultValue == 1.0f) {
+    if (defaultValue == 0.0f) {
+        return context->silence->outputs.main;
+    } else if (defaultValue == 1.0f) {
         return context->unity->outputs.main;
     } else if (defaultValue == sig_DEFAULT_OSCILLATOR_FREQUENCY) {
         return context->oscillatorFrequency->outputs.main;
@@ -2371,7 +2406,7 @@ static float_array_ptr sig_spec_defaultBlock(
         return context->filterFrequency->outputs.main;
     }
 
-    return context->silence->outputs.main;
+    return NULL;
 }
 
 void sig_Signal_init(void* signal, struct sig_SignalContext* context,
@@ -2380,95 +2415,102 @@ void sig_Signal_init(void* signal, struct sig_SignalContext* context,
     self->audioSettings = context->audioSettings;
     self->generate = spec->generate;
     self->spec = spec;
+}
+
+void sig_Signal_setDefaults(void* signal, struct sig_SignalContext* context,
+    const struct sig_spec_Signal* spec, struct sig_Status* status) {
+    enum sig_Result result = SIG_RESULT_SUCCESS;
 
     for (size_t i = 0; i < spec->numInputs; i++) {
         const struct sig_spec_Port* input = &spec->inputs[i];
 
         if (input->rate == SIG_SPEC_PORT_RATE_CONTROL) {
-            *sig_spec_valueAt(signal, input->offset) = input->defaultValue;
-        } else {
-            *sig_spec_blockAt(signal, input->offset) = sig_spec_defaultBlock(
-                context, input->defaultValue);
+            *sig_spec_valueAt(signal, input) = input->defaultValue;
+            continue;
         }
-    }
-}
 
-static const struct sig_spec_Port* sig_spec_findPort(
-    const struct sig_spec_Port* ports, size_t numPorts, const char* name,
-    enum sig_spec_PortRate rate, struct sig_Status* status) {
-    for (size_t i = 0; i < numPorts; i++) {
-        if (strcmp(ports[i].name, name) == 0) {
-            if (ports[i].rate != rate) {
-                sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
-                return NULL;
-            }
-
-            return &ports[i];
+        float_array_ptr block = sig_spec_defaultBlock(context,
+            input->defaultValue);
+        if (block == NULL) {
+            result = SIG_ERROR_INVALID_ARGUMENT;
+            block = context->silence->outputs.main;
         }
+        *sig_spec_blockAt(signal, input) = block;
     }
 
-    sig_Status_reportResult(status, SIG_ERROR_NAME_NOT_FOUND);
-
-    return NULL;
+    sig_Status_reportResult(status, result);
 }
 
-static const struct sig_spec_Port* sig_spec_findInput(void* signal,
-    const char* name, enum sig_spec_PortRate rate,
+static const struct sig_spec_Port* sig_Signal_checkPort(
+    const struct sig_spec_Port* port, enum sig_spec_PortRate rate,
+    struct sig_Status* status) {
+    if (port == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_NAME_NOT_FOUND);
+    } else if (port->rate != rate) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        port = NULL;
+    }
+
+    return port;
+}
+
+static const struct sig_spec_Signal* sig_Signal_checkSpec(void* signal,
     struct sig_Status* status) {
     const struct sig_spec_Signal* spec =
         ((struct sig_Signal*) signal)->spec;
     if (spec == NULL) {
         sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
-
-        return NULL;
     }
 
-    return sig_spec_findPort(spec->inputs, spec->numInputs, name, rate,
-        status);
-}
-
-static const struct sig_spec_Port* sig_spec_findOutput(void* signal,
-    const char* name, struct sig_Status* status) {
-    const struct sig_spec_Signal* spec =
-        ((struct sig_Signal*) signal)->spec;
-    if (spec == NULL) {
-        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
-
-        return NULL;
-    }
-
-    return sig_spec_findPort(spec->outputs, spec->numOutputs, name,
-        SIG_SPEC_PORT_RATE_AUDIO, status);
+    return spec;
 }
 
 void sig_Signal_set(void* signal, const char* name, float value,
     struct sig_Status* status) {
-    const struct sig_spec_Port* parameter = sig_spec_findInput(signal, name,
-        SIG_SPEC_PORT_RATE_CONTROL, status);
+    const struct sig_spec_Signal* spec = sig_Signal_checkSpec(signal, status);
+    if (spec == NULL) {
+        return;
+    }
+
+    const struct sig_spec_Port* parameter = sig_Signal_checkPort(
+        sig_spec_findInput(spec, name), SIG_SPEC_PORT_RATE_CONTROL, status);
     if (parameter == NULL) {
         return;
     }
 
-    *sig_spec_valueAt(signal, parameter->offset) = value;
+    *sig_spec_valueAt(signal, parameter) = value;
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
 void sig_Signal_connect(void* source, const char* outputName,
     void* reader, const char* inputName, struct sig_Status* status) {
-    const struct sig_spec_Port* output = sig_spec_findOutput(source,
-        outputName, status);
+    const struct sig_spec_Signal* sourceSpec = sig_Signal_checkSpec(source,
+        status);
+    if (sourceSpec == NULL) {
+        return;
+    }
+
+    const struct sig_spec_Port* output = sig_Signal_checkPort(
+        sig_spec_findOutput(sourceSpec, outputName), SIG_SPEC_PORT_RATE_AUDIO,
+        status);
     if (output == NULL) {
         return;
     }
 
-    const struct sig_spec_Port* input = sig_spec_findInput(reader, inputName,
-        SIG_SPEC_PORT_RATE_AUDIO, status);
+    const struct sig_spec_Signal* readerSpec = sig_Signal_checkSpec(reader,
+        status);
+    if (readerSpec == NULL) {
+        return;
+    }
+
+    const struct sig_spec_Port* input = sig_Signal_checkPort(
+        sig_spec_findInput(readerSpec, inputName), SIG_SPEC_PORT_RATE_AUDIO,
+        status);
     if (input == NULL) {
         return;
     }
 
-    *sig_spec_blockAt(reader, input->offset) =
-        *sig_spec_blockAt(source, output->offset);
+    *sig_spec_blockAt(reader, input) = *sig_spec_blockAt(source, output);
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
@@ -2482,19 +2524,21 @@ void* sig_Signal_new(struct sig_Allocator* allocator,
         return NULL;
     }
 
-    for (size_t i = 0; i < spec->numOutputs; i++) {
-        float_array_ptr block = sig_AudioBlock_new(allocator,
-            context->audioSettings);
-        if (block == NULL) {
-            sig_spec_destroyOutputs(allocator, self, spec->outputs, i);
-            allocator->impl->free(allocator, self);
-            sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+    memset(self, 0, spec->size);
+    sig_Signal_init(self, context, spec);
 
-            return NULL;
-        }
+    struct sig_Status result;
+    sig_Status_init(&result);
+    sig_spec_newOutputs(allocator, self, context, spec, &result);
+    if (result.result == SIG_RESULT_SUCCESS) {
+        sig_Signal_setDefaults(self, context, spec, &result);
+    }
 
-        sig_fillWithSilence(block, context->audioSettings->blockSize);
-        *sig_spec_blockAt(self, spec->outputs[i].offset) = block;
+    if (result.result != SIG_RESULT_SUCCESS) {
+        sig_Signal_destroy(allocator, self);
+        sig_Status_reportResult(status, result.result);
+
+        return NULL;
     }
 
     spec->init(self, context);
@@ -2507,8 +2551,13 @@ void sig_Signal_destroy(struct sig_Allocator* allocator, void* signal) {
     const struct sig_spec_Signal* spec =
         ((struct sig_Signal*) signal)->spec;
 
-    sig_spec_destroyOutputs(allocator, signal, spec->outputs,
-        spec->numOutputs);
+    for (size_t i = 0; i < spec->numOutputs; i++) {
+        float_array_ptr block = *sig_spec_blockAt(signal, &spec->outputs[i]);
+        if (block != NULL) {
+            sig_AudioBlock_destroy(allocator, block);
+        }
+    }
+
     allocator->impl->free(allocator, signal);
 }
 
@@ -3730,7 +3779,6 @@ void sig_dsp_WavetableOscillator_init(void* signal,
     struct sig_dsp_WavetableOscillator* self =
         (struct sig_dsp_WavetableOscillator*) signal;
     sig_Signal_init(self, context, &sig_dsp_WavetableOscillator_spec);
-    self->wavetable = NULL;
     sig_osc_Wavetable_init(&self->state, self->wavetable);
 }
 
@@ -3738,7 +3786,7 @@ void sig_dsp_WavetableOscillator_generate(void* signal) {
     struct sig_dsp_WavetableOscillator* self =
         (struct sig_dsp_WavetableOscillator*) signal;
     if (self->wavetable == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -3810,7 +3858,6 @@ void sig_dsp_WavetableBankOscillator_init(void* signal,
     struct sig_dsp_WavetableBankOscillator* self =
         (struct sig_dsp_WavetableBankOscillator*) signal;
     sig_Signal_init(self, context, &sig_dsp_WavetableBankOscillator_spec);
-    self->wavetables = NULL;
     sig_osc_WavetableBank_init(&self->state, self->wavetables);
 }
 
@@ -3819,7 +3866,7 @@ extern inline void sig_dsp_WavetableBankOscillator_generate(
     struct sig_dsp_WavetableBankOscillator* self =
         (struct sig_dsp_WavetableBankOscillator*) signal;
     if (self->wavetables == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -3895,7 +3942,6 @@ void sig_dsp_AdditiveWavetableBankOscillator_init(void* signal,
         (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
     sig_Signal_init(self, context,
         &sig_dsp_AdditiveWavetableBankOscillator_spec);
-    self->wavetables = NULL;
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
 }
 
@@ -3904,7 +3950,7 @@ extern inline void sig_dsp_AdditiveWavetableBankOscillator_generate(
     struct sig_dsp_AdditiveWavetableBankOscillator* self =
         (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
     if (self->wavetables == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -4108,14 +4154,13 @@ void sig_dsp_WavetableReader_init(void* signal,
     struct sig_dsp_WavetableReader* self =
         (struct sig_dsp_WavetableReader*) signal;
     sig_Signal_init(self, context, &sig_dsp_WavetableReader_spec);
-    self->wavetable = NULL;
 }
 
 void sig_dsp_WavetableReader_generate(void* signal) {
     struct sig_dsp_WavetableReader* self =
         (struct sig_dsp_WavetableReader*) signal;
     if (self->wavetable == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -4175,14 +4220,13 @@ void sig_dsp_WavetableBankReader_init(void* signal,
     struct sig_dsp_WavetableBankReader* self =
         (struct sig_dsp_WavetableBankReader*) signal;
     sig_Signal_init(self, context, &sig_dsp_WavetableBankReader_spec);
-    self->wavetables = NULL;
 }
 
 void sig_dsp_WavetableBankReader_generate(void* signal) {
     struct sig_dsp_WavetableBankReader* self =
         (struct sig_dsp_WavetableBankReader*) signal;
     if (self->wavetables == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -4252,7 +4296,6 @@ void sig_dsp_AdditiveWavetableBankReader_init(void* signal,
         (struct sig_dsp_AdditiveWavetableBankReader*) signal;
     sig_Signal_init(self, context,
         &sig_dsp_AdditiveWavetableBankReader_spec);
-    self->wavetables = NULL;
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
     sig_osc_PeakFrequency_init(&self->peakFrequency);
     self->previousPeakRelease = 0.0f;
@@ -4263,7 +4306,7 @@ void sig_dsp_AdditiveWavetableBankReader_generate(void* signal) {
     struct sig_dsp_AdditiveWavetableBankReader* self =
         (struct sig_dsp_AdditiveWavetableBankReader*) signal;
     if (self->wavetables == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -4703,7 +4746,6 @@ void sig_dsp_SoftClip_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SoftClip* self = (struct sig_dsp_SoftClip*) signal;
     sig_Signal_init(self, context, &sig_dsp_SoftClip_spec);
 
-    self->oversampler = NULL;
 }
 
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_new(
@@ -4819,7 +4861,6 @@ const struct sig_spec_Signal sig_dsp_Upsample_spec = {
 void sig_dsp_Upsample_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Upsample* self = (struct sig_dsp_Upsample*) signal;
     sig_Signal_init(self, context, &sig_dsp_Upsample_spec);
-    self->upsampler = NULL;
 }
 
 struct sig_dsp_Upsample* sig_dsp_Upsample_new(
@@ -4854,7 +4895,7 @@ struct sig_dsp_Upsample* sig_dsp_Upsample_new(
 void sig_dsp_Upsample_generate(void* signal) {
     struct sig_dsp_Upsample* self = (struct sig_dsp_Upsample*) signal;
     if (self->upsampler == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -4896,7 +4937,6 @@ const struct sig_spec_Signal sig_dsp_Downsample_spec = {
 void sig_dsp_Downsample_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Downsample* self = (struct sig_dsp_Downsample*) signal;
     sig_Signal_init(self, context, &sig_dsp_Downsample_spec);
-    self->downsampler = NULL;
 }
 
 struct sig_dsp_Downsample* sig_dsp_Downsample_new(
@@ -4931,7 +4971,7 @@ struct sig_dsp_Downsample* sig_dsp_Downsample_new(
 void sig_dsp_Downsample_generate(void* signal) {
     struct sig_dsp_Downsample* self = (struct sig_dsp_Downsample*) signal;
     if (self->downsampler == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -5673,7 +5713,6 @@ struct sig_dsp_List* sig_dsp_List_new(
 void sig_dsp_List_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_List* self = (struct sig_dsp_List*) signal;
     sig_Signal_init(self, context, &sig_dsp_List_spec);
-    self->list = NULL;
 }
 
 extern inline float sig_dsp_List_constrain(bool shouldWrap,
@@ -5790,8 +5829,6 @@ struct sig_dsp_Sequencer* sig_dsp_Sequencer_new(
 void sig_dsp_Sequencer_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Sequencer* self = (struct sig_dsp_Sequencer*) signal;
     sig_Signal_init(self, context, &sig_dsp_Sequencer_spec);
-    self->durations = NULL;
-    self->values = NULL;
     self->samplesRemaining = 0;
     self->stepIndex = -1;
     self->lastValue = 0.0f;
@@ -5961,7 +5998,6 @@ void sig_dsp_TwoOpFM_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_TwoOpFM* self = (struct sig_dsp_TwoOpFM*) signal;
     sig_Signal_init(self, context, &sig_dsp_TwoOpFM_spec);
 
-    self->sineTable = NULL;
     sig_osc_Wavetable_init(&self->carrierState, NULL);
     sig_osc_Wavetable_init(&self->modulatorState, NULL);
     self->previousSamples[0] = 0.0f;
@@ -5971,7 +6007,7 @@ void sig_dsp_TwoOpFM_init(void* signal, struct sig_SignalContext* context) {
 void sig_dsp_TwoOpFM_generate(void* signal) {
     struct sig_dsp_TwoOpFM* self = (struct sig_dsp_TwoOpFM*) signal;
     if (self->sineTable == NULL) {
-        sig_spec_silenceOutputs(self);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 
@@ -6412,7 +6448,9 @@ void sig_dsp_Delay_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
     sig_Signal_init(self, context, &sig_dsp_Delay_spec);
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
 }
 
 extern inline void sig_dsp_Delay_read(struct sig_dsp_Delay* self,
@@ -6474,7 +6512,9 @@ void sig_dsp_DelayTap_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
     sig_Signal_init(self, context, &sig_dsp_DelayTap_spec);
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
 }
 
 void sig_dsp_DelayTap_generate(void* signal) {
@@ -6542,7 +6582,9 @@ void sig_dsp_DelayWrite_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_DelayWrite* self = (struct sig_dsp_DelayWrite*) signal;
     sig_Signal_init(self, context, &sig_dsp_DelayWrite_spec);
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
 }
 
 void sig_dsp_DelayWrite_generate(void* signal) {
@@ -6597,7 +6639,9 @@ void sig_dsp_Comb_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
     sig_Signal_init(self, context, &sig_dsp_Comb_spec);
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
     self->previousSample = 0.0f;
 }
 
@@ -6676,7 +6720,9 @@ void sig_dsp_Allpass_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
     sig_Signal_init(self, context, &sig_dsp_Allpass_spec);
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
 }
 
 void sig_dsp_Allpass_generate(void* signal) {
@@ -6750,7 +6796,9 @@ void sig_dsp_Chorus_init(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
     sig_Signal_init(self, context, &sig_dsp_Chorus_spec);
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
     sig_osc_FastLFSine_init(&self->modulator,
         self->signal.audioSettings->sampleRate);
     self->previousFixedOutput = 0.0f;
@@ -6953,6 +7001,17 @@ extern inline size_t sig_dsp_Calibrator_locateIntervalForValue(
     return intervalEndIdx;
 }
 
+extern inline float sig_dsp_Calibrator_extrapolate(float x,
+    const struct sig_dsp_Calibrator_Node* nearest,
+    const struct sig_dsp_Calibrator_Node* interval) {
+    float slope = (interval[1].target - interval[0].target) /
+        (interval[1].avg - interval[0].avg);
+    bool isPlausible = slope > sig_dsp_Calibrator_MIN_SLOPE &&
+        slope < sig_dsp_Calibrator_MAX_SLOPE;
+
+    return nearest->target + (x - nearest->avg) * (isPlausible ? slope : 1.0f);
+}
+
 extern inline float sig_dsp_Calibrator_fitValueToCalibrationData(
     float x, struct sig_dsp_Calibrator_Node* nodes,
     size_t numNodes) {
@@ -6961,16 +7020,13 @@ extern inline float sig_dsp_Calibrator_fitValueToCalibrationData(
         // The ADC tops out slightly before 5 volts,
         // So 4.75V is 9 semitones above the fourth octave.
 
-        // Outside the range of the readings, apply a fixed offset.
-        // The slope between two readings is unreliable if they are nearly equal.
-        struct sig_dsp_Calibrator_Node first = nodes[0];
-        if (x <= first.avg) {
-            return first.target + (x - first.avg);
+        if (x <= nodes[0].avg) {
+            return sig_dsp_Calibrator_extrapolate(x, &nodes[0], &nodes[0]);
         }
 
-        struct sig_dsp_Calibrator_Node last = nodes[numNodes - 1];
-        if (x >= last.avg) {
-            return last.target + (x - last.avg);
+        struct sig_dsp_Calibrator_Node* last = &nodes[numNodes - 1];
+        if (x >= last->avg) {
+            return sig_dsp_Calibrator_extrapolate(x, last, last - 1);
         }
 
         // Find the segment in which the current value is located.

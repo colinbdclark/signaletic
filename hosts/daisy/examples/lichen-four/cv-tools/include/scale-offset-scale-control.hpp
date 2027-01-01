@@ -68,6 +68,7 @@ void ScaleOffsetScaleControl_init(struct ScaleOffsetScaleControl* self,
     self->postGain->inputs.left = self->scaleOffset->outputs.main;
     self->postGain->inputs.right = self->postGainSlider->outputs.main;
 
+    sig_List_append(signals, self->saturator, status);
     self->saturator->inputs.source = self->postGain->outputs.main;
 
     self->output = self->saturator->outputs.main;

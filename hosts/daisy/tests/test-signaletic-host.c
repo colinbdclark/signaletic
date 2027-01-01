@@ -389,9 +389,8 @@ void test_sig_host_vocabulary_generatesWithoutHardware(void) {
         signal->generate(signal);
 
         for (size_t j = 0; j < spec->numOutputs; j++) {
-            float_array_ptr output = *(float_array_ptr*)
-                ((char*) signal + spec->outputs[j].offset);
-            assertBlockContains(expected, output);
+            assertBlockContains(expected,
+                *sig_spec_blockAt(signal, &spec->outputs[j]));
         }
     }
 }

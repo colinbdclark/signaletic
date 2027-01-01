@@ -31,6 +31,8 @@ enum {
 namespace electrosmith {
 namespace patchinit {
     static const size_t NUM_ADC_CHANNELS = 8;
+    static_assert(sig_host_CV_IN_4 < NUM_ADC_CHANNELS,
+        "All analog controls should have a channel.");
 
     static ADCChannelSpec ADC_CHANNEL_SPECS[NUM_ADC_CHANNELS] = {
         // Knobs

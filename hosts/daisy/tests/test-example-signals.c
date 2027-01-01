@@ -203,8 +203,8 @@ void test_exampleSpecs_areSilentByDefault(void) {
         ((struct sig_Signal*) signal)->generate(signal);
 
         for (size_t j = 0; j < spec->numOutputs; j++) {
-            float* output = FLOAT_ARRAY(*(float_array_ptr*)
-                ((char*) signal + spec->outputs[j].offset));
+            float* output = FLOAT_ARRAY(*sig_spec_blockAt(signal,
+                &spec->outputs[j]));
             TEST_ASSERT_EACH_EQUAL_FLOAT_MESSAGE(0.0f, output, BLOCK_SIZE,
                 spec->name);
         }

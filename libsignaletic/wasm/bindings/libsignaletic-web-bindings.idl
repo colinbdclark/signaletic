@@ -1620,6 +1620,9 @@ interface Signals {
         any targetValues, unsigned long numNodes);
     unsigned long Calibrator_locateIntervalForValue(float x,
         sig_dsp_Calibrator_Node nodes, unsigned long numNodes);
+    float Calibrator_extrapolate(float x,
+        [Const] sig_dsp_Calibrator_Node nearest,
+        [Const] sig_dsp_Calibrator_Node interval);
     float Calibrator_fitValueToCalibrationData(float x,
         sig_dsp_Calibrator_Node nodes, unsigned long numNodes);
     [Const] sig_spec_Signal Calibrator_spec();
@@ -2013,11 +2016,23 @@ interface Signaletic {
         float readPos, float g);
     void DelayLine_destroy(sig_Allocator allocator, sig_DelayLine delayLine);
 
+    [Const] sig_spec_Port spec_findPort([Const] sig_spec_Port ports,
+        unsigned long numPorts, DOMString name);
+    [Const] sig_spec_Port spec_findInput([Const] sig_spec_Signal spec,
+        DOMString name);
+    [Const] sig_spec_Port spec_findOutput([Const] sig_spec_Signal spec,
+        DOMString name);
+    any spec_valueAt(any signal, [Const] sig_spec_Port port);
+    any spec_blockAt(any signal, [Const] sig_spec_Port port);
+
     void Signal_init(any signal, sig_SignalContext context,
         sig_spec_Signal spec);
+    void Signal_setDefaults(any signal, sig_SignalContext context,
+        sig_spec_Signal spec, sig_Status status);
     any Signal_new(sig_Allocator allocator, sig_SignalContext context,
         sig_spec_Signal spec, sig_Status status);
     void Signal_destroy(sig_Allocator allocator, any signal);
+    void Signal_silenceOutputs(any signal);
 
     void Signal_set(any signal, DOMString name, float value,
         sig_Status status);

@@ -20,6 +20,8 @@ enum {
 namespace lichen {
 namespace freddie {
     static const size_t NUM_CONTROLS = 8;
+    static_assert(sig_host_KNOB_8 < NUM_CONTROLS,
+        "All analog controls should have a channel.");
 
     static ADCChannelSpec ADC_CHANNEL_SPECS[NUM_CONTROLS] = {
         {seed::PIN_ADC_0, INVERT, NO_MUX},

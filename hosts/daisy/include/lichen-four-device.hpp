@@ -55,7 +55,11 @@ namespace lichen {
 namespace four {
     static const size_t NUM_ADC_CHANNELS = 9;
     static const size_t NUM_MUX_CHANNELS = 8;
-    static const size_t NUM_ADC_INPUTS = NUM_ADC_CHANNELS + NUM_MUX_CHANNELS;
+    // All of the knobs are connected to the last ADC channel through a multiplexer.
+    static const size_t NUM_ADC_INPUTS = NUM_ADC_CHANNELS - 1 +
+        NUM_MUX_CHANNELS;
+    static_assert(sig_host_KNOB_8 < NUM_ADC_INPUTS,
+        "All analog controls should have a channel.");
 
     static ADCChannelSpec ADC_CHANNEL_SPECS[NUM_ADC_CHANNELS] = {
         {patchsm::PIN_CV_1, INVERT, NO_MUX},
@@ -67,7 +71,7 @@ namespace four {
         {patchsm::PIN_CV_7, INVERT, NO_MUX},
         {patchsm::PIN_CV_8, INVERT, NO_MUX},
         {patchsm::PIN_ADC_9, BI_TO_UNIPOLAR, {
-            .numMuxChannels = 8,
+            .numMuxChannels = NUM_MUX_CHANNELS,
             .selA = patchsm::PIN_D2,
             .selB = patchsm::PIN_D3,
             .selC = patchsm::PIN_D4
@@ -139,7 +143,7 @@ namespace four {
                     .audioInputChannels = NULL, // Supplied by the audio callback
                     .numAudioOutputChannels = 2,
                     .audioOutputChannels = NULL, // Supplied by the audio callback
-                    .numADCChannels = NUM_ADC_CHANNELS,
+                    .numADCChannels = NUM_ADC_INPUTS,
                     .adcChannels = adcController.channelBank.values,
                     .numDACChannels = NUM_DAC_CHANNELS,
                     .dacChannels = dacOutputBank.values,

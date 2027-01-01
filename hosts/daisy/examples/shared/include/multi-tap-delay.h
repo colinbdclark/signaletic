@@ -95,9 +95,15 @@ void sig_dsp_MultiTapDelay_init(void* signal,
     sig_Signal_init(self, context, &sig_dsp_MultiTapDelay_spec);
 
     // TODO: Improve buffer management throughout Signaletic.
-    self->delayLine = context->oneSampleDelayLine;
-    self->tapTimes = context->emptyBuffer;
-    self->tapGains = context->emptyBuffer;
+    if (self->delayLine == NULL) {
+        self->delayLine = context->oneSampleDelayLine;
+    }
+    if (self->tapTimes == NULL) {
+        self->tapTimes = context->emptyBuffer;
+    }
+    if (self->tapGains == NULL) {
+        self->tapGains = context->emptyBuffer;
+    }
 }
 
 void sig_dsp_MultiTapDelay_generate(void* signal) {

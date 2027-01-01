@@ -1459,6 +1459,12 @@ public:
         return sig_dsp_Calibrator_locateIntervalForValue(x, nodes, numNodes);
     }
 
+    float Calibrator_extrapolate(float x,
+        const struct sig_dsp_Calibrator_Node* nearest,
+        const struct sig_dsp_Calibrator_Node* interval) {
+        return sig_dsp_Calibrator_extrapolate(x, nearest, interval);
+    }
+
     float Calibrator_fitValueToCalibrationData(float x,
         struct sig_dsp_Calibrator_Node* nodes, size_t numNodes) {
         return sig_dsp_Calibrator_fitValueToCalibrationData(x, nodes, numNodes);
@@ -2520,9 +2526,38 @@ public:
         sig_DelayLine_destroy(allocator, self);
     }
 
+    const struct sig_spec_Port* spec_findPort(
+        const struct sig_spec_Port* ports, size_t numPorts, const char* name) {
+        return sig_spec_findPort(ports, numPorts, name);
+    }
+
+    const struct sig_spec_Port* spec_findInput(
+        const struct sig_spec_Signal* spec, const char* name) {
+        return sig_spec_findInput(spec, name);
+    }
+
+    const struct sig_spec_Port* spec_findOutput(
+        const struct sig_spec_Signal* spec, const char* name) {
+        return sig_spec_findOutput(spec, name);
+    }
+
+    float* spec_valueAt(void* signal, const struct sig_spec_Port* port) {
+        return sig_spec_valueAt(signal, port);
+    }
+
+    float_array_ptr* spec_blockAt(void* signal,
+        const struct sig_spec_Port* port) {
+        return sig_spec_blockAt(signal, port);
+    }
+
     void Signal_init(void* signal, struct sig_SignalContext* context,
         const struct sig_spec_Signal* spec) {
         sig_Signal_init(signal, context, spec);
+    }
+
+    void Signal_setDefaults(void* signal, struct sig_SignalContext* context,
+        const struct sig_spec_Signal* spec, struct sig_Status* status) {
+        sig_Signal_setDefaults(signal, context, spec, status);
     }
 
     void* Signal_new(struct sig_Allocator* allocator,
@@ -2538,6 +2573,10 @@ public:
     void Signal_set(void* signal, const char* name, float value,
         struct sig_Status* status) {
         sig_Signal_set(signal, name, value, status);
+    }
+
+    void Signal_silenceOutputs(void* signal) {
+        sig_Signal_silenceOutputs(signal);
     }
 
     void Signal_connect(void* source, const char* outputName, void* reader,

@@ -199,7 +199,7 @@ void sig_dsp_ReverbSelector_init(void* signal,
     struct sig_dsp_ReverbSelector* self =
         (struct sig_dsp_ReverbSelector*) signal;
     sig_Signal_init(self, context, &sig_dsp_ReverbSelector_spec);
-    sig_dsp_ReverbSelector_setReverbs(self, NULL, 0);
+    sig_dsp_ReverbSelector_setReverbs(self, self->reverbs, self->numReverbs);
 }
 
 void sig_dsp_ReverbSelector_setReverbs(struct sig_dsp_ReverbSelector* self,
@@ -235,9 +235,7 @@ void sig_dsp_ReverbSelector_generate(void* signal) {
         self->signal.audioSettings->sampleRate);
 
     if (self->numReverbs == 0) {
-        sig_fillWithSilence(self->outputs.left, blockSize);
-        sig_fillWithSilence(self->outputs.right, blockSize);
-        sig_fillWithSilence(self->outputs.fadedSource, blockSize);
+        sig_Signal_silenceOutputs(self);
         return;
     }
 

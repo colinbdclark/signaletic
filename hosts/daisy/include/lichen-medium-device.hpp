@@ -49,6 +49,8 @@ enum {
 namespace lichen {
 namespace medium {
     static const size_t NUM_ADC_CHANNELS = 12;
+    static_assert(sig_host_CV_IN_6 < NUM_ADC_CHANNELS,
+        "All analog controls should have a channel.");
 
     // These pins are ordered based on the panel:
     // knobs first in labelled order, then CV jacks in labelled order.

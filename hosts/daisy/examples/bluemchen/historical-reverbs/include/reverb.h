@@ -603,28 +603,18 @@ void sig_ReverbBuilder_bind(struct sig_ReverbBuilder* self, void* signal,
     const struct sig_ReverbBinding* binding) {
     const struct sig_spec_Signal* spec =
         ((struct sig_Signal*) signal)->spec;
-
-    for (size_t i = 0; i < spec->numInputs; i++) {
-        const struct sig_spec_Port* port = &spec->inputs[i];
-        if (strcmp(port->name, binding->name) != 0) {
-            continue;
-        }
-
-        char* member = (char*) signal + port->offset;
-        if (port->rate == SIG_SPEC_PORT_RATE_AUDIO) {
-            *(float_array_ptr*) member = binding->source != NULL ?
-                binding->source :
-                sig_ReverbBuilder_addConstant(self, binding->value);
-        } else if (binding->source == NULL) {
-            *(float*) member = binding->value;
-        } else {
-            sig_ReverbBuilder_reportResult(self, SIG_ERROR_INVALID_ARGUMENT);
-        }
-
-        return;
+    const struct sig_spec_Port* port = sig_spec_findInput(spec, binding->name);
+    if (port == NULL) {
+        sig_ReverbBuilder_reportResult(self, SIG_ERROR_NAME_NOT_FOUND);
+    } else if (port->rate == SIG_SPEC_PORT_RATE_AUDIO) {
+        *sig_spec_blockAt(signal, port) = binding->source != NULL ?
+            binding->source :
+            sig_ReverbBuilder_addConstant(self, binding->value);
+    } else if (binding->source == NULL) {
+        *sig_spec_valueAt(signal, port) = binding->value;
+    } else {
+        sig_ReverbBuilder_reportResult(self, SIG_ERROR_INVALID_ARGUMENT);
     }
-
-    sig_ReverbBuilder_reportResult(self, SIG_ERROR_NAME_NOT_FOUND);
 }
 
 void* sig_ReverbBuilder_addSignal(struct sig_ReverbBuilder* self,
@@ -646,7 +636,7 @@ float_array_ptr sig_ReverbBuilder_add(struct sig_ReverbBuilder* self,
     void* signal = sig_ReverbBuilder_addSignal(self, spec, bindings,
         numBindings);
 
-    return *(float_array_ptr*) ((char*) signal + spec->outputs[0].offset);
+    return *sig_spec_blockAt(signal, &spec->outputs[0]);
 }
 
 float_array_ptr sig_ReverbBuilder_addConstant(struct sig_ReverbBuilder* self,

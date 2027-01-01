@@ -133,7 +133,7 @@ The array of inputs contains both the Signal's inputs and its parameters, along 
 
 ### `_new`
 
-`sig_Signal_new` allocates the struct and its output blocks, and then calls the type's `_init` function.
+`sig_Signal_new` allocates the struct and its output blocks, connects the inputs and parameters to their default values, and then calls the type's `_init` function.
 
 ```c
 struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
@@ -144,7 +144,7 @@ struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
 
 ### `_init`
 
-`sig_Signal_init` connects the inputs and parameters to their default values. The type's `_init` function then initializes the object. It should never allocate memory.
+The type's `_init` function calls `sig_Signal_init`, and then initializes the object. Calling it again resets the Signal's state without changing its inputs or parameters. It should never allocate memory.
 
 ```c
 void sig_dsp_SampleHold_init(void* signal, struct sig_SignalContext* context) {

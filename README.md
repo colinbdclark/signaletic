@@ -76,9 +76,12 @@ At the root of the Signaletic repository:
 #### Running the Unit Tests
 
 1. Native: ```meson test -C build/native -v```
-2. Node.js wasm: ```node libsignaletic/build/wasm/run_tests.js```
+2. Node.js wasm: ```sh libsignaletic/run-wasm-tests.sh```
 3. Browser wasm: Open ```libsignaletic/tests/test-libsignaletic.html``` using VS Code's Live Server plugin or other web server.
-4. On-device tests:
+4. Daisy host and example Signals (run natively, without hardware):
+    * ```sh hosts/daisy/tests/run-tests.sh```
+    * ```sh hosts/daisy/examples/bluemchen/historical-reverbs/tests/run-tests.sh```
+5. On-device tests:
     * Daisy: ```sh libsignaletic/tests/on-device/daisy/build.sh && libsignaletic/tests/vendor/on-device-testing/daisy/run-tests.sh --usb libsignaletic/build/on-device/daisy/oversampling-tests-daisy.elf```
     * Pico 2: ```sh libsignaletic/tests/on-device/pico/build.sh && libsignaletic/tests/vendor/on-device-testing/pico/run-tests.sh --usb --timeout 600 libsignaletic/build/on-device/pico/oversampling-tests-pico.elf```
 
