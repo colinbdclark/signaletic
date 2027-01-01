@@ -94,7 +94,7 @@ extern const struct sig_spec_Signal sig_dsp_SampleHold_spec;
 struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
-void sig_dsp_SampleHold_init(void* signal, struct sig_SignalContext* context);
+void sig_dsp_SampleHold_reset(void* signal, struct sig_SignalContext* context);
 
 void sig_dsp_SampleHold_generate(void* signal);
 
@@ -122,7 +122,7 @@ const struct sig_spec_Signal sig_dsp_SampleHold_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_SampleHold_inputs),
     .outputs = sig_dsp_SampleHold_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SampleHold_outputs),
-    .init = sig_dsp_SampleHold_init,
+    .reset = sig_dsp_SampleHold_reset,
     .generate = sig_dsp_SampleHold_generate
 };
 ```
@@ -133,7 +133,7 @@ The array of inputs contains both the Signal's inputs and its parameters, along 
 
 ### `_new`
 
-`sig_Signal_new` allocates the struct and its output blocks, connects the inputs and parameters to their default values, and then calls the type's `_init` function.
+`sig_Signal_new` allocates the struct and its output blocks, sets the inputs and parameters to their default values, and then calls the type's `_reset` function.
 
 ```c
 struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
@@ -142,14 +142,13 @@ struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
 }
 ```
 
-### `_init`
+### `_reset`
 
-The type's `_init` function calls `sig_Signal_init`, and then initializes the object. Calling it again resets the Signal's state without changing its inputs or parameters. It should never allocate memory.
+The `_reset` function returns the Signal's state to its starting point, without changing its inputs or parameters. It should never allocate memory. If a Signal doesn't keep any state, omit this function and the `reset` member of its specification.
 
 ```c
-void sig_dsp_SampleHold_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_SampleHold_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SampleHold* self = (struct sig_dsp_SampleHold*) signal;
-    sig_Signal_init(self, context, &sig_dsp_SampleHold_spec);
     sig_SampleHold_init(&self->sampleHold);
 }
 ```

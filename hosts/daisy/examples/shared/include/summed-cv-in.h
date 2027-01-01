@@ -62,12 +62,12 @@ struct sig_host_SummedCVIn* sig_host_SummedCVIn_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a SummedCVIn.
+ * @brief Resets the state of a SummedCVIn.
  *
- * @param signal the Signal to initialise
+ * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_SummedCVIn_init(void* signal, struct sig_SignalContext* context);
+void sig_host_SummedCVIn_reset(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Generates a block of output.
@@ -105,7 +105,7 @@ const struct sig_spec_Signal sig_host_SummedCVIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_SummedCVIn_inputs),
     .outputs = sig_host_SummedCVIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_SummedCVIn_outputs),
-    .init = sig_host_SummedCVIn_init,
+    .reset = sig_host_SummedCVIn_reset,
     .generate = sig_host_SummedCVIn_generate
 };
 
@@ -115,9 +115,9 @@ struct sig_host_SummedCVIn* sig_host_SummedCVIn_new(
         &sig_host_SummedCVIn_spec, NULL);
 }
 
-void sig_host_SummedCVIn_init(void* signal, struct sig_SignalContext* context) {
+void sig_host_SummedCVIn_reset(void* signal,
+    struct sig_SignalContext* context) {
     struct sig_host_SummedCVIn* self = (struct sig_host_SummedCVIn*) signal;
-    sig_Signal_init(self, context, &sig_host_SummedCVIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }

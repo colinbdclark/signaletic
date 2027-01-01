@@ -66,15 +66,6 @@ struct sig_dsp_Schroeder1962ReverbMixer* sig_dsp_Schroeder1962ReverbMixer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a Schroeder1962ReverbMixer Signal.
- *
- * @param signal the Signal to initialise
- * @param context the signal context
- */
-void sig_dsp_Schroeder1962ReverbMixer_init(void* signal,
-    struct sig_SignalContext* context);
-
-/**
  * @brief Generates a block of samples.
  *
  * @param signal the Schroeder1962ReverbMixer Signal
@@ -129,7 +120,6 @@ const struct sig_spec_Signal sig_dsp_Schroeder1962ReverbMixer_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Schroeder1962ReverbMixer_inputs),
     .outputs = sig_dsp_Schroeder1962ReverbMixer_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Schroeder1962ReverbMixer_outputs),
-    .init = sig_dsp_Schroeder1962ReverbMixer_init,
     .generate = sig_dsp_Schroeder1962ReverbMixer_generate
 };
 
@@ -137,12 +127,6 @@ struct sig_dsp_Schroeder1962ReverbMixer* sig_dsp_Schroeder1962ReverbMixer_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     return (struct sig_dsp_Schroeder1962ReverbMixer*) sig_Signal_new(
         allocator, context, &sig_dsp_Schroeder1962ReverbMixer_spec, NULL);
-}
-
-void sig_dsp_Schroeder1962ReverbMixer_init(void* signal,
-    struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context,
-        &sig_dsp_Schroeder1962ReverbMixer_spec);
 }
 
 void sig_dsp_Schroeder1962ReverbMixer_generate(void* signal) {

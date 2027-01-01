@@ -68,12 +68,12 @@ struct sig_dsp_Bob* sig_dsp_Bob_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a Bob filter.
+ * @brief Resets the state of a Bob filter.
  *
- * @param signal the Signal to initialise
+ * @param signal the Signal
  * @param context the signal context
  */
-void sig_dsp_Bob_init(void* signal, struct sig_SignalContext* context);
+void sig_dsp_Bob_reset(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Approximates the clipping of a transistor pair.

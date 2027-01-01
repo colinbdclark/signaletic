@@ -50,7 +50,7 @@ const struct sig_spec_Signal sig_host_GateIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_GateIn_inputs),
     .outputs = sig_host_GateIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_GateIn_outputs),
-    .init = sig_host_GateIn_init,
+    .reset = sig_host_GateIn_reset,
     .generate = sig_host_GateIn_generate
 };
 
@@ -60,10 +60,9 @@ struct sig_host_GateIn* sig_host_GateIn_new(
         &sig_host_GateIn_spec, NULL);
 }
 
-void sig_host_GateIn_init(void* signal,
+void sig_host_GateIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_GateIn* self = (struct sig_host_GateIn*) signal;
-    sig_Signal_init(self, context, &sig_host_GateIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -116,7 +115,7 @@ const struct sig_spec_Signal sig_host_GateOut_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_GateOut_inputs),
     .outputs = sig_host_GateOut_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_GateOut_outputs),
-    .init = sig_host_GateOut_init,
+    .reset = sig_host_GateOut_reset,
     .generate = sig_host_GateOut_generate
 };
 
@@ -126,10 +125,9 @@ struct sig_host_GateOut* sig_host_GateOut_new(
         &sig_host_GateOut_spec, NULL);
 }
 
-void sig_host_GateOut_init(void* signal,
+void sig_host_GateOut_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_GateOut* self = (struct sig_host_GateOut*) signal;
-    sig_Signal_init(self, context, &sig_host_GateOut_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -176,7 +174,7 @@ const struct sig_spec_Signal sig_host_CVIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_CVIn_inputs),
     .outputs = sig_host_CVIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_CVIn_outputs),
-    .init = sig_host_CVIn_init,
+    .reset = sig_host_CVIn_reset,
     .generate = sig_host_CVIn_generate
 };
 
@@ -186,10 +184,9 @@ struct sig_host_CVIn* sig_host_CVIn_new(
         &sig_host_CVIn_spec, NULL);
 }
 
-void sig_host_CVIn_init(void* signal,
+void sig_host_CVIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_CVIn* self = (struct sig_host_CVIn*) signal;
-    sig_Signal_init(self, context, &sig_host_CVIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -229,7 +226,7 @@ const struct sig_spec_Signal sig_host_FilteredCVIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_FilteredCVIn_inputs),
     .outputs = sig_host_FilteredCVIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_FilteredCVIn_outputs),
-    .init = sig_host_FilteredCVIn_init,
+    .reset = sig_host_FilteredCVIn_reset,
     .generate = sig_host_FilteredCVIn_generate
 };
 
@@ -239,10 +236,9 @@ struct sig_host_FilteredCVIn* sig_host_FilteredCVIn_new(
         &sig_host_FilteredCVIn_spec, NULL);
 }
 
-void sig_host_FilteredCVIn_init(void* signal,
+void sig_host_FilteredCVIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_FilteredCVIn* self = (struct sig_host_FilteredCVIn*) signal;
-    sig_Signal_init(self, context, &sig_host_FilteredCVIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -301,7 +297,7 @@ const struct sig_spec_Signal sig_host_VOctCVIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_VOctCVIn_inputs),
     .outputs = sig_host_VOctCVIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_VOctCVIn_outputs),
-    .init = sig_host_VOctCVIn_init,
+    .reset = sig_host_VOctCVIn_reset,
     .generate = sig_host_VOctCVIn_generate
 };
 
@@ -311,10 +307,9 @@ struct sig_host_VOctCVIn* sig_host_VOctCVIn_new(
         &sig_host_VOctCVIn_spec, NULL);
 }
 
-void sig_host_VOctCVIn_init(void* signal,
+void sig_host_VOctCVIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_VOctCVIn* self = (struct sig_host_VOctCVIn*) signal;
-    sig_Signal_init(self, context, &sig_host_VOctCVIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -356,7 +351,7 @@ const struct sig_spec_Signal sig_host_CVOut_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_CVOut_inputs),
     .outputs = sig_host_CVOut_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_CVOut_outputs),
-    .init = sig_host_CVOut_init,
+    .reset = sig_host_CVOut_reset,
     .generate = sig_host_CVOut_generate
 };
 
@@ -366,10 +361,9 @@ struct sig_host_CVOut* sig_host_CVOut_new(
         &sig_host_CVOut_spec, NULL);
 }
 
-void sig_host_CVOut_init(void* signal,
+void sig_host_CVOut_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_CVOut* self = (struct sig_host_CVOut*) signal;
-    sig_Signal_init(self, context, &sig_host_CVOut_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -416,7 +410,7 @@ const struct sig_spec_Signal sig_host_AudioOut_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_AudioOut_inputs),
     .outputs = sig_host_AudioOut_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_AudioOut_outputs),
-    .init = sig_host_AudioOut_init,
+    .reset = sig_host_AudioOut_reset,
     .generate = sig_host_AudioOut_generate
 };
 
@@ -426,10 +420,9 @@ struct sig_host_AudioOut* sig_host_AudioOut_new(
         &sig_host_AudioOut_spec, NULL);
 }
 
-void sig_host_AudioOut_init(void* signal,
+void sig_host_AudioOut_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_AudioOut* self = (struct sig_host_AudioOut*) signal;
-    sig_Signal_init(self, context, &sig_host_AudioOut_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -482,7 +475,7 @@ const struct sig_spec_Signal sig_host_AudioIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_AudioIn_inputs),
     .outputs = sig_host_AudioIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_AudioIn_outputs),
-    .init = sig_host_AudioIn_init,
+    .reset = sig_host_AudioIn_reset,
     .generate = sig_host_AudioIn_generate
 };
 
@@ -492,10 +485,9 @@ struct sig_host_AudioIn* sig_host_AudioIn_new(
         &sig_host_AudioIn_spec, NULL);
 }
 
-void sig_host_AudioIn_init(void* signal,
+void sig_host_AudioIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_AudioIn* self = (struct sig_host_AudioIn*) signal;
-    sig_Signal_init(self, context, &sig_host_AudioIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -545,7 +537,7 @@ const struct sig_spec_Signal sig_host_SwitchIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_SwitchIn_inputs),
     .outputs = sig_host_SwitchIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_SwitchIn_outputs),
-    .init = sig_host_SwitchIn_init,
+    .reset = sig_host_SwitchIn_reset,
     .generate = sig_host_SwitchIn_generate
 };
 
@@ -555,10 +547,9 @@ struct sig_host_SwitchIn* sig_host_SwitchIn_new(
         &sig_host_SwitchIn_spec, NULL);
 }
 
-void sig_host_SwitchIn_init(void* signal,
+void sig_host_SwitchIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_SwitchIn* self = (struct sig_host_SwitchIn*) signal;
-    sig_Signal_init(self, context, &sig_host_SwitchIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -597,7 +588,7 @@ const struct sig_spec_Signal sig_host_TriSwitchIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_TriSwitchIn_inputs),
     .outputs = sig_host_TriSwitchIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_TriSwitchIn_outputs),
-    .init = sig_host_TriSwitchIn_init,
+    .reset = sig_host_TriSwitchIn_reset,
     .generate = sig_host_TriSwitchIn_generate
 };
 
@@ -607,10 +598,9 @@ struct sig_host_TriSwitchIn* sig_host_TriSwitchIn_new(
         &sig_host_TriSwitchIn_spec, NULL);
 }
 
-void sig_host_TriSwitchIn_init(void* signal,
+void sig_host_TriSwitchIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_TriSwitchIn* self = (struct sig_host_TriSwitchIn*) signal;
-    sig_Signal_init(self, context, &sig_host_TriSwitchIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }
@@ -652,7 +642,7 @@ const struct sig_spec_Signal sig_host_EncoderIn_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_host_EncoderIn_inputs),
     .outputs = sig_host_EncoderIn_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_host_EncoderIn_outputs),
-    .init = sig_host_EncoderIn_init,
+    .reset = sig_host_EncoderIn_reset,
     .generate = sig_host_EncoderIn_generate
 };
 
@@ -662,10 +652,9 @@ struct sig_host_EncoderIn* sig_host_EncoderIn_new(
         &sig_host_EncoderIn_spec, NULL);
 }
 
-void sig_host_EncoderIn_init(void* signal,
+void sig_host_EncoderIn_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_host_EncoderIn* self = (struct sig_host_EncoderIn*) signal;
-    sig_Signal_init(self, context, &sig_host_EncoderIn_spec);
     if (self->hardware == NULL) {
         self->hardware = &sig_host_emptyHardwareInterface;
     }

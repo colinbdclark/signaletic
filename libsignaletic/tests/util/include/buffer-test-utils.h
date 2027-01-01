@@ -87,7 +87,7 @@ extern const struct sig_spec_Signal sig_test_BufferPlayer_spec;
 
 void sig_test_BufferPlayer_generate(void* signal);
 
-void sig_test_BufferPlayer_init(void* signal,
+void sig_test_BufferPlayer_reset(void* signal,
     struct sig_SignalContext* context);
 
 struct sig_test_BufferPlayer* sig_test_BufferPlayer_new(
@@ -123,7 +123,7 @@ extern const struct sig_spec_Signal sig_test_BufferRecorder_spec;
 
 void sig_test_BufferRecorder_generate(void* signal);
 
-void sig_test_BufferRecorder_init(void* signal,
+void sig_test_BufferRecorder_reset(void* signal,
     struct sig_SignalContext* context);
 
 struct sig_test_BufferRecorder* sig_test_BufferRecorder_new(

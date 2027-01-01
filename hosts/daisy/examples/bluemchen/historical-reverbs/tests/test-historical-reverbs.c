@@ -661,6 +661,19 @@ void test_sig_dsp_Reverb_clear(void) {
     }
 }
 
+void test_sig_dsp_Reverb_reset_restartsReverb(void) {
+    struct sig_dsp_Reverb* reverb = newUnscaledReverbAndAssertSuccess(
+        sig_dsp_JCRev_new);
+    renderImpulseResponse(reverb, 0.3f);
+    static struct ImpulseResponse first;
+    first = response;
+
+    sig_Signal_reset(reverb, context);
+    renderImpulseResponse(reverb, 0.3f);
+
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(first.left, response.left, SAMPLERATE / 4);
+}
+
 void test_sig_dsp_ReverbSelector_outputsFirstReverb(void) {
     struct sig_dsp_ReverbSelector* selector = newConstantSelector();
 
@@ -1088,6 +1101,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Moorer1979Reverb_tracksOctaves);
     RUN_TEST(test_sig_dsp_Reverb_level);
     RUN_TEST(test_sig_dsp_Reverb_clear);
+    RUN_TEST(test_sig_dsp_Reverb_reset_restartsReverb);
     RUN_TEST(test_sig_dsp_ReverbSelector_outputsFirstReverb);
     RUN_TEST(test_sig_dsp_ReverbSelector_crossfades);
     RUN_TEST(test_sig_dsp_ReverbSelector_finishesFadeBeforeNext);

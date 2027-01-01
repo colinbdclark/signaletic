@@ -2377,7 +2377,9 @@ void sig_Signal_silenceOutputs(void* signal) {
 
 static void sig_spec_newOutputs(struct sig_Allocator* allocator,
     void* signal, struct sig_SignalContext* context,
-    const struct sig_spec_Signal* spec, struct sig_Status* status) {
+    struct sig_Status* status) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_Signal*) signal)->spec;
     for (size_t i = 0; i < spec->numOutputs; i++) {
         float_array_ptr block = sig_AudioBlock_new(allocator,
             context->audioSettings);
@@ -2410,15 +2412,30 @@ static float_array_ptr sig_spec_defaultBlock(
 }
 
 void sig_Signal_init(void* signal, struct sig_SignalContext* context,
-    const struct sig_spec_Signal* spec) {
+    const struct sig_spec_Signal* spec, struct sig_Status* status) {
+    memset(signal, 0, spec->size);
+
     struct sig_Signal* self = (struct sig_Signal*) signal;
     self->audioSettings = context->audioSettings;
     self->generate = spec->generate;
     self->spec = spec;
+
+    sig_Signal_setDefaults(signal, context, status);
+    sig_Signal_reset(signal, context);
+}
+
+void sig_Signal_reset(void* signal, struct sig_SignalContext* context) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_Signal*) signal)->spec;
+    if (spec->reset != NULL) {
+        spec->reset(signal, context);
+    }
 }
 
 void sig_Signal_setDefaults(void* signal, struct sig_SignalContext* context,
-    const struct sig_spec_Signal* spec, struct sig_Status* status) {
+    struct sig_Status* status) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_Signal*) signal)->spec;
     enum sig_Result result = SIG_RESULT_SUCCESS;
 
     for (size_t i = 0; i < spec->numInputs; i++) {
@@ -2524,25 +2541,19 @@ void* sig_Signal_new(struct sig_Allocator* allocator,
         return NULL;
     }
 
-    memset(self, 0, spec->size);
-    sig_Signal_init(self, context, spec);
-
     struct sig_Status result;
     sig_Status_init(&result);
-    sig_spec_newOutputs(allocator, self, context, spec, &result);
+    sig_Signal_init(self, context, spec, &result);
     if (result.result == SIG_RESULT_SUCCESS) {
-        sig_Signal_setDefaults(self, context, spec, &result);
+        sig_spec_newOutputs(allocator, self, context, &result);
     }
 
+    sig_Status_reportResult(status, result.result);
     if (result.result != SIG_RESULT_SUCCESS) {
         sig_Signal_destroy(allocator, self);
-        sig_Status_reportResult(status, result.result);
 
         return NULL;
     }
-
-    spec->init(self, context);
-    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -2617,7 +2628,7 @@ const struct sig_spec_Signal sig_dsp_Value_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Value_inputs),
     .outputs = sig_dsp_Value_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Value_outputs),
-    .init = sig_dsp_Value_init,
+    .reset = sig_dsp_Value_reset,
     .generate = sig_dsp_Value_generate
 };
 
@@ -2627,9 +2638,8 @@ struct sig_dsp_Value* sig_dsp_Value_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Value_spec, NULL);
 }
 
-void sig_dsp_Value_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Value_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Value* self = (struct sig_dsp_Value*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Value_spec);
 
     self->lastSample = NAN;
 }
@@ -2672,7 +2682,6 @@ const struct sig_spec_Signal sig_dsp_ConstantValue_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ConstantValue_inputs),
     .outputs = sig_dsp_ConstantValue_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ConstantValue_outputs),
-    .init = sig_dsp_ConstantValue_init,
     .generate = sig_dsp_ConstantValue_generate
 };
 
@@ -2686,11 +2695,6 @@ struct sig_dsp_ConstantValue* sig_dsp_ConstantValue_new(
     sig_dsp_ConstantValue_generate(self);
 
     return self;
-}
-
-void sig_dsp_ConstantValue_init(void* signal,
-    struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_ConstantValue_spec);
 }
 
 void sig_dsp_ConstantValue_generate(void* signal) {
@@ -2722,7 +2726,6 @@ const struct sig_spec_Signal sig_dsp_Abs_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Abs_inputs),
     .outputs = sig_dsp_Abs_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Abs_outputs),
-    .init = sig_dsp_Abs_init,
     .generate = sig_dsp_Abs_generate
 };
 
@@ -2730,10 +2733,6 @@ struct sig_dsp_Abs* sig_dsp_Abs_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Abs_spec, NULL);
-}
-
-void sig_dsp_Abs_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Abs_spec);
 }
 
 void sig_dsp_Abs_generate(void* signal) {
@@ -2770,7 +2769,6 @@ const struct sig_spec_Signal sig_dsp_Clamp_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Clamp_inputs),
     .outputs = sig_dsp_Clamp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Clamp_outputs),
-    .init = sig_dsp_Clamp_init,
     .generate = sig_dsp_Clamp_generate
 };
 
@@ -2778,10 +2776,6 @@ struct sig_dsp_Clamp* sig_dsp_Clamp_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Clamp_spec, NULL);
-}
-
-void sig_dsp_Clamp_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Clamp_spec);
 }
 
 void sig_dsp_Clamp_generate(void* signal) {
@@ -2818,7 +2812,6 @@ const struct sig_spec_Signal sig_dsp_Detent_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Detent_inputs),
     .outputs = sig_dsp_Detent_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Detent_outputs),
-    .init = sig_dsp_Detent_init,
     .generate = sig_dsp_Detent_generate
 };
 
@@ -2826,10 +2819,6 @@ struct sig_dsp_Detent* sig_dsp_Detent_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Detent_spec, NULL);
-}
-
-void sig_dsp_Detent_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Detent_spec);
 }
 
 void sig_dsp_Detent_generate(void* signal) {
@@ -2867,7 +2856,6 @@ const struct sig_spec_Signal sig_dsp_ScaleOffset_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ScaleOffset_inputs),
     .outputs = sig_dsp_ScaleOffset_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ScaleOffset_outputs),
-    .init = sig_dsp_ScaleOffset_init,
     .generate = sig_dsp_ScaleOffset_generate
 };
 
@@ -2876,10 +2864,6 @@ struct sig_dsp_ScaleOffset* sig_dsp_ScaleOffset_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_ScaleOffset_spec,
         NULL);
-}
-
-void sig_dsp_ScaleOffset_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_ScaleOffset_spec);
 }
 
 void sig_dsp_ScaleOffset_generate(void* signal) {
@@ -2916,7 +2900,6 @@ const struct sig_spec_Signal sig_dsp_Sine_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Sine_inputs),
     .outputs = sig_dsp_Sine_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Sine_outputs),
-    .init = sig_dsp_Sine_init,
     .generate = sig_dsp_Sine_generate
 };
 
@@ -2924,10 +2907,6 @@ struct sig_dsp_Sine* sig_dsp_Sine_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Sine_spec, NULL);
-}
-
-void sig_dsp_Sine_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Sine_spec);
 }
 
 void sig_dsp_Sine_generate(void* signal) {
@@ -2974,7 +2953,6 @@ const struct sig_spec_Signal sig_dsp_Add_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
     .outputs = sig_dsp_BinaryOp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
-    .init = sig_dsp_Add_init,
     .generate = sig_dsp_Add_generate
 };
 
@@ -2982,10 +2960,6 @@ struct sig_dsp_BinaryOp* sig_dsp_Add_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Add_spec, NULL);
-}
-
-void sig_dsp_Add_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Add_spec);
 }
 
 void sig_dsp_Add_generate(void* signal) {
@@ -3013,7 +2987,6 @@ const struct sig_spec_Signal sig_dsp_Sub_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_inputs),
     .outputs = sig_dsp_BinaryOp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
-    .init = sig_dsp_Sub_init,
     .generate = sig_dsp_Sub_generate
 };
 
@@ -3021,10 +2994,6 @@ struct sig_dsp_BinaryOp* sig_dsp_Sub_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Sub_spec, NULL);
-}
-
-void sig_dsp_Sub_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Sub_spec);
 }
 
 void sig_dsp_Sub_generate(void* signal) {
@@ -3052,7 +3021,6 @@ const struct sig_spec_Signal sig_dsp_Mul_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_scalingInputs),
     .outputs = sig_dsp_BinaryOp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
-    .init = sig_dsp_Mul_init,
     .generate = sig_dsp_Mul_generate
 };
 
@@ -3061,10 +3029,6 @@ struct sig_dsp_BinaryOp* sig_dsp_Mul_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Mul_spec, NULL);
 }
-
-void sig_dsp_Mul_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Mul_spec);
-};
 
 void sig_dsp_Mul_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_BinaryOp* self) {
@@ -3091,7 +3055,6 @@ const struct sig_spec_Signal sig_dsp_Div_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_scalingInputs),
     .outputs = sig_dsp_BinaryOp_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BinaryOp_outputs),
-    .init = sig_dsp_Div_init,
     .generate = sig_dsp_Div_generate
 };
 
@@ -3099,10 +3062,6 @@ struct sig_dsp_BinaryOp* sig_dsp_Div_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Div_spec, NULL);
-}
-
-void sig_dsp_Div_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Div_spec);
 }
 
 void sig_dsp_Div_generate(void* signal) {
@@ -3138,7 +3097,6 @@ const struct sig_spec_Signal sig_dsp_Invert_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Invert_inputs),
     .outputs = sig_dsp_Invert_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Invert_outputs),
-    .init = sig_dsp_Invert_init,
     .generate = sig_dsp_Invert_generate
 };
 
@@ -3146,10 +3104,6 @@ struct sig_dsp_Invert* sig_dsp_Invert_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Invert_spec, NULL);
-}
-
-void sig_dsp_Invert_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Invert_spec);
 }
 
 void sig_dsp_Invert_generate(void* signal) {
@@ -3188,7 +3142,7 @@ const struct sig_spec_Signal sig_dsp_Accumulate_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Accumulate_inputs),
     .outputs = sig_dsp_Accumulate_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Accumulate_outputs),
-    .init = sig_dsp_Accumulate_init,
+    .reset = sig_dsp_Accumulate_reset,
     .generate = sig_dsp_Accumulate_generate
 };
 
@@ -3199,9 +3153,8 @@ struct sig_dsp_Accumulate* sig_dsp_Accumulate_new(
         NULL);
 }
 
-void sig_dsp_Accumulate_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Accumulate_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Accumulate* self = (struct sig_dsp_Accumulate*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Accumulate_spec);
 
     self->accumulator = 0.0f;
     self->previousReset = 0.0f;
@@ -3268,7 +3221,7 @@ const struct sig_spec_Signal sig_dsp_GatedTimer_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_GatedTimer_inputs),
     .outputs = sig_dsp_GatedTimer_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_GatedTimer_outputs),
-    .init = sig_dsp_GatedTimer_init,
+    .reset = sig_dsp_GatedTimer_reset,
     .generate = sig_dsp_GatedTimer_generate
 };
 
@@ -3279,9 +3232,8 @@ struct sig_dsp_GatedTimer* sig_dsp_GatedTimer_new(
         NULL);
 }
 
-void sig_dsp_GatedTimer_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_GatedTimer_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_GatedTimer* self = (struct sig_dsp_GatedTimer*) signal;
-    sig_Signal_init(self, context, &sig_dsp_GatedTimer_spec);
 
     self->timer = 0;
     self->hasFired = false;
@@ -3363,7 +3315,7 @@ const struct sig_spec_Signal sig_dsp_TimedTriggerCounter_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_TimedTriggerCounter_inputs),
     .outputs = sig_dsp_TimedTriggerCounter_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_TimedTriggerCounter_outputs),
-    .init = sig_dsp_TimedTriggerCounter_init,
+    .reset = sig_dsp_TimedTriggerCounter_reset,
     .generate = sig_dsp_TimedTriggerCounter_generate
 };
 
@@ -3374,11 +3326,10 @@ struct sig_dsp_TimedTriggerCounter* sig_dsp_TimedTriggerCounter_new(
         &sig_dsp_TimedTriggerCounter_spec, NULL);
 }
 
-void sig_dsp_TimedTriggerCounter_init(void* signal,
+void sig_dsp_TimedTriggerCounter_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_TimedTriggerCounter* self =
         (struct sig_dsp_TimedTriggerCounter*) signal;
-    sig_Signal_init(self, context, &sig_dsp_TimedTriggerCounter_spec);
 
     self->numTriggers = 0;
     self->timer = 0;
@@ -3474,7 +3425,7 @@ const struct sig_spec_Signal sig_dsp_ToggleGate_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ToggleGate_inputs),
     .outputs = sig_dsp_ToggleGate_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ToggleGate_outputs),
-    .init = sig_dsp_ToggleGate_init,
+    .reset = sig_dsp_ToggleGate_reset,
     .generate = sig_dsp_ToggleGate_generate
 };
 
@@ -3485,9 +3436,8 @@ struct sig_dsp_ToggleGate* sig_dsp_ToggleGate_new(
         NULL);
 }
 
-void sig_dsp_ToggleGate_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_ToggleGate_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_ToggleGate* self = (struct sig_dsp_ToggleGate*) signal;
-    sig_Signal_init(self, context, &sig_dsp_ToggleGate_spec);
 
     self->isGateOpen = false;
     self->prevTrig = 0.0f;
@@ -3550,7 +3500,7 @@ const struct sig_spec_Signal sig_dsp_SineOscillator_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Oscillator_inputs),
     .outputs = sig_dsp_Oscillator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Oscillator_outputs),
-    .init = sig_dsp_SineOscillator_init,
+    .reset = sig_dsp_SineOscillator_reset,
     .generate = sig_dsp_SineOscillator_generate
 };
 
@@ -3561,10 +3511,9 @@ struct sig_dsp_Oscillator* sig_dsp_SineOscillator_new(
         &sig_dsp_SineOscillator_spec, NULL);
 }
 
-void sig_dsp_SineOscillator_init(void* signal,
+void sig_dsp_SineOscillator_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
-    sig_Signal_init(self, context, &sig_dsp_SineOscillator_spec);
     sig_osc_Oscillator_init(&self->state);
 }
 
@@ -3625,7 +3574,7 @@ const struct sig_spec_Signal sig_dsp_FastLFSineOscillator_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_FastLFSineOscillator_inputs),
     .outputs = sig_dsp_FastLFSineOscillator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_FastLFSineOscillator_outputs),
-    .init = sig_dsp_FastLFSineOscillator_init,
+    .reset = sig_dsp_FastLFSineOscillator_reset,
     .generate = sig_dsp_FastLFSineOscillator_generate
 };
 
@@ -3636,11 +3585,10 @@ struct sig_dsp_FastLFSineOscillator* sig_dsp_FastLFSineOscillator_new(
         &sig_dsp_FastLFSineOscillator_spec, NULL);
 }
 
-void sig_dsp_FastLFSineOscillator_init(void* signal,
+void sig_dsp_FastLFSineOscillator_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_FastLFSineOscillator* self =
         (struct sig_dsp_FastLFSineOscillator*) signal;
-    sig_Signal_init(self, context, &sig_dsp_FastLFSineOscillator_spec);
     sig_osc_FastLFSine_init(&self->state, context->audioSettings->sampleRate);
 }
 
@@ -3687,7 +3635,7 @@ const struct sig_spec_Signal sig_dsp_LFTriangle_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_LFTriangle_inputs),
     .outputs = sig_dsp_Oscillator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Oscillator_outputs),
-    .init = sig_dsp_LFTriangle_init,
+    .reset = sig_dsp_LFTriangle_reset,
     .generate = sig_dsp_LFTriangle_generate
 };
 
@@ -3698,9 +3646,8 @@ struct sig_dsp_Oscillator* sig_dsp_LFTriangle_new(
         &sig_dsp_LFTriangle_spec, NULL);
 }
 
-void sig_dsp_LFTriangle_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_LFTriangle_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Oscillator* self = (struct sig_dsp_Oscillator*) signal;
-    sig_Signal_init(self, context, &sig_dsp_LFTriangle_spec);
     sig_osc_Oscillator_init(&self->state);
 }
 
@@ -3764,7 +3711,7 @@ const struct sig_spec_Signal sig_dsp_WavetableOscillator_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableOscillator_inputs),
     .outputs = sig_dsp_WavetableOscillator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableOscillator_outputs),
-    .init = sig_dsp_WavetableOscillator_init,
+    .reset = sig_dsp_WavetableOscillator_reset,
     .generate = sig_dsp_WavetableOscillator_generate
 };
 
@@ -3774,11 +3721,10 @@ struct sig_dsp_WavetableOscillator* sig_dsp_WavetableOscillator_new(
         &sig_dsp_WavetableOscillator_spec, NULL);
 }
 
-void sig_dsp_WavetableOscillator_init(void* signal,
+void sig_dsp_WavetableOscillator_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_WavetableOscillator* self =
         (struct sig_dsp_WavetableOscillator*) signal;
-    sig_Signal_init(self, context, &sig_dsp_WavetableOscillator_spec);
     sig_osc_Wavetable_init(&self->state, self->wavetable);
 }
 
@@ -3843,7 +3789,7 @@ const struct sig_spec_Signal sig_dsp_WavetableBankOscillator_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankOscillator_inputs),
     .outputs = sig_dsp_WavetableBankOscillator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankOscillator_outputs),
-    .init = sig_dsp_WavetableBankOscillator_init,
+    .reset = sig_dsp_WavetableBankOscillator_reset,
     .generate = sig_dsp_WavetableBankOscillator_generate
 };
 
@@ -3853,11 +3799,10 @@ struct sig_dsp_WavetableBankOscillator* sig_dsp_WavetableBankOscillator_new(
         &sig_dsp_WavetableBankOscillator_spec, NULL);
 }
 
-void sig_dsp_WavetableBankOscillator_init(void* signal,
+void sig_dsp_WavetableBankOscillator_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_WavetableBankOscillator* self =
         (struct sig_dsp_WavetableBankOscillator*) signal;
-    sig_Signal_init(self, context, &sig_dsp_WavetableBankOscillator_spec);
     sig_osc_WavetableBank_init(&self->state, self->wavetables);
 }
 
@@ -3925,7 +3870,7 @@ const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankOscillator_spec = {
     .outputs = sig_dsp_AdditiveWavetableBankOscillator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(
         sig_dsp_AdditiveWavetableBankOscillator_outputs),
-    .init = sig_dsp_AdditiveWavetableBankOscillator_init,
+    .reset = sig_dsp_AdditiveWavetableBankOscillator_reset,
     .generate = sig_dsp_AdditiveWavetableBankOscillator_generate
 };
 
@@ -3936,12 +3881,10 @@ struct sig_dsp_AdditiveWavetableBankOscillator*
         &sig_dsp_AdditiveWavetableBankOscillator_spec, NULL);
 }
 
-void sig_dsp_AdditiveWavetableBankOscillator_init(void* signal,
+void sig_dsp_AdditiveWavetableBankOscillator_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_AdditiveWavetableBankOscillator* self =
         (struct sig_dsp_AdditiveWavetableBankOscillator*) signal;
-    sig_Signal_init(self, context,
-        &sig_dsp_AdditiveWavetableBankOscillator_spec);
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
 }
 
@@ -4000,7 +3943,7 @@ const struct sig_spec_Signal sig_dsp_Phasor_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Phasor_inputs),
     .outputs = sig_dsp_Phasor_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Phasor_outputs),
-    .init = sig_dsp_Phasor_init,
+    .reset = sig_dsp_Phasor_reset,
     .generate = sig_dsp_Phasor_generate
 };
 
@@ -4010,9 +3953,8 @@ struct sig_dsp_Phasor* sig_dsp_Phasor_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Phasor_spec, NULL);
 }
 
-void sig_dsp_Phasor_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Phasor_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Phasor* self = (struct sig_dsp_Phasor*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Phasor_spec);
     sig_osc_Oscillator_init(&self->state);
 }
 
@@ -4058,7 +4000,7 @@ const struct sig_spec_Signal sig_dsp_RatioPhasor_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_RatioPhasor_inputs),
     .outputs = sig_dsp_RatioPhasor_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_RatioPhasor_outputs),
-    .init = sig_dsp_RatioPhasor_init,
+    .reset = sig_dsp_RatioPhasor_reset,
     .generate = sig_dsp_RatioPhasor_generate
 };
 
@@ -4069,9 +4011,9 @@ struct sig_dsp_RatioPhasor* sig_dsp_RatioPhasor_new(
         &sig_dsp_RatioPhasor_spec, NULL);
 }
 
-void sig_dsp_RatioPhasor_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_RatioPhasor_reset(void* signal,
+    struct sig_SignalContext* context) {
     struct sig_dsp_RatioPhasor* self = (struct sig_dsp_RatioPhasor*) signal;
-    sig_Signal_init(self, context, &sig_dsp_RatioPhasor_spec);
     sig_osc_RatioPhasor_init(&self->state);
     sig_osc_RatioPhasor_calculateCoefficient(&self->state,
         self->parameters.glide, context->audioSettings->sampleRate);
@@ -4139,7 +4081,6 @@ const struct sig_spec_Signal sig_dsp_WavetableReader_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableReader_inputs),
     .outputs = sig_dsp_WavetableReader_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableReader_outputs),
-    .init = sig_dsp_WavetableReader_init,
     .generate = sig_dsp_WavetableReader_generate
 };
 
@@ -4147,13 +4088,6 @@ struct sig_dsp_WavetableReader* sig_dsp_WavetableReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context,
         &sig_dsp_WavetableReader_spec, NULL);
-}
-
-void sig_dsp_WavetableReader_init(void* signal,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_WavetableReader* self =
-        (struct sig_dsp_WavetableReader*) signal;
-    sig_Signal_init(self, context, &sig_dsp_WavetableReader_spec);
 }
 
 void sig_dsp_WavetableReader_generate(void* signal) {
@@ -4205,7 +4139,6 @@ const struct sig_spec_Signal sig_dsp_WavetableBankReader_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankReader_inputs),
     .outputs = sig_dsp_WavetableBankReader_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_WavetableBankReader_outputs),
-    .init = sig_dsp_WavetableBankReader_init,
     .generate = sig_dsp_WavetableBankReader_generate
 };
 
@@ -4213,13 +4146,6 @@ struct sig_dsp_WavetableBankReader* sig_dsp_WavetableBankReader_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context,
         &sig_dsp_WavetableBankReader_spec, NULL);
-}
-
-void sig_dsp_WavetableBankReader_init(void* signal,
-    struct sig_SignalContext* context) {
-    struct sig_dsp_WavetableBankReader* self =
-        (struct sig_dsp_WavetableBankReader*) signal;
-    sig_Signal_init(self, context, &sig_dsp_WavetableBankReader_spec);
 }
 
 void sig_dsp_WavetableBankReader_generate(void* signal) {
@@ -4279,7 +4205,7 @@ const struct sig_spec_Signal sig_dsp_AdditiveWavetableBankReader_spec = {
     .outputs = sig_dsp_AdditiveWavetableBankReader_outputs,
     .numOutputs = sig_spec_NUM_PORTS(
         sig_dsp_AdditiveWavetableBankReader_outputs),
-    .init = sig_dsp_AdditiveWavetableBankReader_init,
+    .reset = sig_dsp_AdditiveWavetableBankReader_reset,
     .generate = sig_dsp_AdditiveWavetableBankReader_generate
 };
 
@@ -4290,12 +4216,10 @@ struct sig_dsp_AdditiveWavetableBankReader*
         &sig_dsp_AdditiveWavetableBankReader_spec, NULL);
 }
 
-void sig_dsp_AdditiveWavetableBankReader_init(void* signal,
+void sig_dsp_AdditiveWavetableBankReader_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_AdditiveWavetableBankReader* self =
         (struct sig_dsp_AdditiveWavetableBankReader*) signal;
-    sig_Signal_init(self, context,
-        &sig_dsp_AdditiveWavetableBankReader_spec);
     sig_osc_AdditiveWavetableBank_init(&self->state, self->wavetables);
     sig_osc_PeakFrequency_init(&self->peakFrequency);
     self->previousPeakRelease = 0.0f;
@@ -4376,13 +4300,12 @@ const struct sig_spec_Signal sig_dsp_Smooth_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Smooth_inputs),
     .outputs = sig_dsp_Smooth_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Smooth_outputs),
-    .init = sig_dsp_Smooth_init,
+    .reset = sig_dsp_Smooth_reset,
     .generate = sig_dsp_Smooth_generate
 };
 
-void sig_dsp_Smooth_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Smooth_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Smooth* self = (struct sig_dsp_Smooth*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Smooth_spec);
 
     self->a1 = 0.0f;
     self->previousTime = -1.0f;
@@ -4442,13 +4365,12 @@ const struct sig_spec_Signal sig_dsp_DCBlock_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_DCBlock_inputs),
     .outputs = sig_dsp_DCBlock_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_DCBlock_outputs),
-    .init = sig_dsp_DCBlock_init,
+    .reset = sig_dsp_DCBlock_reset,
     .generate = sig_dsp_DCBlock_generate
 };
 
-void sig_dsp_DCBlock_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_DCBlock_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_DCBlock* self = (struct sig_dsp_DCBlock*) signal;
-    sig_Signal_init(self, context, &sig_dsp_DCBlock_spec);
 
     self->previousFrequency = 0.0f;
     sig_filter_DCBlock_init(&self->state, self->parameters.frequency,
@@ -4505,7 +4427,7 @@ const struct sig_spec_Signal sig_dsp_OnePoleLowPass_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_inputs),
     .outputs = sig_dsp_OnePole_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_outputs),
-    .init = sig_dsp_OnePoleLowPass_init,
+    .reset = sig_dsp_OnePoleLowPass_reset,
     .generate = sig_dsp_OnePoleLowPass_generate
 };
 
@@ -4516,10 +4438,9 @@ struct sig_dsp_OnePole* sig_dsp_OnePoleLowPass_new(
         &sig_dsp_OnePoleLowPass_spec, NULL);
 }
 
-void sig_dsp_OnePoleLowPass_init(void* signal,
+void sig_dsp_OnePoleLowPass_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
-    sig_Signal_init(self, context, &sig_dsp_OnePoleLowPass_spec);
     self->a1 = 0.0f;
     self->previousFrequency = -1.0f;
     self->previousLow = 0.0f;
@@ -4567,7 +4488,7 @@ const struct sig_spec_Signal sig_dsp_OnePoleHighPass_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_inputs),
     .outputs = sig_dsp_OnePole_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_OnePole_outputs),
-    .init = sig_dsp_OnePoleHighPass_init,
+    .reset = sig_dsp_OnePoleHighPass_reset,
     .generate = sig_dsp_OnePoleHighPass_generate
 };
 
@@ -4578,10 +4499,9 @@ struct sig_dsp_OnePole* sig_dsp_OnePoleHighPass_new(
         &sig_dsp_OnePoleHighPass_spec, NULL);
 }
 
-void sig_dsp_OnePoleHighPass_init(void* signal,
+void sig_dsp_OnePoleHighPass_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_OnePole* self = (struct sig_dsp_OnePole*) signal;
-    sig_Signal_init(self, context, &sig_dsp_OnePoleHighPass_spec);
     self->a1 = 0.0f;
     self->previousFrequency = -1.0f;
     self->previousLow = 0.0f;
@@ -4638,13 +4558,12 @@ const struct sig_spec_Signal sig_dsp_EMA_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_EMA_inputs),
     .outputs = sig_dsp_EMA_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_EMA_outputs),
-    .init = sig_dsp_EMA_init,
+    .reset = sig_dsp_EMA_reset,
     .generate = sig_dsp_EMA_generate
 };
 
-void sig_dsp_EMA_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_EMA_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_EMA* self = (struct sig_dsp_EMA*) signal;
-    sig_Signal_init(self, context, &sig_dsp_EMA_spec);
 
     self->previousSample = 0.0f;
 }
@@ -4691,13 +4610,8 @@ const struct sig_spec_Signal sig_dsp_Tanh_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Tanh_inputs),
     .outputs = sig_dsp_Tanh_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Tanh_outputs),
-    .init = sig_dsp_Tanh_init,
     .generate = sig_dsp_Tanh_generate
 };
-
-void sig_dsp_Tanh_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Tanh_spec);
-}
 
 struct sig_dsp_Tanh* sig_dsp_Tanh_new(
     struct sig_Allocator* allocator,
@@ -4738,15 +4652,8 @@ const struct sig_spec_Signal sig_dsp_SoftClip_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_SoftClip_inputs),
     .outputs = sig_dsp_SoftClip_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SoftClip_outputs),
-    .init = sig_dsp_SoftClip_init,
     .generate = sig_dsp_SoftClip_generate
 };
-
-void sig_dsp_SoftClip_init(void* signal, struct sig_SignalContext* context) {
-    struct sig_dsp_SoftClip* self = (struct sig_dsp_SoftClip*) signal;
-    sig_Signal_init(self, context, &sig_dsp_SoftClip_spec);
-
-}
 
 struct sig_dsp_SoftClip* sig_dsp_SoftClip_new(
     struct sig_Allocator* allocator,
@@ -4854,14 +4761,8 @@ const struct sig_spec_Signal sig_dsp_Upsample_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Upsample_inputs),
     .outputs = sig_dsp_Upsample_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Upsample_outputs),
-    .init = sig_dsp_Upsample_init,
     .generate = sig_dsp_Upsample_generate
 };
-
-void sig_dsp_Upsample_init(void* signal, struct sig_SignalContext* context) {
-    struct sig_dsp_Upsample* self = (struct sig_dsp_Upsample*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Upsample_spec);
-}
 
 struct sig_dsp_Upsample* sig_dsp_Upsample_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
@@ -4930,14 +4831,8 @@ const struct sig_spec_Signal sig_dsp_Downsample_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Downsample_inputs),
     .outputs = sig_dsp_Downsample_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Downsample_outputs),
-    .init = sig_dsp_Downsample_init,
     .generate = sig_dsp_Downsample_generate
 };
-
-void sig_dsp_Downsample_init(void* signal, struct sig_SignalContext* context) {
-    struct sig_dsp_Downsample* self = (struct sig_dsp_Downsample*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Downsample_spec);
-}
 
 struct sig_dsp_Downsample* sig_dsp_Downsample_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
@@ -5005,13 +4900,12 @@ const struct sig_spec_Signal sig_dsp_Dust_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Dust_inputs),
     .outputs = sig_dsp_Dust_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Dust_outputs),
-    .init = sig_dsp_Dust_init,
+    .reset = sig_dsp_Dust_reset,
     .generate = sig_dsp_Dust_generate
 };
 
-void sig_dsp_Dust_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Dust_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Dust* self = (struct sig_dsp_Dust*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Dust_spec);
 
     self->sampleDuration = 1.0 / context->audioSettings->sampleRate;
     self->previousDensity = 0.0;
@@ -5081,13 +4975,12 @@ const struct sig_spec_Signal sig_dsp_TimedGate_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_TimedGate_inputs),
     .outputs = sig_dsp_TimedGate_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_TimedGate_outputs),
-    .init = sig_dsp_TimedGate_init,
+    .reset = sig_dsp_TimedGate_reset,
     .generate = sig_dsp_TimedGate_generate
 };
 
-void sig_dsp_TimedGate_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_TimedGate_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_TimedGate* self = (struct sig_dsp_TimedGate*) signal;
-    sig_Signal_init(self, context, &sig_dsp_TimedGate_spec);
 
     self->previousTrigger = 0.0f;
     self->previousDuration = 0.0f;
@@ -5187,7 +5080,7 @@ const struct sig_spec_Signal sig_dsp_DustGate_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_DustGate_inputs),
     .outputs = sig_dsp_DustGate_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_DustGate_outputs),
-    .init = sig_dsp_DustGate_init,
+    .reset = sig_dsp_DustGate_reset,
     .generate = sig_dsp_DustGate_generate
 };
 
@@ -5197,9 +5090,8 @@ struct sig_dsp_DustGate* sig_dsp_DustGate_new(
     return sig_Signal_new(allocator, context, &sig_dsp_DustGate_spec, NULL);
 }
 
-void sig_dsp_DustGate_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_DustGate_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_DustGate* self = (struct sig_dsp_DustGate*) signal;
-    sig_Signal_init(self, context, &sig_dsp_DustGate_spec);
 
     self->previousDensity = 0.0f;
     self->threshold = 0.0f;
@@ -5283,13 +5175,13 @@ const struct sig_spec_Signal sig_dsp_ClockSource_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ClockSource_inputs),
     .outputs = sig_dsp_ClockSource_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ClockSource_outputs),
-    .init = sig_dsp_ClockSource_init,
+    .reset = sig_dsp_ClockSource_reset,
     .generate = sig_dsp_ClockSource_generate
 };
 
-void sig_dsp_ClockSource_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_ClockSource_reset(void* signal,
+    struct sig_SignalContext* context) {
     struct sig_dsp_ClockSource* self = (struct sig_dsp_ClockSource*) signal;
-    sig_Signal_init(self, context, &sig_dsp_ClockSource_spec);
 
     self->previousTapValue = 0.0f;
     self->tapCount = 0;
@@ -5427,14 +5319,13 @@ const struct sig_spec_Signal sig_dsp_ClockDetector_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ClockDetector_inputs),
     .outputs = sig_dsp_ClockDetector_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ClockDetector_outputs),
-    .init = sig_dsp_ClockDetector_init,
+    .reset = sig_dsp_ClockDetector_reset,
     .generate = sig_dsp_ClockDetector_generate
 };
 
-void sig_dsp_ClockDetector_init(void* signal,
+void sig_dsp_ClockDetector_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_ClockDetector* self = (struct sig_dsp_ClockDetector*) signal;
-    sig_Signal_init(self, context, &sig_dsp_ClockDetector_spec);
 
     self->previousTrigger = 0.0f;
     self->isRisingEdge = false;
@@ -5542,7 +5433,7 @@ const struct sig_spec_Signal sig_dsp_ClockPhasor_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ClockPhasor_inputs),
     .outputs = sig_dsp_ClockPhasor_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ClockPhasor_outputs),
-    .init = sig_dsp_ClockPhasor_init,
+    .reset = sig_dsp_ClockPhasor_reset,
     .generate = sig_dsp_ClockPhasor_generate
 };
 
@@ -5552,9 +5443,9 @@ struct sig_dsp_ClockPhasor* sig_dsp_ClockPhasor_new(
         NULL);
 }
 
-void sig_dsp_ClockPhasor_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_ClockPhasor_reset(void* signal,
+    struct sig_SignalContext* context) {
     struct sig_dsp_ClockPhasor* self = (struct sig_dsp_ClockPhasor*) signal;
-    sig_Signal_init(self, context, &sig_dsp_ClockPhasor_spec);
 
     sig_osc_ClockPhasor_init(&self->state);
 }
@@ -5597,7 +5488,6 @@ const struct sig_spec_Signal sig_dsp_LinearToFreq_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_LinearToFreq_inputs),
     .outputs = sig_dsp_LinearToFreq_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_LinearToFreq_outputs),
-    .init = sig_dsp_LinearToFreq_init,
     .generate = sig_dsp_LinearToFreq_generate
 };
 
@@ -5606,11 +5496,6 @@ struct sig_dsp_LinearToFreq* sig_dsp_LinearToFreq_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_LinearToFreq_spec,
         NULL);
-}
-
-void sig_dsp_LinearToFreq_init(void* signal,
-    struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_LinearToFreq_spec);
 }
 
 void sig_dsp_LinearToFreq_generate(void* signal) {
@@ -5648,7 +5533,6 @@ const struct sig_spec_Signal sig_dsp_Branch_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Branch_inputs),
     .outputs = sig_dsp_Branch_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Branch_outputs),
-    .init = sig_dsp_Branch_init,
     .generate = sig_dsp_Branch_generate
 };
 
@@ -5656,10 +5540,6 @@ struct sig_dsp_Branch* sig_dsp_Branch_new(
     struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_Branch_spec, NULL);
-}
-
-void sig_dsp_Branch_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_Branch_spec);
 }
 
 void sig_dsp_Branch_generate(void* signal) {
@@ -5701,18 +5581,12 @@ const struct sig_spec_Signal sig_dsp_List_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_List_inputs),
     .outputs = sig_dsp_List_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_List_outputs),
-    .init = sig_dsp_List_init,
     .generate = sig_dsp_List_generate
 };
 
 struct sig_dsp_List* sig_dsp_List_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_List_spec, NULL);
-}
-
-void sig_dsp_List_init(void* signal, struct sig_SignalContext* context) {
-    struct sig_dsp_List* self = (struct sig_dsp_List*) signal;
-    sig_Signal_init(self, context, &sig_dsp_List_spec);
 }
 
 extern inline float sig_dsp_List_constrain(bool shouldWrap,
@@ -5816,7 +5690,7 @@ const struct sig_spec_Signal sig_dsp_Sequencer_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Sequencer_inputs),
     .outputs = sig_dsp_Sequencer_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Sequencer_outputs),
-    .init = sig_dsp_Sequencer_init,
+    .reset = sig_dsp_Sequencer_reset,
     .generate = sig_dsp_Sequencer_generate
 };
 
@@ -5826,9 +5700,8 @@ struct sig_dsp_Sequencer* sig_dsp_Sequencer_new(
         &sig_dsp_Sequencer_spec, NULL);
 }
 
-void sig_dsp_Sequencer_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Sequencer_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Sequencer* self = (struct sig_dsp_Sequencer*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Sequencer_spec);
     self->samplesRemaining = 0;
     self->stepIndex = -1;
     self->lastValue = 0.0f;
@@ -5918,7 +5791,6 @@ const struct sig_spec_Signal sig_dsp_LinearMap_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_LinearMap_inputs),
     .outputs = sig_dsp_LinearMap_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_LinearMap_outputs),
-    .init = sig_dsp_LinearMap_init,
     .generate = sig_dsp_LinearMap_generate
 };
 
@@ -5927,10 +5799,6 @@ struct sig_dsp_LinearMap* sig_dsp_LinearMap_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_LinearMap_spec,
         NULL);
-}
-
-void sig_dsp_LinearMap_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_LinearMap_spec);
 }
 
 void sig_dsp_LinearMap_generate(void* signal) {
@@ -5978,7 +5846,7 @@ const struct sig_spec_Signal sig_dsp_TwoOpFM_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_TwoOpFM_inputs),
     .outputs = sig_dsp_TwoOpFM_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_TwoOpFM_outputs),
-    .init = sig_dsp_TwoOpFM_init,
+    .reset = sig_dsp_TwoOpFM_reset,
     .generate = sig_dsp_TwoOpFM_generate
 };
 
@@ -5994,9 +5862,8 @@ struct sig_dsp_TwoOpFM* sig_dsp_TwoOpFM_new(
     return self;
 }
 
-void sig_dsp_TwoOpFM_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_TwoOpFM_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_TwoOpFM* self = (struct sig_dsp_TwoOpFM*) signal;
-    sig_Signal_init(self, context, &sig_dsp_TwoOpFM_spec);
 
     sig_osc_Wavetable_init(&self->carrierState, NULL);
     sig_osc_Wavetable_init(&self->modulatorState, NULL);
@@ -6094,7 +5961,7 @@ const struct sig_spec_Signal sig_dsp_Ladder_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Ladder_inputs),
     .outputs = sig_dsp_Ladder_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Ladder_outputs),
-    .init = sig_dsp_Ladder_init,
+    .reset = sig_dsp_Ladder_reset,
     .generate = sig_dsp_Ladder_generate
 };
 
@@ -6104,9 +5971,8 @@ struct sig_dsp_Ladder* sig_dsp_Ladder_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Ladder_spec, NULL);
 }
 
-void sig_dsp_Ladder_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Ladder_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Ladder* self = (struct sig_dsp_Ladder*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Ladder_spec);
     sig_filter_Ladder_init(&self->state, 4);
     self->previousFrequency = -1.0f;
 }
@@ -6181,7 +6047,7 @@ const struct sig_spec_Signal sig_dsp_TiltEQ_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_TiltEQ_inputs),
     .outputs = sig_dsp_TiltEQ_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_TiltEQ_outputs),
-    .init = sig_dsp_TiltEQ_init,
+    .reset = sig_dsp_TiltEQ_reset,
     .generate = sig_dsp_TiltEQ_generate
 };
 
@@ -6191,9 +6057,8 @@ struct sig_dsp_TiltEQ* sig_dsp_TiltEQ_new(
     return sig_Signal_new(allocator, context, &sig_dsp_TiltEQ_spec, NULL);
 }
 
-void sig_dsp_TiltEQ_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_TiltEQ_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_TiltEQ* self = (struct sig_dsp_TiltEQ*) signal;
-    sig_Signal_init(self, context, &sig_dsp_TiltEQ_spec);
     self->sr3 = 3.0f * context->audioSettings->sampleRate;
     self->lpOut = 0.0f;
 }
@@ -6280,7 +6145,7 @@ const struct sig_spec_Signal sig_dsp_SVF_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_SVF_inputs),
     .outputs = sig_dsp_SVF_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SVF_outputs),
-    .init = sig_dsp_SVF_init,
+    .reset = sig_dsp_SVF_reset,
     .generate = sig_dsp_SVF_generate
 };
 
@@ -6290,9 +6155,8 @@ struct sig_dsp_SVF* sig_dsp_SVF_new(
     return sig_Signal_new(allocator, context, &sig_dsp_SVF_spec, NULL);
 }
 
-void sig_dsp_SVF_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_SVF_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SVF* self = (struct sig_dsp_SVF*) signal;
-    sig_Signal_init(self, context, &sig_dsp_SVF_spec);
     sig_filter_SVF_init(&self->state);
     self->previousFrequency = -1.0f;
     self->previousResonance = -1.0f;
@@ -6363,7 +6227,7 @@ const struct sig_spec_Signal sig_dsp_SVFLowPass_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_SVFLowPass_inputs),
     .outputs = sig_dsp_SVFLowPass_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SVFLowPass_outputs),
-    .init = sig_dsp_SVFLowPass_init,
+    .reset = sig_dsp_SVFLowPass_reset,
     .generate = sig_dsp_SVFLowPass_generate
 };
 
@@ -6374,9 +6238,8 @@ struct sig_dsp_SVFLowPass* sig_dsp_SVFLowPass_new(
         &sig_dsp_SVFLowPass_spec, NULL);
 }
 
-void sig_dsp_SVFLowPass_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_SVFLowPass_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_SVFLowPass* self = (struct sig_dsp_SVFLowPass*) signal;
-    sig_Signal_init(self, context, &sig_dsp_SVFLowPass_spec);
     sig_filter_SVF_init(&self->state);
     self->previousFrequency = -1.0f;
     self->previousResonance = -1.0f;
@@ -6434,7 +6297,7 @@ const struct sig_spec_Signal sig_dsp_Delay_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Delay_inputs),
     .outputs = sig_dsp_Delay_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Delay_outputs),
-    .init = sig_dsp_Delay_init,
+    .reset = sig_dsp_Delay_reset,
     .generate = sig_dsp_Delay_generate
 };
 
@@ -6444,9 +6307,8 @@ struct sig_dsp_Delay* sig_dsp_Delay_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Delay_spec, NULL);
 }
 
-void sig_dsp_Delay_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Delay_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Delay_spec);
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {
         self->delayLine = context->oneSampleDelayLine;
@@ -6498,7 +6360,7 @@ const struct sig_spec_Signal sig_dsp_DelayTap_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Delay_inputs),
     .outputs = sig_dsp_Delay_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Delay_outputs),
-    .init = sig_dsp_DelayTap_init,
+    .reset = sig_dsp_DelayTap_reset,
     .generate = sig_dsp_DelayTap_generate
 };
 
@@ -6508,9 +6370,8 @@ struct sig_dsp_Delay* sig_dsp_DelayTap_new(
     return sig_Signal_new(allocator, context, &sig_dsp_DelayTap_spec, NULL);
 }
 
-void sig_dsp_DelayTap_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_DelayTap_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
-    sig_Signal_init(self, context, &sig_dsp_DelayTap_spec);
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {
         self->delayLine = context->oneSampleDelayLine;
@@ -6567,7 +6428,7 @@ const struct sig_spec_Signal sig_dsp_DelayWrite_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_DelayWrite_inputs),
     .outputs = sig_dsp_DelayWrite_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_DelayWrite_outputs),
-    .init = sig_dsp_DelayWrite_init,
+    .reset = sig_dsp_DelayWrite_reset,
     .generate = sig_dsp_DelayWrite_generate
 };
 
@@ -6578,9 +6439,8 @@ struct sig_dsp_DelayWrite* sig_dsp_DelayWrite_new(
         NULL);
 }
 
-void sig_dsp_DelayWrite_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_DelayWrite_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_DelayWrite* self = (struct sig_dsp_DelayWrite*) signal;
-    sig_Signal_init(self, context, &sig_dsp_DelayWrite_spec);
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {
         self->delayLine = context->oneSampleDelayLine;
@@ -6625,7 +6485,7 @@ const struct sig_spec_Signal sig_dsp_Comb_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Comb_inputs),
     .outputs = sig_dsp_Comb_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Comb_outputs),
-    .init = sig_dsp_Comb_init,
+    .reset = sig_dsp_Comb_reset,
     .generate = sig_dsp_Comb_generate
 };
 
@@ -6635,9 +6495,8 @@ struct sig_dsp_Comb* sig_dsp_Comb_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Comb_spec, NULL);
 }
 
-void sig_dsp_Comb_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Comb_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Comb_spec);
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {
         self->delayLine = context->oneSampleDelayLine;
@@ -6706,7 +6565,7 @@ const struct sig_spec_Signal sig_dsp_Allpass_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Allpass_inputs),
     .outputs = sig_dsp_Allpass_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Allpass_outputs),
-    .init = sig_dsp_Allpass_init,
+    .reset = sig_dsp_Allpass_reset,
     .generate = sig_dsp_Allpass_generate
 };
 
@@ -6716,9 +6575,8 @@ struct sig_dsp_Allpass* sig_dsp_Allpass_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Allpass_spec, NULL);
 }
 
-void sig_dsp_Allpass_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Allpass_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Allpass_spec);
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {
         self->delayLine = context->oneSampleDelayLine;
@@ -6783,7 +6641,7 @@ const struct sig_spec_Signal sig_dsp_Chorus_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Chorus_inputs),
     .outputs = sig_dsp_Chorus_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Chorus_outputs),
-    .init = sig_dsp_Chorus_init,
+    .reset = sig_dsp_Chorus_reset,
     .generate = sig_dsp_Chorus_generate
 };
 
@@ -6792,9 +6650,8 @@ struct sig_dsp_Chorus* sig_dsp_Chorus_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Chorus_spec, NULL);
 }
 
-void sig_dsp_Chorus_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Chorus_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Chorus_spec);
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {
         self->delayLine = context->oneSampleDelayLine;
@@ -6896,7 +6753,6 @@ const struct sig_spec_Signal sig_dsp_LinearXFade_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_LinearXFade_inputs),
     .outputs = sig_dsp_LinearXFade_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_LinearXFade_outputs),
-    .init = sig_dsp_LinearXFade_init,
     .generate = sig_dsp_LinearXFade_generate
 };
 
@@ -6905,10 +6761,6 @@ struct sig_dsp_LinearXFade* sig_dsp_LinearXFade_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_LinearXFade_spec,
         NULL);
-}
-
-void sig_dsp_LinearXFade_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_LinearXFade_spec);
 }
 
 void sig_dsp_LinearXFade_generate(void* signal) {
@@ -6946,7 +6798,7 @@ const struct sig_spec_Signal sig_dsp_Calibrator_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Calibrator_inputs),
     .outputs = sig_dsp_Calibrator_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Calibrator_outputs),
-    .init = sig_dsp_Calibrator_init,
+    .reset = sig_dsp_Calibrator_reset,
     .generate = sig_dsp_Calibrator_generate
 };
 
@@ -6971,9 +6823,8 @@ extern inline void sig_dsp_Calibrator_Node_init(
     }
 }
 
-void sig_dsp_Calibrator_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Calibrator_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Calibrator* self = (struct sig_dsp_Calibrator*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Calibrator_spec);
 
     self->previousGate = 0.0f;
     self->stage = 0;
@@ -7127,7 +6978,6 @@ const struct sig_spec_Signal sig_dsp_SineWavefolder_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_SineWavefolder_inputs),
     .outputs = sig_dsp_SineWavefolder_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_SineWavefolder_outputs),
-    .init = sig_dsp_SineWavefolder_init,
     .generate = sig_dsp_SineWavefolder_generate
 };
 
@@ -7136,11 +6986,6 @@ struct sig_dsp_SineWavefolder* sig_dsp_SineWavefolder_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_SineWavefolder_spec,
         NULL);
-}
-
-void sig_dsp_SineWavefolder_init(void* signal,
-    struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_SineWavefolder_spec);
 }
 
 void sig_dsp_SineWavefolder_generate(void* signal) {
@@ -7181,7 +7026,6 @@ const struct sig_spec_Signal sig_dsp_NoiseGate_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_NoiseGate_inputs),
     .outputs = sig_dsp_NoiseGate_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_NoiseGate_outputs),
-    .init = sig_dsp_NoiseGate_init,
     .generate = sig_dsp_NoiseGate_generate
 };
 
@@ -7190,10 +7034,6 @@ struct sig_dsp_NoiseGate* sig_dsp_NoiseGate_new(
     struct sig_SignalContext* context) {
     return sig_Signal_new(allocator, context, &sig_dsp_NoiseGate_spec,
         NULL);
-}
-
-void sig_dsp_NoiseGate_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_NoiseGate_spec);
 }
 
 void sig_dsp_NoiseGate_generate(void* signal) {

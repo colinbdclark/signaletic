@@ -202,14 +202,13 @@ const struct sig_spec_Signal sig_test_BufferPlayer_spec = {
     .size = sizeof(struct sig_test_BufferPlayer),
     .outputs = sig_test_BufferPlayer_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_test_BufferPlayer_outputs),
-    .init = sig_test_BufferPlayer_init,
+    .reset = sig_test_BufferPlayer_reset,
     .generate = sig_test_BufferPlayer_generate
 };
 
-void sig_test_BufferPlayer_init(void* signal,
+void sig_test_BufferPlayer_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_test_BufferPlayer* self = (struct sig_test_BufferPlayer*) signal;
-    sig_Signal_init(self, context, &sig_test_BufferPlayer_spec);
     if (self->buffer == NULL) {
         self->buffer = context->emptyBuffer;
     }
@@ -263,15 +262,14 @@ const struct sig_spec_Signal sig_test_BufferRecorder_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_test_BufferRecorder_inputs),
     .outputs = sig_test_BufferRecorder_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_test_BufferRecorder_outputs),
-    .init = sig_test_BufferRecorder_init,
+    .reset = sig_test_BufferRecorder_reset,
     .generate = sig_test_BufferRecorder_generate
 };
 
-void sig_test_BufferRecorder_init(void* signal,
+void sig_test_BufferRecorder_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_test_BufferRecorder* self =
         (struct sig_test_BufferRecorder*) signal;
-    sig_Signal_init(self, context, &sig_test_BufferRecorder_spec);
     if (self->buffer == NULL) {
         self->buffer = context->emptyBuffer;
     }

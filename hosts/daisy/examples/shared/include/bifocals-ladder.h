@@ -71,12 +71,12 @@ struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a BifocalsLadder filter.
+ * @brief Resets the state of a BifocalsLadder filter.
  *
- * @param signal the Signal to initialise
+ * @param signal the Signal
  * @param context the signal context
  */
-void sig_dsp_BifocalsLadder_init(void* signal,
+void sig_dsp_BifocalsLadder_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -124,7 +124,7 @@ const struct sig_spec_Signal sig_dsp_BifocalsLadder_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_BifocalsLadder_inputs),
     .outputs = sig_dsp_BifocalsLadder_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_BifocalsLadder_outputs),
-    .init = sig_dsp_BifocalsLadder_init,
+    .reset = sig_dsp_BifocalsLadder_reset,
     .generate = sig_dsp_BifocalsLadder_generate
 };
 
@@ -134,11 +134,10 @@ struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
         &sig_dsp_BifocalsLadder_spec, NULL);
 }
 
-void sig_dsp_BifocalsLadder_init(void* signal,
+void sig_dsp_BifocalsLadder_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_BifocalsLadder* self =
         (struct sig_dsp_BifocalsLadder*) signal;
-    sig_Signal_init(self, context, &sig_dsp_BifocalsLadder_spec);
     sig_filter_Ladder_init(&self->state, 8);
     self->previousFrequency = -1.0f;
 }

@@ -20,7 +20,7 @@ const struct sig_spec_Signal sig_dsp_Looper_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Looper_inputs),
     .outputs = sig_dsp_Looper_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Looper_outputs),
-    .init = sig_dsp_Looper_init,
+    .reset = sig_dsp_Looper_reset,
     .generate = sig_dsp_Looper_generate
 };
 
@@ -33,9 +33,8 @@ static inline void sig_dsp_Looper_clearBuffer(struct sig_dsp_Looper* self) {
     self->loopLastIdx = self->loop.buffer->length - 1;
 }
 
-void sig_dsp_Looper_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Looper_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Looper* self = (struct sig_dsp_Looper*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Looper_spec);
 
     if (self->loop.buffer == NULL) {
         self->loop.buffer = context->emptyBuffer;

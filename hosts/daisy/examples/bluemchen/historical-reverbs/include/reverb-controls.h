@@ -118,12 +118,12 @@ struct sig_dsp_ReverbControls* sig_dsp_ReverbControls_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a ReverbControls Signal.
+ * @brief Resets the state of a ReverbControls Signal.
  *
- * @param signal the Signal to initialise
+ * @param signal the Signal
  * @param context the signal context
  */
-void sig_dsp_ReverbControls_init(void* signal,
+void sig_dsp_ReverbControls_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -164,7 +164,7 @@ const struct sig_spec_Signal sig_dsp_ReverbControls_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ReverbControls_inputs),
     .outputs = sig_dsp_ReverbControls_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ReverbControls_outputs),
-    .init = sig_dsp_ReverbControls_init,
+    .reset = sig_dsp_ReverbControls_reset,
     .generate = sig_dsp_ReverbControls_generate
 };
 
@@ -174,11 +174,10 @@ struct sig_dsp_ReverbControls* sig_dsp_ReverbControls_new(
         context, &sig_dsp_ReverbControls_spec, NULL);
 }
 
-void sig_dsp_ReverbControls_init(void* signal,
+void sig_dsp_ReverbControls_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_ReverbControls* self =
         (struct sig_dsp_ReverbControls*) signal;
-    sig_Signal_init(self, context, &sig_dsp_ReverbControls_spec);
 
     self->selection = 0.0f;
     self->mix = 0.5f;

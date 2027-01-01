@@ -154,12 +154,12 @@ struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a reverb.
+ * @brief Resets the state of a reverb.
  *
- * @param signal the reverb to initialise
+ * @param signal the reverb
  * @param context the signal context
  */
-void sig_dsp_Reverb_init(void* signal, struct sig_SignalContext* context);
+void sig_dsp_Reverb_reset(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Generates a block of samples.
@@ -203,30 +203,35 @@ const struct sig_spec_Signal sig_dsp_Reverb_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Reverb_inputs),
     .outputs = sig_dsp_Reverb_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Reverb_outputs),
-    .init = sig_dsp_Reverb_init,
+    .reset = sig_dsp_Reverb_reset,
     .generate = sig_dsp_Reverb_generate
 };
 
 struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context) {
-    return (struct sig_dsp_Reverb*) sig_Signal_new(allocator, context,
-        &sig_dsp_Reverb_spec, NULL);
-}
+    struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) sig_Signal_new(
+        allocator, context, &sig_dsp_Reverb_spec, NULL);
+    if (self == NULL) {
+        return NULL;
+    }
 
-void sig_dsp_Reverb_init(void* signal, struct sig_SignalContext* context) {
-    struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Reverb_spec);
-
-    self->isStale = false;
     self->left = self->outputs.source;
     self->right = self->outputs.source;
     self->decayValue = self->outputs.decay;
-
     sig_List_init(&self->signals, self->signalStorage,
         sig_dsp_Reverb_MAX_SIGNALS);
     sig_List_init(&self->delayLines, self->delayLineStorage,
         sig_dsp_Reverb_MAX_DELAY_LINES);
     sig_List_init(&self->combs, self->combStorage, sig_dsp_Reverb_MAX_COMBS);
+
+    return self;
+}
+
+void sig_dsp_Reverb_reset(void* signal, struct sig_SignalContext* context) {
+    (void) context;
+    struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) signal;
+    sig_dsp_Reverb_clear(self);
+    self->isStale = false;
 }
 
 void sig_dsp_Reverb_generate(void* signal) {

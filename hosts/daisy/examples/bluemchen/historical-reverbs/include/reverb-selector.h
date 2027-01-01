@@ -105,12 +105,12 @@ struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     struct sig_dsp_Reverb** reverbs, size_t numReverbs);
 
 /**
- * @brief Initialises a Reverb selector.
+ * @brief Resets the state of a Reverb selector.
  *
- * @param signal the selector to initialise
+ * @param signal the selector
  * @param context the signal context
  */
-void sig_dsp_ReverbSelector_init(void* signal,
+void sig_dsp_ReverbSelector_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -178,7 +178,7 @@ const struct sig_spec_Signal sig_dsp_ReverbSelector_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ReverbSelector_inputs),
     .outputs = sig_dsp_ReverbSelector_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ReverbSelector_outputs),
-    .init = sig_dsp_ReverbSelector_init,
+    .reset = sig_dsp_ReverbSelector_reset,
     .generate = sig_dsp_ReverbSelector_generate
 };
 
@@ -194,11 +194,10 @@ struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     return self;
 }
 
-void sig_dsp_ReverbSelector_init(void* signal,
+void sig_dsp_ReverbSelector_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_ReverbSelector* self =
         (struct sig_dsp_ReverbSelector*) signal;
-    sig_Signal_init(self, context, &sig_dsp_ReverbSelector_spec);
     sig_dsp_ReverbSelector_setReverbs(self, self->reverbs, self->numReverbs);
 }
 

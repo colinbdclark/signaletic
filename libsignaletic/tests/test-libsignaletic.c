@@ -6824,10 +6824,6 @@ struct sig_test_Amplifier {
 
 extern const struct sig_spec_Signal sig_test_Amplifier_spec;
 
-void sig_test_Amplifier_init(void* signal, struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_test_Amplifier_spec);
-}
-
 void sig_test_Amplifier_generate(void* signal) {
     struct sig_test_Amplifier* self = (struct sig_test_Amplifier*) signal;
 
@@ -6857,7 +6853,6 @@ const struct sig_spec_Signal sig_test_Amplifier_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_test_Amplifier_inputs),
     .outputs = sig_test_Amplifier_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_test_Amplifier_outputs),
-    .init = sig_test_Amplifier_init,
     .generate = sig_test_Amplifier_generate
 };
 
@@ -8782,12 +8777,12 @@ void generateAndAssertTiltEQLevel(float expected, float gain,
         FLOAT_ARRAY(eq->outputs.main)[audioSettings->blockSize - 1]);
 }
 
-void test_sig_dsp_Value_writesOutputAfterInit(void) {
+void test_sig_dsp_Value_writesOutputAfterReset(void) {
     struct sig_dsp_Value* value = sig_dsp_Value_new(&allocator, context);
     value->signal.generate(value);
     sig_fillWithSilence(value->outputs.main, audioSettings->blockSize);
 
-    sig_dsp_Value_init(value, context);
+    sig_dsp_Value_reset(value, context);
     value->signal.generate(value);
 
     testAssertBlockContainsValueOnly(1.0f, value->outputs.main);
@@ -10319,34 +10314,34 @@ void test_sig_dsp_vocabulary_isSilentWithoutResources(void) {
     }
 }
 
-void test_sig_Signal_init_keepsPorts(void) {
+void test_sig_Signal_reset_keepsPorts(void) {
     struct sig_test_Amplifier* source = newAmplifier();
     struct sig_dsp_ScaleOffset* reader = sig_dsp_ScaleOffset_new(&allocator,
         context);
     connectAndAssertSuccess(source, "main", reader, "source");
     reader->parameters.scale = 3.0f;
 
-    sig_dsp_ScaleOffset_init(reader, context);
+    sig_Signal_reset(reader, context);
 
     TEST_ASSERT_EQUAL_PTR(source->outputs.main, reader->inputs.source);
     TEST_ASSERT_EQUAL_FLOAT(3.0f, reader->parameters.scale);
 }
 
-void test_sig_dsp_TwoOpFM_init_keepsSineTable(void) {
+void test_sig_dsp_TwoOpFM_reset_keepsSineTable(void) {
     struct sig_dsp_TwoOpFM* fm = sig_dsp_TwoOpFM_new(&allocator, context);
     struct sig_Buffer* sineTable = fm->sineTable;
 
-    sig_dsp_TwoOpFM_init(fm, context);
+    sig_dsp_TwoOpFM_reset(fm, context);
 
     TEST_ASSERT_EQUAL_PTR(sineTable, fm->sineTable);
 }
 
-void test_sig_dsp_Comb_init_keepsDelayLine(void) {
+void test_sig_dsp_Comb_reset_keepsDelayLine(void) {
     struct sig_dsp_Comb* comb = sig_dsp_Comb_new(&allocator, context);
     struct sig_DelayLine* delayLine = sig_DelayLine_new(&allocator, 8);
     comb->delayLine = delayLine;
 
-    sig_dsp_Comb_init(comb, context);
+    sig_dsp_Comb_reset(comb, context);
 
     TEST_ASSERT_EQUAL_PTR(delayLine, comb->delayLine);
 }
@@ -10378,8 +10373,7 @@ void test_sig_Signal_setDefaults_restoresPorts(void) {
     connectAndAssertSuccess(source, "main", reader, "gain");
     reader->parameters.offset = 3.0f;
 
-    sig_Signal_setDefaults(reader, context, &sig_test_Amplifier_spec,
-        &status);
+    sig_Signal_setDefaults(reader, context, &status);
 
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
     testAssertBlockContainsValueOnly(0.0f, reader->inputs.source);
@@ -10689,7 +10683,7 @@ void test_sig_dsp_vocabulary_outputDoesNotDependOnBlockSize(void) {
     }
 }
 
-void test_sig_dsp_vocabulary_initResetsEveryType(void) {
+void test_sig_dsp_vocabulary_resetsEveryType(void) {
     for (size_t i = 0; i < sig_dsp_vocabulary.numEntries; i++) {
         const struct sig_spec_Signal* spec =
             sig_dsp_vocabulary.entries[i].spec;
@@ -10698,7 +10692,7 @@ void test_sig_dsp_vocabulary_initResetsEveryType(void) {
         struct sig_test_Render second;
 
         renderVaryingInputs(signal, &first);
-        spec->init(signal, context);
+        sig_Signal_reset(signal, context);
         assignNewResources(signal);
         renderVaryingInputs(signal, &second);
 
@@ -10706,7 +10700,7 @@ void test_sig_dsp_vocabulary_initResetsEveryType(void) {
     }
 }
 
-void test_sig_dsp_DustGate_init_closesGate(void) {
+void test_sig_dsp_DustGate_reset_closesGate(void) {
     struct sig_dsp_DustGate* dustGate = sig_dsp_DustGate_new(&allocator,
         context);
     connectValueAndAssertSuccess(audioSettings->sampleRate, dustGate,
@@ -10714,7 +10708,7 @@ void test_sig_dsp_DustGate_init_closesGate(void) {
     connectValueAndAssertSuccess(1000.0f, dustGate, "durationPercentage");
     dustGate->signal.generate(dustGate);
 
-    sig_dsp_DustGate_init(dustGate, context);
+    sig_dsp_DustGate_reset(dustGate, context);
     connectValueAndAssertSuccess(0.0f, dustGate, "density");
 
     dustGate->signal.generate(dustGate);
@@ -10744,6 +10738,64 @@ void test_sig_dsp_vocabulary_makesSoundWithResources(void) {
         TEST_ASSERT_EQUAL_MESSAGE(isSilentByDefault(spec), isSilent,
             spec->name);
     }
+}
+
+void test_sig_Signal_init_initializesUninitializedMemory(void) {
+    struct sig_test_Amplifier* source = newAmplifier();
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_dsp_Comb comb;
+    memset(&comb, 0xff, sizeof(comb));
+
+    sig_Signal_init(&comb, context, &sig_dsp_Comb_spec, &status);
+
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    TEST_ASSERT_NULL(comb.outputs.main);
+    comb.outputs.main = source->outputs.main;
+    sig_fillWithValue(comb.outputs.main, audioSettings->blockSize, 1.0f);
+    comb.signal.generate(&comb);
+    testAssertBlockContainsValueOnly(0.0f, comb.outputs.main);
+}
+
+void test_sig_Signal_init_rejectsUnsupportedDefaultOfAudioInput(void) {
+    const struct sig_spec_Port inputs[] = {
+        sig_spec_INPUT(sig_test_Amplifier, gain, 0.5f)
+    };
+    struct sig_spec_Signal spec = sig_test_Amplifier_spec;
+    spec.inputs = inputs;
+    spec.numInputs = 1;
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_test_Amplifier amplifier;
+
+    sig_Signal_init(&amplifier, context, &spec, &status);
+
+    TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+    testAssertBlockContainsValueOnly(0.0f, amplifier.inputs.gain);
+}
+
+void test_sig_Signal_reset_returnsToInitialState(void) {
+    struct sig_dsp_ToggleGate* gate = sig_dsp_ToggleGate_new(&allocator,
+        context);
+    gate->inputs.trigger = newPulseBlock(audioSettings->blockSize, 1.0f);
+    gate->signal.generate(gate);
+    testAssertBlockContainsValueOnly(1.0f, gate->outputs.main);
+
+    sig_Signal_reset(gate, context);
+
+    gate->signal.generate(gate);
+    testAssertBlockContainsValueOnly(1.0f, gate->outputs.main);
+}
+
+void test_sig_Signal_reset_ignoresSignalWithoutState(void) {
+    struct sig_dsp_BinaryOp* gain = sig_dsp_Mul_new(&allocator, context);
+    gain->inputs.left = context->unity->outputs.main;
+    gain->signal.generate(gain);
+
+    sig_Signal_reset(gain, context);
+
+    gain->signal.generate(gain);
+    testAssertBlockContainsValueOnly(1.0f, gain->outputs.main);
 }
 
 int main(void) {
@@ -11111,7 +11163,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Comb_impulseResponse);
     RUN_TEST(test_sig_dsp_Comb_filtersOnlyFeedback);
     RUN_TEST(test_sig_dsp_Comb_filterKeepsLevelOfConstantSource);
-    RUN_TEST(test_sig_dsp_Value_writesOutputAfterInit);
+    RUN_TEST(test_sig_dsp_Value_writesOutputAfterReset);
     RUN_TEST(test_sig_dsp_LFTriangle);
     RUN_TEST(test_sig_dsp_LFTriangle_continuesAcrossBlocks);
     RUN_TEST(test_sig_osc_Oscillator_accumulatePhase_reportsEndOfCycle);
@@ -11218,9 +11270,9 @@ int main(void) {
     RUN_TEST(test_sig_dsp_TwoOpFM_spec);
     RUN_TEST(test_sig_dsp_TwoOpFM_destroy_freesSineTable);
     RUN_TEST(test_sig_dsp_vocabulary_isSilentWithoutResources);
-    RUN_TEST(test_sig_Signal_init_keepsPorts);
-    RUN_TEST(test_sig_dsp_TwoOpFM_init_keepsSineTable);
-    RUN_TEST(test_sig_dsp_Comb_init_keepsDelayLine);
+    RUN_TEST(test_sig_Signal_reset_keepsPorts);
+    RUN_TEST(test_sig_dsp_TwoOpFM_reset_keepsSineTable);
+    RUN_TEST(test_sig_dsp_Comb_reset_keepsDelayLine);
     RUN_TEST(test_sig_Signal_new_rejectsUnsupportedDefaultOfAudioInput);
     RUN_TEST(test_sig_Signal_setDefaults_restoresPorts);
     RUN_TEST(test_sig_Signal_silenceOutputs);
@@ -11235,9 +11287,13 @@ int main(void) {
     RUN_TEST(test_sig_dsp_DustGate_densityIsGatesPerSecond);
     RUN_TEST(test_sig_dsp_DustGate_bipolar);
     RUN_TEST(test_sig_dsp_vocabulary_outputDoesNotDependOnBlockSize);
-    RUN_TEST(test_sig_dsp_vocabulary_initResetsEveryType);
-    RUN_TEST(test_sig_dsp_DustGate_init_closesGate);
+    RUN_TEST(test_sig_dsp_vocabulary_resetsEveryType);
+    RUN_TEST(test_sig_dsp_DustGate_reset_closesGate);
     RUN_TEST(test_sig_dsp_vocabulary_makesSoundWithResources);
+    RUN_TEST(test_sig_Signal_init_initializesUninitializedMemory);
+    RUN_TEST(test_sig_Signal_init_rejectsUnsupportedDefaultOfAudioInput);
+    RUN_TEST(test_sig_Signal_reset_returnsToInitialState);
+    RUN_TEST(test_sig_Signal_reset_ignoresSignalWithoutState);
 
     return UNITY_END();
 }

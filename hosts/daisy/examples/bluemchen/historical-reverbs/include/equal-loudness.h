@@ -57,15 +57,6 @@ struct sig_dsp_EqualLoudness* sig_dsp_EqualLoudness_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises an EqualLoudness Signal.
- *
- * @param signal the Signal to initialise
- * @param context the signal context
- */
-void sig_dsp_EqualLoudness_init(void* signal,
-    struct sig_SignalContext* context);
-
-/**
  * @brief Generates a block of samples.
  *
  * @param signal the EqualLoudness Signal
@@ -98,7 +89,6 @@ const struct sig_spec_Signal sig_dsp_EqualLoudness_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_EqualLoudness_inputs),
     .outputs = sig_dsp_EqualLoudness_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_EqualLoudness_outputs),
-    .init = sig_dsp_EqualLoudness_init,
     .generate = sig_dsp_EqualLoudness_generate
 };
 
@@ -106,11 +96,6 @@ struct sig_dsp_EqualLoudness* sig_dsp_EqualLoudness_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     return (struct sig_dsp_EqualLoudness*) sig_Signal_new(allocator,
         context, &sig_dsp_EqualLoudness_spec, NULL);
-}
-
-void sig_dsp_EqualLoudness_init(void* signal,
-    struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_EqualLoudness_spec);
 }
 
 void sig_dsp_EqualLoudness_generate(void* signal) {

@@ -452,7 +452,7 @@ for (const {name, cascade} of BOUNDARY_SIGNALS) {
 }
 
 for (const {name, cascade} of BOUNDARY_SIGNALS) {
-    test(name + "_init keeps the input and filters", () => {
+    test("Signal_reset keeps the input and filters of " + name, () => {
         const context = newContext();
         const region = sig.SignalContext_newOversampled(allocator, context, 2,
             Module.NULL);
@@ -462,7 +462,7 @@ for (const {name, cascade} of BOUNDARY_SIGNALS) {
         signal.inputs.source = source;
         const filters = Module.getPointer(signal[cascade]);
 
-        sig.dsp[name + "_init"](signal, context);
+        sig.Signal_reset(signal, context);
 
         assert.equal(signal.inputs.source, source);
         assert.equal(Module.getPointer(signal[cascade]), filters);

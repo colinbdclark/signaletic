@@ -34,15 +34,6 @@ struct sig_dsp_DynamicScaleOffset* sig_dsp_DynamicScaleOffset_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a DynamicScaleOffset Signal.
- *
- * @param signal the Signal to initialise
- * @param context the signal context
- */
-void sig_dsp_DynamicScaleOffset_init(void* signal,
-    struct sig_SignalContext* context);
-
-/**
  * @brief Generates a block of output.
  *
  * @param signal the Signal
@@ -75,7 +66,6 @@ const struct sig_spec_Signal sig_dsp_DynamicScaleOffset_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_DynamicScaleOffset_inputs),
     .outputs = sig_dsp_DynamicScaleOffset_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_DynamicScaleOffset_outputs),
-    .init = sig_dsp_DynamicScaleOffset_init,
     .generate = sig_dsp_DynamicScaleOffset_generate
 };
 
@@ -83,11 +73,6 @@ struct sig_dsp_DynamicScaleOffset* sig_dsp_DynamicScaleOffset_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context) {
     return (struct sig_dsp_DynamicScaleOffset*) sig_Signal_new(allocator,
         context, &sig_dsp_DynamicScaleOffset_spec, NULL);
-}
-
-void sig_dsp_DynamicScaleOffset_init(void* signal,
-    struct sig_SignalContext* context) {
-    sig_Signal_init(signal, context, &sig_dsp_DynamicScaleOffset_spec);
 }
 
 void sig_dsp_DynamicScaleOffset_generate(void* signal) {

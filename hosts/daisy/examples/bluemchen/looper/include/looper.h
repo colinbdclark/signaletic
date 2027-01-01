@@ -50,12 +50,12 @@ struct sig_dsp_Looper* sig_dsp_Looper_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a Looper.
+ * @brief Resets the state of a Looper.
  *
- * @param signal the Signal to initialise
+ * @param signal the Signal
  * @param context the signal context
  */
-void sig_dsp_Looper_init(void* signal, struct sig_SignalContext* context);
+void sig_dsp_Looper_reset(void* signal, struct sig_SignalContext* context);
 
 /**
  * @brief Sets the buffer to record into and play from.

@@ -37,12 +37,12 @@ struct sig_dsp_MultiTapDelay* sig_dsp_MultiTapDelay_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a MultiTapDelay.
+ * @brief Resets the state of a MultiTapDelay.
  *
- * @param signal the Signal to initialise
+ * @param signal the Signal
  * @param context the signal context
  */
-void sig_dsp_MultiTapDelay_init(void* signal,
+void sig_dsp_MultiTapDelay_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -79,7 +79,7 @@ const struct sig_spec_Signal sig_dsp_MultiTapDelay_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_MultiTapDelay_inputs),
     .outputs = sig_dsp_MultiTapDelay_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_MultiTapDelay_outputs),
-    .init = sig_dsp_MultiTapDelay_init,
+    .reset = sig_dsp_MultiTapDelay_reset,
     .generate = sig_dsp_MultiTapDelay_generate
 };
 
@@ -89,10 +89,9 @@ struct sig_dsp_MultiTapDelay* sig_dsp_MultiTapDelay_new(
         &sig_dsp_MultiTapDelay_spec, NULL);
 }
 
-void sig_dsp_MultiTapDelay_init(void* signal,
+void sig_dsp_MultiTapDelay_reset(void* signal,
     struct sig_SignalContext* context) {
     struct sig_dsp_MultiTapDelay* self = (struct sig_dsp_MultiTapDelay*) signal;
-    sig_Signal_init(self, context, &sig_dsp_MultiTapDelay_spec);
 
     // TODO: Improve buffer management throughout Signaletic.
     if (self->delayLine == NULL) {

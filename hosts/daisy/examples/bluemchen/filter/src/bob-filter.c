@@ -24,7 +24,7 @@ const struct sig_spec_Signal sig_dsp_Bob_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Bob_inputs),
     .outputs = sig_dsp_Bob_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Bob_outputs),
-    .init = sig_dsp_Bob_init,
+    .reset = sig_dsp_Bob_reset,
     .generate = sig_dsp_Bob_generate
 };
 
@@ -34,9 +34,8 @@ struct sig_dsp_Bob* sig_dsp_Bob_new(
         &sig_dsp_Bob_spec, NULL);
 }
 
-void sig_dsp_Bob_init(void* signal, struct sig_SignalContext* context) {
+void sig_dsp_Bob_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Bob* self = (struct sig_dsp_Bob*) signal;
-    sig_Signal_init(self, context, &sig_dsp_Bob_spec);
 
     self->state[0] = self->state[1] = self->state[2] = self->state[3] = 0.0f;
     self->saturation = 3.0f;

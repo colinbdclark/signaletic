@@ -1157,15 +1157,13 @@ interface Signals {
 
     [Const] sig_spec_Signal Value_spec();
     sig_dsp_Value Value_new(sig_Allocator allocator, sig_SignalContext context);
-    void Value_init(sig_dsp_Value signal, sig_SignalContext context);
+    void Value_reset(sig_dsp_Value signal, sig_SignalContext context);
     void Value_generate(any signal);
     void Value_destroy(sig_Allocator allocator, sig_dsp_Value signal);
 
     [Const] sig_spec_Signal ConstantValue_spec();
     sig_dsp_ConstantValue ConstantValue_new(sig_Allocator allocator,
         sig_SignalContext context, float value);
-    void ConstantValue_init(sig_dsp_ConstantValue signal,
-        sig_SignalContext context);
     void ConstantValue_generate(any signal);
     void ConstantValue_destroy(sig_Allocator allocator,
         sig_dsp_ConstantValue signal);
@@ -1173,21 +1171,17 @@ interface Signals {
     [Const] sig_spec_Signal Abs_spec();
     sig_dsp_Abs Abs_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Abs_init(sig_dsp_Abs signal, sig_SignalContext context);
     void Abs_generate(any signal);
     void Abs_destroy(sig_Allocator allocator, sig_dsp_Abs signal);
 
     [Const] sig_spec_Signal Clamp_spec();
     sig_dsp_Clamp Clamp_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Clamp_init(sig_dsp_Clamp signal, sig_SignalContext context);
     void Clamp_generate(any signal);
     void Clamp_destroy(sig_Allocator allocator, sig_dsp_Clamp signal);
 
     [Const] sig_spec_Signal Detent_spec();
     sig_dsp_Detent Detent_new(sig_Allocator allocator,
-        sig_SignalContext context);
-    void Detent_init(sig_dsp_Detent signal,
         sig_SignalContext context);
     void Detent_generate(any signal);
     void Detent_destroy(sig_Allocator allocator,
@@ -1196,14 +1190,12 @@ interface Signals {
     [Const] sig_spec_Signal ScaleOffset_spec();
     sig_dsp_ScaleOffset ScaleOffset_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void ScaleOffset_init(sig_dsp_ScaleOffset signal, sig_SignalContext context);
     void ScaleOffset_generate(any signal);
     void ScaleOffset_destroy(sig_Allocator allocator, sig_dsp_ScaleOffset signal);
 
     [Const] sig_spec_Signal Sine_spec();
     sig_dsp_Sine Sine_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Sine_init(sig_dsp_Sine signal, sig_SignalContext context);
     void Sine_generate(any signal);
     void Sine_destroy(sig_Allocator allocator,
         sig_dsp_Sine signal);
@@ -1211,56 +1203,51 @@ interface Signals {
     [Const] sig_spec_Signal Add_spec();
     sig_dsp_BinaryOp Add_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Add_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
     void Add_generate(any signal);
     void Add_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
     [Const] sig_spec_Signal Sub_spec();
     sig_dsp_BinaryOp Sub_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Sub_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
     void Sub_generate(any signal);
     void Sub_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
     [Const] sig_spec_Signal Mul_spec();
     sig_dsp_BinaryOp Mul_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Mul_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
     void Mul_generate(any signal);
     void Mul_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
     [Const] sig_spec_Signal Div_spec();
     sig_dsp_BinaryOp Div_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Div_init(sig_dsp_BinaryOp signal, sig_SignalContext context);
     void Div_generate(any signal);
     void Div_destroy(sig_Allocator allocator, sig_dsp_BinaryOp signal);
 
     [Const] sig_spec_Signal Invert_spec();
     sig_dsp_Invert Invert_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Invert_init(sig_dsp_Invert signal, sig_SignalContext context);
     void Invert_generate(any signal);
     void Invert_destroy(sig_Allocator allocator, sig_dsp_Invert signal);
 
     [Const] sig_spec_Signal Accumulate_spec();
     sig_dsp_Accumulate Accumulate_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Accumulate_init(sig_dsp_Accumulate signal, sig_SignalContext context);
+    void Accumulate_reset(sig_dsp_Accumulate signal, sig_SignalContext context);
     void Accumulate_generate(any signal);
     void Accumulate_destroy(sig_Allocator allocator, sig_dsp_Accumulate signal);
 
     [Const] sig_spec_Signal GatedTimer_spec();
     sig_dsp_GatedTimer GatedTimer_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void GatedTimer_init(sig_dsp_GatedTimer signal, sig_SignalContext context);
+    void GatedTimer_reset(sig_dsp_GatedTimer signal, sig_SignalContext context);
     void GatedTimer_generate(any signal);
     void GatedTimer_destroy(sig_Allocator allocator, sig_dsp_GatedTimer signal);
 
     [Const] sig_spec_Signal TimedTriggerCounter_spec();
     sig_dsp_TimedTriggerCounter TimedTriggerCounter_new(
         sig_Allocator allocator, sig_SignalContext context);
-    void TimedTriggerCounter_init(sig_dsp_TimedTriggerCounter signal,
+    void TimedTriggerCounter_reset(sig_dsp_TimedTriggerCounter signal,
         sig_SignalContext context);
     void TimedTriggerCounter_generate(any signal);
     void TimedTriggerCounter_destroy(sig_Allocator allocator,
@@ -1269,14 +1256,14 @@ interface Signals {
     [Const] sig_spec_Signal ToggleGate_spec();
     sig_dsp_ToggleGate ToggleGate_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void ToggleGate_init(sig_dsp_ToggleGate signal, sig_SignalContext context);
+    void ToggleGate_reset(sig_dsp_ToggleGate signal, sig_SignalContext context);
     void ToggleGate_generate(any signal);
     void ToggleGate_destroy(sig_Allocator allocator, sig_dsp_ToggleGate signal);
 
     void Oscillator_destroy(sig_Allocator allocator, sig_dsp_Oscillator signal);
 
     [Const] sig_spec_Signal SineOscillator_spec();
-    void SineOscillator_init(sig_dsp_Oscillator signal,
+    void SineOscillator_reset(sig_dsp_Oscillator signal,
         sig_SignalContext context);
     sig_dsp_Oscillator SineOscillator_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1285,14 +1272,14 @@ interface Signals {
         sig_dsp_Oscillator signal);
 
     [Const] sig_spec_Signal LFTriangle_spec();
-    void LFTriangle_init(sig_dsp_Oscillator signal, sig_SignalContext context);
+    void LFTriangle_reset(sig_dsp_Oscillator signal, sig_SignalContext context);
     sig_dsp_Oscillator LFTriangle_new(sig_Allocator allocator,
         sig_SignalContext context);
     void LFTriangle_generate(any signal);
     void LFTriangle_destroy(sig_Allocator allocator, sig_dsp_Oscillator signal);
 
     [Const] sig_spec_Signal WavetableOscillator_spec();
-    void WaveOscillator_init(sig_dsp_WavetableOscillator signal,
+    void WaveOscillator_reset(sig_dsp_WavetableOscillator signal,
         sig_SignalContext context);
     sig_dsp_WavetableOscillator WaveOscillator_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1301,7 +1288,7 @@ interface Signals {
         sig_dsp_WavetableOscillator signal);
 
     [Const] sig_spec_Signal WavetableBankOscillator_spec();
-    void WavetableBankOscillator_init(sig_dsp_WavetableBankOscillator signal,
+    void WavetableBankOscillator_reset(sig_dsp_WavetableBankOscillator signal,
         sig_SignalContext context);
     sig_dsp_WavetableBankOscillator WavetableBankOscillator_new(
         sig_Allocator allocator, sig_SignalContext context);
@@ -1310,7 +1297,7 @@ interface Signals {
         sig_dsp_WavetableBankOscillator signal);
 
     [Const] sig_spec_Signal AdditiveWavetableBankOscillator_spec();
-    void AdditiveWavetableBankOscillator_init(
+    void AdditiveWavetableBankOscillator_reset(
         sig_dsp_AdditiveWavetableBankOscillator signal,
         sig_SignalContext context);
     sig_dsp_AdditiveWavetableBankOscillator
@@ -1321,14 +1308,14 @@ interface Signals {
         sig_dsp_AdditiveWavetableBankOscillator signal);
 
     [Const] sig_spec_Signal Phasor_spec();
-    void Phasor_init(sig_dsp_Phasor signal, sig_SignalContext context);
+    void Phasor_reset(sig_dsp_Phasor signal, sig_SignalContext context);
     sig_dsp_Phasor Phasor_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Phasor_generate(any signal);
     void Phasor_destroy(sig_Allocator allocator, sig_dsp_Phasor signal);
 
     [Const] sig_spec_Signal RatioPhasor_spec();
-    void RatioPhasor_init(sig_dsp_RatioPhasor signal,
+    void RatioPhasor_reset(sig_dsp_RatioPhasor signal,
         sig_SignalContext context);
     sig_dsp_RatioPhasor RatioPhasor_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1337,8 +1324,6 @@ interface Signals {
         sig_dsp_RatioPhasor signal);
 
     [Const] sig_spec_Signal WavetableReader_spec();
-    void WavetableReader_init(sig_dsp_WavetableReader signal,
-        sig_SignalContext context);
     sig_dsp_WavetableReader WavetableReader_new(sig_Allocator allocator,
         sig_SignalContext context);
     void WavetableReader_generate(any signal);
@@ -1346,8 +1331,6 @@ interface Signals {
         sig_dsp_WavetableReader signal);
 
     [Const] sig_spec_Signal WavetableBankReader_spec();
-    void WavetableBankReader_init(sig_dsp_WavetableBankReader signal,
-        sig_SignalContext context);
     sig_dsp_WavetableBankReader WavetableBankReader_new(
         sig_Allocator allocator, sig_SignalContext context);
     void WavetableBankReader_generate(any signal);
@@ -1355,7 +1338,7 @@ interface Signals {
         sig_dsp_WavetableBankReader signal);
 
     [Const] sig_spec_Signal AdditiveWavetableBankReader_spec();
-    void AdditiveWavetableBankReader_init(
+    void AdditiveWavetableBankReader_reset(
         sig_dsp_AdditiveWavetableBankReader signal,
         sig_SignalContext context);
     sig_dsp_AdditiveWavetableBankReader AdditiveWavetableBankReader_new(
@@ -1365,7 +1348,7 @@ interface Signals {
         sig_dsp_AdditiveWavetableBankReader signal);
 
     [Const] sig_spec_Signal FastLFSineOscillator_spec();
-    void FastLFSineOscillator_init(sig_dsp_FastLFSineOscillator signal,
+    void FastLFSineOscillator_reset(sig_dsp_FastLFSineOscillator signal,
         sig_SignalContext context);
     sig_dsp_FastLFSineOscillator FastLFSineOscillator_new(
         sig_Allocator allocator, sig_SignalContext context);
@@ -1374,33 +1357,31 @@ interface Signals {
         sig_dsp_FastLFSineOscillator signal);
 
     [Const] sig_spec_Signal Smooth_spec();
-    void Smooth_init(sig_dsp_Smooth signal, sig_SignalContext context);
+    void Smooth_reset(sig_dsp_Smooth signal, sig_SignalContext context);
     sig_dsp_Smooth Smooth_new(sig_Allocator allocator,
         sig_SignalContext context);
     void Smooth_generate(any signal);
     void Smooth_destroy(sig_Allocator allocator, sig_dsp_Smooth signal);
 
     [Const] sig_spec_Signal DCBlock_spec();
-    void DCBlock_init(sig_dsp_DCBlock signal, sig_SignalContext context);
+    void DCBlock_reset(sig_dsp_DCBlock signal, sig_SignalContext context);
     sig_dsp_DCBlock DCBlock_new(sig_Allocator allocator,
         sig_SignalContext context);
     void DCBlock_generate(any signal);
     void DCBlock_destroy(sig_Allocator allocator, sig_dsp_DCBlock signal);
 
     [Const] sig_spec_Signal EMA_spec();
-    void EMA_init(sig_dsp_EMA signal, sig_SignalContext context);
+    void EMA_reset(sig_dsp_EMA signal, sig_SignalContext context);
     sig_dsp_EMA EMA_new(sig_Allocator allocator, sig_SignalContext context);
     void EMA_generate(any signal);
     void EMA_destroy(sig_Allocator allocator, sig_dsp_EMA signal);
 
     [Const] sig_spec_Signal Tanh_spec();
-    void Tanh_init(sig_dsp_Tanh signal, sig_SignalContext context);
     sig_dsp_Tanh Tanh_new(sig_Allocator allocator, sig_SignalContext context);
     void Tanh_generate(any signal);
     void Tanh_destroy(sig_Allocator allocator, sig_dsp_Tanh signal);
 
     [Const] sig_spec_Signal SoftClip_spec();
-    void SoftClip_init(sig_dsp_SoftClip signal, sig_SignalContext context);
     sig_dsp_SoftClip SoftClip_new(sig_Allocator allocator,
         sig_SignalContext context);
     sig_dsp_SoftClip SoftClip_newOversampled(sig_Allocator allocator,
@@ -1410,7 +1391,6 @@ interface Signals {
     void SoftClip_destroy(sig_Allocator allocator, sig_dsp_SoftClip signal);
 
     [Const] sig_spec_Signal Upsample_spec();
-    void Upsample_init(sig_dsp_Upsample signal, sig_SignalContext context);
     sig_dsp_Upsample Upsample_new(sig_Allocator allocator,
         sig_SignalContext context, sig_SignalContext oversampledContext,
         sig_filter_OversamplingDesign design, sig_Status status);
@@ -1418,7 +1398,6 @@ interface Signals {
     void Upsample_destroy(sig_Allocator allocator, sig_dsp_Upsample signal);
 
     [Const] sig_spec_Signal Downsample_spec();
-    void Downsample_init(sig_dsp_Downsample signal, sig_SignalContext context);
     sig_dsp_Downsample Downsample_new(sig_Allocator allocator,
         sig_SignalContext context, sig_SignalContext oversampledContext,
         sig_filter_OversamplingDesign design, sig_Status status);
@@ -1426,13 +1405,13 @@ interface Signals {
     void Downsample_destroy(sig_Allocator allocator, sig_dsp_Downsample signal);
 
     [Const] sig_spec_Signal Dust_spec();
-    void Dust_init(sig_dsp_Dust signal, sig_SignalContext context);
+    void Dust_reset(sig_dsp_Dust signal, sig_SignalContext context);
     sig_dsp_Dust Dust_new(sig_Allocator allocator, sig_SignalContext context);
     void Dust_generate(any signal);
     void Dust_destroy(sig_Allocator allocator, sig_dsp_Dust signal);
 
     [Const] sig_spec_Signal TimedGate_spec();
-    void TimedGate_init(sig_dsp_TimedGate signal, sig_SignalContext context);
+    void TimedGate_reset(sig_dsp_TimedGate signal, sig_SignalContext context);
     sig_dsp_TimedGate TimedGate_new(sig_Allocator allocator,
         sig_SignalContext context);
     void TimedGate_generate(any signal);
@@ -1441,12 +1420,12 @@ interface Signals {
     [Const] sig_spec_Signal DustGate_spec();
     sig_dsp_DustGate DustGate_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void DustGate_init(sig_dsp_DustGate signal, sig_SignalContext context);
+    void DustGate_reset(sig_dsp_DustGate signal, sig_SignalContext context);
     void DustGate_generate(any signal);
     void DustGate_destroy(sig_Allocator allocator, sig_dsp_DustGate signal);
 
     [Const] sig_spec_Signal ClockSource_spec();
-    void ClockSource_init(sig_dsp_ClockSource signal,
+    void ClockSource_reset(sig_dsp_ClockSource signal,
         sig_SignalContext context);
     sig_dsp_ClockSource ClockSource_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1455,7 +1434,7 @@ interface Signals {
         sig_dsp_ClockSource signal);
 
     [Const] sig_spec_Signal ClockDetector_spec();
-    void ClockDetector_init(sig_dsp_ClockDetector signal,
+    void ClockDetector_reset(sig_dsp_ClockDetector signal,
         sig_SignalContext context);
     sig_dsp_ClockDetector ClockDetector_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1464,7 +1443,7 @@ interface Signals {
         sig_dsp_ClockDetector signal);
 
     [Const] sig_spec_Signal ClockPhasor_spec();
-    void ClockPhasor_init(sig_dsp_ClockPhasor signal,
+    void ClockPhasor_reset(sig_dsp_ClockPhasor signal,
         sig_SignalContext context);
     sig_dsp_ClockPhasor ClockPhasor_new(sig_Allocator allocator,
         sig_SignalContext context);
@@ -1475,8 +1454,6 @@ interface Signals {
     [Const] sig_spec_Signal LinearToFreq_spec();
     sig_dsp_LinearToFreq LinearToFreq_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void LinearToFreq_init(sig_dsp_LinearToFreq signal,
-        sig_SignalContext context);
     void LinearToFreq_generate(any signal);
     void LinearToFreq_destroy(sig_Allocator allocator,
         sig_dsp_LinearToFreq signal);
@@ -1484,13 +1461,11 @@ interface Signals {
     [Const] sig_spec_Signal Branch_spec();
     sig_dsp_Branch Branch_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Branch_init(sig_dsp_Branch signal, sig_SignalContext context);
     void Branch_generate(any signal);
     void Branch_destroy(sig_Allocator allocator, sig_dsp_Branch signal);
 
     [Const] sig_spec_Signal List_spec();
     sig_dsp_List List_new(sig_Allocator allocator, sig_SignalContext context);
-    void List_init(sig_dsp_List signal, sig_SignalContext context);
     float List_constrain(boolean shouldWrap, float index,
         float lastIndex, float listLength);
     void List_generate(any signal);
@@ -1500,7 +1475,7 @@ interface Signals {
     [Const] sig_spec_Signal Sequencer_spec();
     sig_dsp_Sequencer Sequencer_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Sequencer_init(sig_dsp_Sequencer signal,sig_SignalContext context);
+    void Sequencer_reset(sig_dsp_Sequencer signal,sig_SignalContext context);
     float Sequencer_startStage(sig_dsp_Sequencer signal);
     void Sequencer_generate(any signal);
     void Sequencer_destroy(sig_Allocator allocator, sig_dsp_Sequencer signal);
@@ -1509,21 +1484,20 @@ interface Signals {
     [Const] sig_spec_Signal LinearMap_spec();
     sig_dsp_LinearMap LinearMap_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void LinearMap_init(sig_dsp_LinearMap signal, sig_SignalContext context);
     void LinearMap_generate(any signal);
     void LinearMap_destroy(sig_Allocator allocator, sig_dsp_LinearMap signal);
 
     [Const] sig_spec_Signal TwoOpFM_spec();
     sig_dsp_TwoOpFM TwoOpFM_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void TwoOpFM_init(sig_dsp_TwoOpFM signal, sig_SignalContext context);
+    void TwoOpFM_reset(sig_dsp_TwoOpFM signal, sig_SignalContext context);
     void TwoOpFM_generate(any signal);
     void TwoOpFM_destroy(sig_Allocator allocator, sig_dsp_TwoOpFM signal);
 
     [Const] sig_spec_Signal OnePoleLowPass_spec();
     sig_dsp_OnePole OnePoleLowPass_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void OnePoleLowPass_init(sig_dsp_OnePole signal, sig_SignalContext context);
+    void OnePoleLowPass_reset(sig_dsp_OnePole signal, sig_SignalContext context);
     void OnePoleLowPass_generate(any signal);
     void OnePoleLowPass_destroy(sig_Allocator allocator,
         sig_dsp_OnePole signal);
@@ -1531,7 +1505,7 @@ interface Signals {
     [Const] sig_spec_Signal OnePoleHighPass_spec();
     sig_dsp_OnePole OnePoleHighPass_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void OnePoleHighPass_init(sig_dsp_OnePole signal,
+    void OnePoleHighPass_reset(sig_dsp_OnePole signal,
         sig_SignalContext context);
     void OnePoleHighPass_generate(any signal);
     void OnePoleHighPass_destroy(sig_Allocator allocator,
@@ -1540,27 +1514,27 @@ interface Signals {
     [Const] sig_spec_Signal Ladder_spec();
     sig_dsp_Ladder Ladder_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Ladder_init(sig_dsp_Ladder signal, sig_SignalContext context);
+    void Ladder_reset(sig_dsp_Ladder signal, sig_SignalContext context);
     void Ladder_generate(any signal);
     void Ladder_destroy(sig_Allocator allocator, sig_dsp_Ladder signal);
 
     [Const] sig_spec_Signal TiltEQ_spec();
     sig_dsp_TiltEQ TiltEQ_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void TiltEQ_init(sig_dsp_TiltEQ signal, sig_SignalContext context);
+    void TiltEQ_reset(sig_dsp_TiltEQ signal, sig_SignalContext context);
     void TiltEQ_generate(any signal);
     void TiltEQ_destroy(sig_Allocator allocator, sig_dsp_TiltEQ signal);
 
     [Const] sig_spec_Signal SVF_spec();
     sig_dsp_SVF SVF_new(sig_Allocator allocator, sig_SignalContext context);
-    void SVF_init(sig_dsp_SVF signal, sig_SignalContext context);
+    void SVF_reset(sig_dsp_SVF signal, sig_SignalContext context);
     void SVF_generate(any signal);
     void SVF_destroy(sig_Allocator allocator, sig_dsp_SVF signal);
 
     [Const] sig_spec_Signal SVFLowPass_spec();
     sig_dsp_SVFLowPass SVFLowPass_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void SVFLowPass_init(sig_dsp_SVFLowPass signal,
+    void SVFLowPass_reset(sig_dsp_SVFLowPass signal,
         sig_SignalContext context);
     void SVFLowPass_generate(any signal);
     void SVFLowPass_destroy(sig_Allocator allocator,
@@ -1568,7 +1542,7 @@ interface Signals {
 
     [Const] sig_spec_Signal Delay_spec();
     sig_dsp_Delay Delay_new(sig_Allocator allocator, sig_SignalContext context);
-    void Delay_init(sig_dsp_Delay signal, sig_SignalContext context);
+    void Delay_reset(sig_dsp_Delay signal, sig_SignalContext context);
     void Delay_read(sig_dsp_Delay signal, float source, unsigned long i);
     void Delay_generate(any signal);
     void Delay_destroy(sig_Allocator allocator, sig_dsp_Delay signal);
@@ -1576,41 +1550,39 @@ interface Signals {
     [Const] sig_spec_Signal DelayTap_spec();
     sig_dsp_Delay DelayTap_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void DelayTap_init(sig_dsp_Delay signal, sig_SignalContext context);
+    void DelayTap_reset(sig_dsp_Delay signal, sig_SignalContext context);
     void DelayTap_generate(any signal);
     void DelayTap_destroy(sig_Allocator allocator, sig_dsp_Delay signal);
 
     [Const] sig_spec_Signal DelayWrite_spec();
     sig_dsp_DelayWrite DelayWrite_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void DelayWrite_init(sig_dsp_DelayWrite signal, sig_SignalContext context);
+    void DelayWrite_reset(sig_dsp_DelayWrite signal, sig_SignalContext context);
     void DelayWrite_generate(any signal);
     void DelayWrite_destroy(sig_Allocator allocator, sig_dsp_DelayWrite signal);
 
     [Const] sig_spec_Signal Comb_spec();
     sig_dsp_Comb Comb_new(sig_Allocator allocator, sig_SignalContext context);
-    void Comb_init(sig_dsp_Comb signal, sig_SignalContext context);
+    void Comb_reset(sig_dsp_Comb signal, sig_SignalContext context);
     void Comb_generate(any signal);
     void Comb_destroy(sig_Allocator allocator, sig_dsp_Comb signal);
 
     [Const] sig_spec_Signal Allpass_spec();
     sig_dsp_Allpass Allpass_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Allpass_init(sig_dsp_Allpass signal, sig_SignalContext context);
+    void Allpass_reset(sig_dsp_Allpass signal, sig_SignalContext context);
     void Allpass_generate(any signal);
     void Allpass_destroy(sig_Allocator allocator, sig_dsp_Allpass signal);
 
     [Const] sig_spec_Signal Chorus_spec();
     sig_dsp_Chorus Chorus_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Chorus_init(sig_dsp_Chorus signal, sig_SignalContext context);
+    void Chorus_reset(sig_dsp_Chorus signal, sig_SignalContext context);
     void Chorus_generate(any signal);
     void Chorus_destroy(sig_Allocator allocator, sig_dsp_Chorus signal);
 
     [Const] sig_spec_Signal LinearXFade_spec();
     sig_dsp_LinearXFade LinearXFade_new(sig_Allocator allocator,
-        sig_SignalContext context);
-    void LinearXFade_init(sig_dsp_LinearXFade signal,
         sig_SignalContext context);
     void LinearXFade_generate(any signal);
     void LinearXFade_destroy(sig_Allocator allocator,
@@ -1628,7 +1600,7 @@ interface Signals {
     [Const] sig_spec_Signal Calibrator_spec();
     sig_dsp_Calibrator Calibrator_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void Calibrator_init(sig_dsp_Calibrator signal,
+    void Calibrator_reset(sig_dsp_Calibrator signal,
         sig_SignalContext context);
     void Calibrator_generate(any signal);
     void Calibrator_destroy(sig_Allocator allocator,
@@ -1637,8 +1609,6 @@ interface Signals {
     [Const] sig_spec_Signal SineWavefolder_spec();
     sig_dsp_SineWavefolder SineWavefolder_new(sig_Allocator allocator,
         sig_SignalContext context);
-    void SineWavefolder_init(sig_dsp_SineWavefolder signal,
-        sig_SignalContext context);
     void SineWavefolder_generate(any signal);
     void SineWavefolder_destroy(sig_Allocator allocator,
         sig_dsp_SineWavefolder signal);
@@ -1646,8 +1616,6 @@ interface Signals {
     [Const] sig_spec_Signal NoiseGate_spec();
     sig_dsp_NoiseGate NoiseGate_new(
         sig_Allocator allocator, sig_SignalContext context);
-    void NoiseGate_init(sig_dsp_NoiseGate signal,
-        sig_SignalContext context);
     void NoiseGate_generate(any signal);
     void NoiseGate_destroy(sig_Allocator allocator,
         sig_dsp_NoiseGate signal);
@@ -2026,9 +1994,10 @@ interface Signaletic {
     any spec_blockAt(any signal, [Const] sig_spec_Port port);
 
     void Signal_init(any signal, sig_SignalContext context,
-        sig_spec_Signal spec);
-    void Signal_setDefaults(any signal, sig_SignalContext context,
         sig_spec_Signal spec, sig_Status status);
+    void Signal_setDefaults(any signal, sig_SignalContext context,
+        sig_Status status);
+    void Signal_reset(any signal, sig_SignalContext context);
     any Signal_new(sig_Allocator allocator, sig_SignalContext context,
         sig_spec_Signal spec, sig_Status status);
     void Signal_destroy(sig_Allocator allocator, any signal);

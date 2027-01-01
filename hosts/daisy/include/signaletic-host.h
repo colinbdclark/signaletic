@@ -170,12 +170,12 @@ struct sig_host_GateIn* sig_host_GateIn_new(
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_GateIn.
+ * @brief Resets the state of a sig_host_GateIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_GateIn_init(void* signal,
+void sig_host_GateIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -253,12 +253,12 @@ struct sig_host_GateOut* sig_host_GateOut_new(
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_GateOut.
+ * @brief Resets the state of a sig_host_GateOut.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_GateOut_init(void* signal,
+void sig_host_GateOut_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -318,12 +318,12 @@ struct sig_host_CVIn* sig_host_CVIn_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_CVIn.
+ * @brief Resets the state of a sig_host_CVIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_CVIn_init(void* signal,
+void sig_host_CVIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -425,12 +425,12 @@ struct sig_host_FilteredCVIn* sig_host_FilteredCVIn_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_FilteredCVIn.
+ * @brief Resets the state of a sig_host_FilteredCVIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_FilteredCVIn_init(void* signal,
+void sig_host_FilteredCVIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -519,12 +519,12 @@ struct sig_host_VOctCVIn* sig_host_VOctCVIn_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_VOctCVIn.
+ * @brief Resets the state of a sig_host_VOctCVIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_VOctCVIn_init(void* signal,
+void sig_host_VOctCVIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -605,12 +605,12 @@ struct sig_host_CVOut* sig_host_CVOut_new(
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_CVOut.
+ * @brief Resets the state of a sig_host_CVOut.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_CVOut_init(void* signal,
+void sig_host_CVOut_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -703,12 +703,12 @@ struct sig_host_AudioOut* sig_host_AudioOut_new(
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_AudioOut.
+ * @brief Resets the state of a sig_host_AudioOut.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_AudioOut_init(void* signal,
+void sig_host_AudioOut_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -769,12 +769,12 @@ struct sig_host_AudioIn* sig_host_AudioIn_new(
     struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_AudioIn.
+ * @brief Resets the state of a sig_host_AudioIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_AudioIn_init(void* signal,
+void sig_host_AudioIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -838,12 +838,12 @@ struct sig_host_SwitchIn* sig_host_SwitchIn_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_SwitchIn.
+ * @brief Resets the state of a sig_host_SwitchIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_SwitchIn_init(void* signal,
+void sig_host_SwitchIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -903,12 +903,12 @@ struct sig_host_TriSwitchIn* sig_host_TriSwitchIn_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_TriSwitchIn.
+ * @brief Resets the state of a sig_host_TriSwitchIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_TriSwitchIn_init(void* signal,
+void sig_host_TriSwitchIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**
@@ -1024,12 +1024,12 @@ struct sig_host_EncoderIn* sig_host_EncoderIn_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context);
 
 /**
- * @brief Initialises a sig_host_EncoderIn.
+ * @brief Resets the state of a sig_host_EncoderIn.
  *
  * @param signal the Signal
  * @param context the signal context
  */
-void sig_host_EncoderIn_init(void* signal,
+void sig_host_EncoderIn_reset(void* signal,
     struct sig_SignalContext* context);
 
 /**

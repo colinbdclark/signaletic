@@ -528,14 +528,25 @@ test("a name that is not in the specification is reported", () => {
     assert.equal(status.result, Module.SIG_ERROR_NAME_NOT_FOUND);
 });
 
-test("Signal_init keeps a Signal's parameters", () => {
+test("Signal_reset keeps a Signal's parameters", () => {
     const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
         Module.sig_dsp_Dust);
     dust.parameters.bipolar = 1;
 
-    sig.Signal_init(dust, context, sig.dsp.Dust_spec());
+    sig.Signal_reset(dust, context);
 
     assert.equal(dust.parameters.bipolar, 1);
+});
+
+test("Signal_init restores a used Signal to its defaults", () => {
+    const dust = newSignalAndAssertSuccess(sig.dsp.Dust_spec(),
+        Module.sig_dsp_Dust);
+    dust.parameters.bipolar = 1;
+
+    sig.Signal_init(dust, context, sig.dsp.Dust_spec(), status);
+
+    assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
+    assert.equal(dust.parameters.bipolar, 0);
 });
 
 test("Signal_setDefaults restores a Signal's defaults", () => {
@@ -543,7 +554,7 @@ test("Signal_setDefaults restores a Signal's defaults", () => {
         Module.sig_dsp_Dust);
     dust.parameters.bipolar = 1;
 
-    sig.Signal_setDefaults(dust, context, sig.dsp.Dust_spec(), status);
+    sig.Signal_setDefaults(dust, context, status);
 
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     assert.equal(dust.parameters.bipolar, 0);
