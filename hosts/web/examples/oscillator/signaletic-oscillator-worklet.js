@@ -25,13 +25,15 @@ class SignaleticOscillator extends AudioWorkletProcessor {
         super();
 
         this.allocator = sig.TLSFAllocator_new(1024 * 256);
-        this.signalList = sig.List_new(this.allocator, 128);
-        this.audioSettings = sig.AudioSettings_new(this.allocator);
+        // TODO: Error handling.
+        let status = sig.Status_new(this.allocator);
+        this.signalList = sig.List_new(this.allocator, 128, status);
+        this.audioSettings = sig.AudioSettings_new(this.allocator, status);
         this.audioSettings.sampleRate = sampleRate;
         this.audioSettings.blockSize = 128;
         this.audioSettings.numChannels = 2;
         this.signalContext = sig.SignalContext_new(this.allocator,
-            this.audioSettings);
+            this.audioSettings, status);
 
         /** Modulators **/
         this.freqMod = sig.dsp.Value_new(this.allocator, this.signalContext);
@@ -58,8 +60,6 @@ class SignaleticOscillator extends AudioWorkletProcessor {
             this.audioSettings.blockSize,
             "float32");
 
-        // TODO: Error handling.
-        let status = sig.Status_new(this.allocator);
         sig.List_append(this.signalList, this.ampMod, status);
         sig.List_append(this.signalList, this.freqMod, status);
         sig.List_append(this.signalList, this.carrier, status);

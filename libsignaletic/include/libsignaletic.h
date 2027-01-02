@@ -1834,6 +1834,7 @@ struct sig_AllocatorHeap {
 };
 
 struct sig_Allocator;
+struct sig_Status;
 
 /**
  * @brief Prepares an allocator's heap for use.
@@ -1924,10 +1925,11 @@ struct sig_Random {
  *
  * @param allocator the allocator to use
  * @param seed the seed value
- * @return a pointer to the new generator
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new generator, or NULL if it could not be created
  */
 struct sig_Random* sig_Random_new(struct sig_Allocator* allocator,
-    uint32_t seed);
+    uint32_t seed, struct sig_Status* status);
 
 /**
  * @brief Initializes a random number generator and seeds it.
@@ -2024,8 +2026,8 @@ enum sig_Result {
  * @brief The result of a function that can fail.
  *
  * A function that takes a status sets its result to SIG_RESULT_SUCCESS, or to
- * one of the errors listed in the function's documentation.
- * sig_Status_init sets the result to SIG_RESULT_NONE.
+ * one of the errors listed in the function's documentation. The first error
+ * is kept until the status is reset.
  */
 struct sig_Status {
     /**
@@ -2034,12 +2036,34 @@ struct sig_Status {
     enum sig_Result result;
 };
 
+/**
+ * @brief Allocates a status and sets its result to SIG_RESULT_NONE.
+ *
+ * @param allocator the allocator to use
+ * @return the new status, or NULL if it could not be allocated
+ */
 struct sig_Status* sig_Status_new(struct sig_Allocator* allocator);
 
+/**
+ * @brief Initializes a status with a result of SIG_RESULT_NONE.
+ *
+ * @param status the status to initialize
+ */
 void sig_Status_init(struct sig_Status* status);
 
+/**
+ * @brief Sets a status's result to SIG_RESULT_NONE, clearing any error.
+ *
+ * @param status the status to reset
+ */
 void sig_Status_reset(struct sig_Status* status);
 
+/**
+ * @brief Sets a status's result unless it already contains an error.
+ *
+ * @param status the status to update, or NULL to do nothing
+ * @param result the result to report
+ */
 inline void sig_Status_reportResult(struct sig_Status* status,
     enum sig_Result result);
 
@@ -2054,14 +2078,15 @@ struct sig_List {
 };
 
 /**
- * @brief Initializes a new List with the specified storage capacity.
+ * @brief Allocates an empty list.
  *
  * @param allocator the allocator to use
- * @param capacity the maximum number of entries that the list can hold
- * @return struct sig_List* the new List instance
+ * @param capacity the maximum number of items that the list can contain
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new list, or NULL if it could not be created
  */
 struct sig_List* sig_List_new(struct sig_Allocator* allocator,
-    size_t capacity);
+    size_t capacity, struct sig_Status* status);
 
 /**
  * @brief Initializes a List.
@@ -2129,13 +2154,15 @@ void sig_List_destroy(struct sig_Allocator* allocator,
 
 
 /**
- * Allocates a new AudioSettings instance with
- * the values from sig_DEFAULT_AUDIO_SETTINGS.
+ * @brief Allocates audio settings with the values of
+ * sig_DEFAULT_AUDIOSETTINGS.
  *
- * @param allocator the memory allocator to use
- * @return the AudioSettings
+ * @param allocator the allocator to use
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new audio settings, or NULL if they could not be created
  */
-struct sig_AudioSettings* sig_AudioSettings_new(struct sig_Allocator* allocator);
+struct sig_AudioSettings* sig_AudioSettings_new(struct sig_Allocator* allocator,
+    struct sig_Status* status);
 
 /**
  * Destroys an AudioSettings instance.
@@ -2189,9 +2216,18 @@ struct sig_SignalContext {
     struct sig_dsp_ConstantValue* filterFrequency;
 };
 
+/**
+ * @brief Allocates a signal context.
+ *
+ * @param allocator the allocator to use
+ * @param audioSettings the audio settings. The context refers to them, and
+ * does not copy them.
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new context, or NULL if it could not be created
+ */
 struct sig_SignalContext* sig_SignalContext_new(
     struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings);
+    struct sig_AudioSettings* audioSettings, struct sig_Status* status);
 
 /**
  * Frees a signal context.
@@ -2214,8 +2250,7 @@ void sig_SignalContext_destroy(
  * @param context the base rate signal context
  * @param factor the oversampling factor (2, 4, 8, or 16)
  * @param status the result. SIG_ERROR_INVALID_ARGUMENT if the factor is not
- * supported. SIG_ERROR_OUT_OF_MEMORY if the audio settings cannot be
- * allocated.
+ * supported. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the oversampled context, or NULL if it could not be created
  */
 struct sig_SignalContext* sig_SignalContext_newOversampled(
@@ -2248,13 +2283,15 @@ struct sig_Buffer {
 };
 
 /**
- * Allocates a new Buffer of the specified length.
+ * @brief Allocates a buffer without initializing its samples.
  *
- * @param allocator the memory allocator to use
- * @param length the number of samples this Buffer should store
+ * @param allocator the allocator to use
+ * @param length the number of samples in the buffer
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new buffer, or NULL if it could not be created
  */
 struct sig_Buffer* sig_Buffer_new(struct sig_Allocator* allocator,
-    size_t length);
+    size_t length, struct sig_Status* status);
 
 /**
  * Fills a buffer using the specified array fill function.
@@ -2364,7 +2401,7 @@ void sig_FFT_init(struct sig_FFT* self, size_t length,
  * @param allocator the allocator to use
  * @param length the number of samples to transform. Must be a power of two.
  * @param status the result. SIG_ERROR_INVALID_ARGUMENT if the length is not a
- * power of two.
+ * power of two. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the new FFT, or NULL if there was an error
  */
 struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length,
@@ -2453,18 +2490,21 @@ void sig_Buffer_destroy(struct sig_Allocator* allocator, struct sig_Buffer* self
 
 
 /**
- * Creates a new Buffer that references a portion of another Buffer.
- * Be aware that destroying the parent buffer will
- * invalidate any BufferViews that have been created from it.
+ * @brief Allocates a buffer that refers to part of another buffer's samples.
+ *
+ * Destroying the other buffer invalidates the view.
  *
  * @param allocator the allocator to use
- * @param buffer the parent buffer
- * @param startIdx the index in the parent buffer to start at
- * @param length the length of the subbuffer
+ * @param buffer the buffer to refer to
+ * @param startIdx the index in the buffer at which the view starts
+ * @param length the number of samples in the view
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if the view extends past
+ * the end of the buffer. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new view, or NULL if it could not be created
  */
 struct sig_Buffer* sig_BufferView_new(
     struct sig_Allocator* allocator, struct sig_Buffer* buffer,
-    size_t startIdx, size_t length);
+    size_t startIdx, size_t length, struct sig_Status* status);
 
 /**
  * Destroys a BufferView.
@@ -2497,8 +2537,19 @@ struct sig_WavetableBank {
 void sig_WavetableBank_init(struct sig_WavetableBank* self,
     struct sig_Buffer** waves, size_t numTables);
 
+/**
+ * @brief Allocates a wavetable bank.
+ *
+ * Does not initialize the samples in the bank's tables.
+ *
+ * @param allocator the allocator to use
+ * @param numTables the number of tables
+ * @param tableLength the number of samples in each table
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new bank, or NULL if it could not be created
+ */
 struct sig_WavetableBank* sig_WavetableBank_new(struct sig_Allocator* allocator,
-    size_t numTables, size_t tableLength);
+    size_t numTables, size_t tableLength, struct sig_Status* status);
 
 /**
  * @brief Reads from the bank using linear interpolation between samples
@@ -2614,7 +2665,7 @@ void sig_AdditiveWavetableBank_init(struct sig_AdditiveWavetableBank* self,
  * harmonics above it are left out, except for the fundamental
  * @param taper the taper to apply to the harmonics
  * @param status the result. SIG_ERROR_INVALID_ARGUMENT if the table length is
- * not a power of two
+ * not a power of two. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
  * @return the new bank, or NULL if there was an error
  */
 struct sig_AdditiveWavetableBank* sig_AdditiveWavetableBank_new(
@@ -2684,19 +2735,47 @@ void sig_AdditiveWavetableBank_destroy(struct sig_Allocator* allocator,
  *
  * @param allocator the allocator to use
  * @param length the number of samples in the array
- * @return the new array
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new array, or NULL if it could not be created or its length is 0
  */
 float_array_ptr sig_samples_new(struct sig_Allocator* allocator,
-    size_t length);
+    size_t length, struct sig_Status* status);
 
+/**
+ * @brief Allocates a block of uninitialized samples.
+ *
+ * @param allocator the allocator to use
+ * @param audioSettings the audio settings, which contain the block size
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new block, or NULL if it could not be created
+ */
 float_array_ptr sig_AudioBlock_new(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings);
+    struct sig_AudioSettings* audioSettings, struct sig_Status* status);
+
+/**
+ * @brief Allocates a block of samples with the same value.
+ *
+ * @param allocator the allocator to use
+ * @param audioSettings the audio settings, which contain the block size
+ * @param value the value of each sample
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new block, or NULL if it could not be created
+ */
 float_array_ptr sig_AudioBlock_newWithValue(
     struct sig_Allocator* allocator,
     struct sig_AudioSettings* audioSettings,
-    float value);
+    float value, struct sig_Status* status);
+
+/**
+ * @brief Allocates a block of silent samples.
+ *
+ * @param allocator the allocator to use
+ * @param audioSettings the audio settings, which contain the block size
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new block, or NULL if it could not be created
+ */
 float_array_ptr sig_AudioBlock_newSilent(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings);
+    struct sig_AudioSettings* audioSettings, struct sig_Status* status);
 void sig_AudioBlock_destroy(struct sig_Allocator* allocator,
     float_array_ptr self);
 
@@ -2712,14 +2791,44 @@ struct sig_DelayLine {
     size_t writeIdx;
 };
 
+/**
+ * @brief Allocates a silent delay line.
+ *
+ * @param allocator the allocator to use
+ * @param maxDelayLength the number of samples in the delay line
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new delay line, or NULL if it could not be created
+ */
 struct sig_DelayLine* sig_DelayLine_new(struct sig_Allocator* allocator,
-    size_t maxDelayLength);
+    size_t maxDelayLength, struct sig_Status* status);
 
+/**
+ * @brief Allocates a silent delay line with a length in seconds.
+ *
+ * @param allocator the allocator to use
+ * @param audioSettings the audio settings, which contain the sample rate
+ * @param maxDelaySecs the length of the delay line in seconds
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new delay line, or NULL if it could not be created
+ */
 struct sig_DelayLine* sig_DelayLine_newSeconds(struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings, float maxDelaySecs);
+    struct sig_AudioSettings* audioSettings, float maxDelaySecs,
+    struct sig_Status* status);
 
+/**
+ * @brief Allocates a delay line that uses an existing buffer.
+ *
+ * sig_DelayLine_destroy() also destroys the buffer.
+ *
+ * @param allocator the allocator to use
+ * @param buffer the delay line's samples, which are silenced. If the delay line
+ * could not be created, the caller must still destroy the buffer.
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new delay line, or NULL if it could not be created
+ */
 struct sig_DelayLine* sig_DelayLine_newWithTransferredBuffer(
-    struct sig_Allocator* allocator, struct sig_Buffer* buffer);
+    struct sig_Allocator* allocator, struct sig_Buffer* buffer,
+    struct sig_Status* status);
 
 void sig_DelayLine_init(struct sig_DelayLine* self);
 
@@ -3596,8 +3705,17 @@ struct sig_SignalListEvaluator {
     struct sig_List* signalList;
 };
 
+/**
+ * @brief Allocates an evaluator for a list of Signals.
+ *
+ * @param allocator the allocator to use
+ * @param signalList the Signals to evaluate, in order
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new evaluator, or NULL if it could not be created
+ */
 struct sig_SignalListEvaluator* sig_SignalListEvaluator_new(
-    struct sig_Allocator* allocator, struct sig_List* signalList);
+    struct sig_Allocator* allocator, struct sig_List* signalList,
+    struct sig_Status* status);
 
 void sig_SignalListEvaluator_init(
     struct sig_SignalListEvaluator* self, struct sig_List* signalList);
@@ -7373,7 +7491,7 @@ inline void sig_osc_FastLFSine_generate(struct sig_osc_FastLFSine* self) {
 
 inline void sig_Status_reportResult(
     struct sig_Status* status, enum sig_Result result) {
-    if (status != NULL) {
+    if (status != NULL && status->result <= SIG_RESULT_SUCCESS) {
         status->result = result;
     }
 }

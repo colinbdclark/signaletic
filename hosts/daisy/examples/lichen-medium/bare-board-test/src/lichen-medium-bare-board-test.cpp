@@ -121,12 +121,13 @@ int main(void) {
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     medium.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
+        &audioSettings, &status);
     buildSignalGraph(&allocator, context, &signals, &audioSettings, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     medium.Start(AudioCallback);
 

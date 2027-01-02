@@ -20,7 +20,7 @@ New code should match the style of the existing library. Where existing code doe
 - Use 32-bit `float` for samples. Use `double` in the audio path only when `float` cannot meet a specific quality requirement.
 - Store sample arrays as `float_array_ptr` and index them with `FLOAT_ARRAY(x)[i]`.
 - Allocate memory only in `_new` and setup functions, never in `_generate` or other processing functions.
-- Allocate memory only through a `struct sig_Allocator`. Use `sig_MALLOC(allocator, T)` for a single struct, `sig_samples_new(allocator, length)` for a sample array, and `sig_AudioBlock_new(allocator, audioSettings)` for one block of samples. For anything else, call `allocator->impl->malloc(allocator, size)` and `allocator->impl->free(allocator, obj)`.
+- Allocate memory only through a `struct sig_Allocator`. Use `sig_MALLOC(allocator, T)` for a single struct, `sig_samples_new(allocator, length, status)` for a sample array, and `sig_AudioBlock_new(allocator, audioSettings, status)` for one block of samples. For anything else, call `allocator->impl->malloc(allocator, size)` and `allocator->impl->free(allocator, obj)`.
 - Pass a `struct sig_Status*` as the last argument to any function that can fail.
 - Use Signaletic's helpers instead of standard library calls where a helper exists. For example, zero a buffer with `sig_fillWithSilence`, not `memset`.
 - Keep functions small, and build larger functions from helpers.

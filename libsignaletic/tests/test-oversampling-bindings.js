@@ -29,7 +29,7 @@ function samplesAt(pointer, length) {
 // Allocates a sample array that contains the given values, and returns a
 // pointer to it.
 function newSamples(values) {
-    const pointer = sig.samples_new(allocator, values.length);
+    const pointer = sig.samples_new(allocator, values.length, null);
     samplesAt(pointer, values.length).set(values);
 
     return pointer;
@@ -283,10 +283,10 @@ for (const name of CASCADE_NAMES) {
 }
 
 function newContext() {
-    const audioSettings = sig.AudioSettings_new(allocator);
+    const audioSettings = sig.AudioSettings_new(allocator, null);
     audioSettings.blockSize = BLOCK_SIZE;
 
-    return sig.SignalContext_new(allocator, audioSettings);
+    return sig.SignalContext_new(allocator, audioSettings, null);
 }
 
 test("SignalContext_newOversampled scales the audio settings", () => {
@@ -327,7 +327,7 @@ test("SignalContext_destroyOversampled frees the context's memory", () => {
     }
 
     // Twenty contexts and this buffer do not fit in the allocator's heap.
-    const buffer = sig.Buffer_new(smallAllocator, 10000);
+    const buffer = sig.Buffer_new(smallAllocator, 10000, status);
     assert.notEqual(buffer.samples, 0);
     sig.TLSFAllocator_destroy(smallAllocator);
 });
@@ -491,9 +491,9 @@ for (const {name} of BOUNDARY_SIGNALS) {
 test("samples_new allocates an array of the given length", () => {
     const smallAllocator = sig.TLSFAllocator_new(64 * 1024);
 
-    assert.notEqual(sig.samples_new(smallAllocator, 1000), 0);
+    assert.notEqual(sig.samples_new(smallAllocator, 1000, null), 0);
     // An array of this length does not fit in the allocator's heap.
-    assert.equal(sig.samples_new(smallAllocator, 100000), 0);
+    assert.equal(sig.samples_new(smallAllocator, 100000, null), 0);
     sig.TLSFAllocator_destroy(smallAllocator);
 });
 

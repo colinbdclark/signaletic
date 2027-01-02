@@ -33,7 +33,7 @@ function assertSuccess() {
 test("design_halfband_designStage designs an FIR table", () => {
     const type = Module.SIG_FILTER_HALFBAND_FIR;
     const workspace = sig.design_RemezWorkspace_new(allocator, status);
-    const taps = sig.samples_new(allocator, TABLE_CAPACITY);
+    const taps = sig.samples_new(allocator, TABLE_CAPACITY, null);
 
     const numTaps = sig.design_halfband_designStage(workspace, type, 0, 60,
         taps, TABLE_CAPACITY, status);
@@ -50,7 +50,7 @@ test("design_halfband_designStage designs an FIR table", () => {
 
 test("an Upsampler accepts a design created in JavaScript", () => {
     const design = sig.filter_OversamplingDesign_new(allocator, status);
-    const storage = sig.samples_new(allocator, TABLE_CAPACITY);
+    const storage = sig.samples_new(allocator, TABLE_CAPACITY, null);
 
     // An IIR design does not need a workspace.
     sig.design_oversamplingDesign(null, Module.SIG_FILTER_HALFBAND_IIR, 80,
@@ -69,8 +69,8 @@ test("design_solveLinearSystem solves a system", () => {
     // x + y = 3 and x - y = 1.
     const values = [1, 1, 3, 1, -1, 1];
     // A double occupies the space of two floats.
-    const augmented = sig.samples_new(allocator, 2 * values.length);
-    const solution = sig.samples_new(allocator, 4);
+    const augmented = sig.samples_new(allocator, 2 * values.length, null);
+    const solution = sig.samples_new(allocator, 4, null);
     // The allocator may not align its memory for a Float64Array.
     const memory = new DataView(Module.HEAPF32.buffer);
     values.forEach((value, i) =>
@@ -95,7 +95,7 @@ function assertNear(actual, expected) {
 
 test("the design functions return a stage's edge and response", () => {
     const design = sig.oversampling_fir60();
-    const taps = sig.samples_new(allocator, 1);
+    const taps = sig.samples_new(allocator, 1, null);
     Module.HEAPF32[taps / Float32Array.BYTES_PER_ELEMENT] = 0.5;
 
     assertNear(sig.design_passbandEdge(0), 1.308996939);
@@ -107,7 +107,7 @@ test("the design functions return a stage's edge and response", () => {
 
 test("design_remezOneBand finds the coefficients of a filter", () => {
     const workspace = sig.design_RemezWorkspace_new(allocator, status);
-    const coefficients = sig.samples_new(allocator, 2);
+    const coefficients = sig.samples_new(allocator, 2, null);
 
     sig.design_remezOneBand(workspace, 1, 2 * Math.PI / 3, coefficients,
         status);
@@ -118,7 +118,7 @@ test("design_remezOneBand finds the coefficients of a filter", () => {
 });
 
 test("design_ellipticHalfband calculates the coefficients of a filter", () => {
-    const coefficients = sig.samples_new(allocator, 12);
+    const coefficients = sig.samples_new(allocator, 12, null);
 
     sig.design_ellipticHalfband(6, 8 / 96, coefficients);
 

@@ -39,7 +39,7 @@ struct sig_Status status;
 
 void setUp(void) {
     allocator.impl->init(&allocator);
-    context = sig_SignalContext_new(&allocator, &audioSettings);
+    context = sig_SignalContext_new(&allocator, &audioSettings, NULL);
     sig_Status_init(&status);
 }
 
@@ -53,7 +53,8 @@ struct ImpulseResponse {
 struct ImpulseResponse response;
 
 void renderImpulseResponse(struct sig_dsp_Reverb* reverb, float duration) {
-    float_array_ptr impulse = sig_AudioBlock_new(&allocator, &audioSettings);
+    float_array_ptr impulse = sig_AudioBlock_new(&allocator, &audioSettings,
+        NULL);
     size_t numBlocks = (size_t) (duration * SAMPLERATE) / BLOCK_SIZE;
     reverb->inputs.source = impulse;
 
@@ -160,7 +161,7 @@ float pitchNear(float* output, float frequency) {
 }
 
 float_array_ptr newBlock(float value) {
-    return sig_AudioBlock_newWithValue(&allocator, &audioSettings, value);
+    return sig_AudioBlock_newWithValue(&allocator, &audioSettings, value, NULL);
 }
 
 struct sig_dsp_Reverb* newUnscaledReverbAndAssertSuccess(
@@ -1067,6 +1068,20 @@ void test_sig_dsp_ReverbControls_spec(void) {
         sig_dsp_ReverbControls_spec.name);
 }
 
+void test_sig_ReverbBuilder_addDelayLine_reportsFailedAllocation(void) {
+    struct sig_AllocatorHeap fullHeap = {.length = 0, .memory = NULL};
+    struct sig_Allocator fullAllocator = {
+        .impl = &sig_TLSFAllocatorImpl,
+        .heap = &fullHeap
+    };
+    struct sig_ReverbBuilder builder;
+    sig_ReverbBuilder_init(&builder, &allocator, &fullAllocator, context,
+        &status);
+
+    TEST_ASSERT_NULL(sig_ReverbBuilder_addDelayLine(&builder, 0.1f));
+    TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -1127,6 +1142,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_ReverbSelector_spec);
     RUN_TEST(test_sig_dsp_ReverbSelector_isSilentWithoutReverbs);
     RUN_TEST(test_sig_dsp_ReverbControls_spec);
+    RUN_TEST(test_sig_ReverbBuilder_addDelayLine_reportsFailedAllocation);
 
     return UNITY_END();
 }

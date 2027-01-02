@@ -115,7 +115,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     leftDelay = sig_dsp_Delay_new(&allocator, context);
     sig_List_append(&signals, leftDelay, status);
     leftDelay->delayLine = sig_DelayLine_newWithTransferredBuffer(&allocator,
-        &leftDelayLineBuffer);
+        &leftDelayLineBuffer, status);
     leftDelay->inputs.source = leftIn->outputs.main;
     leftDelay->inputs.delayTime = leftLFO->outputs.main;
 
@@ -143,7 +143,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     rightDelay = sig_dsp_Delay_new(&allocator, context);
     sig_List_append(&signals, rightDelay, status);
     rightDelay->delayLine = sig_DelayLine_newWithTransferredBuffer(&allocator,
-        &rightDelayLineBuffer);
+        &rightDelayLineBuffer, status);
     rightDelay->inputs.source = leftIn->outputs.main;
     rightDelay->inputs.delayTime = rightLFO->outputs.main;
 
@@ -174,11 +174,12 @@ int main(void) {
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+        &audioSettings, &status);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     buildSignalGraph(context, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     host.Start();
 

@@ -36,7 +36,7 @@ int main(int argc, char *argv[]) {
     allocator.impl->init(&allocator);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
+        &audioSettings, NULL);
     struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator, context);
     struct sig_dsp_ConstantValue* freq = sig_dsp_ConstantValue_new(&allocator,
         context, 440.0f);

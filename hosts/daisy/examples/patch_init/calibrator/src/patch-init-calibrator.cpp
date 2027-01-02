@@ -86,11 +86,12 @@ int main(void) {
     };
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+        &audioSettings, &status);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     buildGraph(context, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     host.Start();
 

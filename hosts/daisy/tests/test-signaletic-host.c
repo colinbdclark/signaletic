@@ -36,7 +36,7 @@ struct sig_host_HardwareInterface hardware;
 
 void setUp(void) {
     allocator.impl->init(&allocator);
-    context = sig_SignalContext_new(&allocator, &audioSettings);
+    context = sig_SignalContext_new(&allocator, &audioSettings, NULL);
     sig_Status_init(&status);
 
     float* controls[7] = {adcChannels, dacChannels, gateInputs, gpioOutputs,
@@ -308,7 +308,7 @@ void test_sig_host_outputsSkipMissingControls(void) {
     hardware.numDACChannels = 1;
     hardware.numGPIOOutputs = 1;
     float_array_ptr source = sig_AudioBlock_newWithValue(&allocator,
-        &audioSettings, 2.0f);
+        &audioSettings, 2.0f, NULL);
     struct sig_host_CVOut* cvOut = sig_host_CVOut_new(&allocator, context);
     cvOut->hardware = &hardware;
     cvOut->parameters.control = 1.0f;
@@ -364,7 +364,7 @@ void test_sig_host_AudioOut_passesThroughSource(void) {
     audioOut->hardware = &hardware;
     audioOut->parameters.scale = 0.5f;
     audioOut->inputs.source = sig_AudioBlock_newWithValue(&allocator,
-        &audioSettings, 0.5f);
+        &audioSettings, 0.5f, NULL);
 
     audioOut->signal.generate(audioOut);
     assertBlockContains(0.25f, audioOut->outputs.main);

@@ -165,7 +165,7 @@ struct sig_host_GateOut* led;
 // TODO: Refactor this into a library function.
 void buildWavetables(struct sig_Status* status) {
     lfoWavetables = sig_WavetableBank_new(&allocator,
-        sig_StandardWaveform_COUNT, WAVETABLE_SIZE);
+        sig_StandardWaveform_COUNT, WAVETABLE_SIZE, status);
 
     for (size_t i = 0; i < lfoWavetables->length; i++) {
         struct sig_Buffer* wavetable = lfoWavetables->waves[i];
@@ -440,11 +440,12 @@ int main(void) {
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+        &audioSettings, &status);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     buildSignalGraph(context, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     host.Start();
 

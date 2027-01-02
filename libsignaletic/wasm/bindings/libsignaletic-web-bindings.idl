@@ -1649,7 +1649,8 @@ interface Signaletic {
     float randf();
     void randf_seed(unsigned long seed);
 
-    sig_Random Random_new(sig_Allocator allocator, unsigned long seed);
+    sig_Random Random_new(sig_Allocator allocator, unsigned long seed,
+        sig_Status status);
     void Random_init(sig_Random random, unsigned long seed);
     void Random_seed(sig_Random random, unsigned long seed);
     unsigned long Random_nextU32(sig_Random random);
@@ -1841,7 +1842,7 @@ interface Signaletic {
     void TLSFAllocator_destroy(sig_Allocator allocator);
 
     sig_List List_new(sig_Allocator allocator,
-        unsigned long capacity);
+        unsigned long capacity, sig_Status status);
     void List_insert(sig_List list, unsigned long index, any item,
         sig_Status status);
     void List_append(sig_List list, any item, sig_Status status);
@@ -1849,11 +1850,13 @@ interface Signaletic {
     any List_remove(sig_List list, unsigned long index, sig_Status status);
     void List_destroy(sig_Allocator allocator, sig_List list);
 
-    sig_AudioSettings AudioSettings_new(sig_Allocator allocator);
+    sig_AudioSettings AudioSettings_new(sig_Allocator allocator,
+        sig_Status status);
     void AudioSettings_destroy(sig_Allocator allocator,
         sig_AudioSettings settings);
 
-    sig_SignalContext SignalContext_new(sig_Allocator allocator, sig_AudioSettings audioSettings);
+    sig_SignalContext SignalContext_new(sig_Allocator allocator,
+        sig_AudioSettings audioSettings, sig_Status status);
     void SignalContext_destroy(sig_Allocator allocator,
         sig_SignalContext context);
     sig_SignalContext SignalContext_newOversampled(sig_Allocator allocator,
@@ -1861,7 +1864,8 @@ interface Signaletic {
     void SignalContext_destroyOversampled(sig_Allocator allocator,
         sig_SignalContext context);
 
-    sig_Buffer Buffer_new(sig_Allocator allocator, unsigned long length);
+    sig_Buffer Buffer_new(sig_Allocator allocator, unsigned long length,
+        sig_Status status);
 
     // NOTE: sig_Buffer_fill() and sig_Buffer_fillWithWaveform()
     // are not bound because they take C function pointers,
@@ -1892,13 +1896,13 @@ interface Signaletic {
     void Buffer_destroy(sig_Allocator allocator, sig_Buffer buffer);
 
     sig_Buffer BufferView_new(sig_Allocator allocator, sig_Buffer buffer,
-        unsigned long startIdx, unsigned long length);
+        unsigned long startIdx, unsigned long length, sig_Status status);
     void BufferView_destroy(sig_Allocator allocator, sig_Buffer buffer);
 
     void WavetableBank_init(sig_WavetableBank wavetables, any waves,
         unsigned long numTables);
     sig_WavetableBank WavetableBank_new(sig_Allocator allocator,
-        unsigned long numTables, unsigned long tableLength);
+        unsigned long numTables, unsigned long tableLength, sig_Status status);
     float WavetableBank_readLinearAtPhase(sig_WavetableBank wavetables,
         float tableIdx, float phase);
     void WavetableBank_destroy(sig_Allocator allocator,
@@ -1928,21 +1932,24 @@ interface Signaletic {
     void AdditiveWavetableBank_destroy(sig_Allocator allocator,
         sig_AdditiveWavetableBank wavetables);
 
-    any samples_new(sig_Allocator allocator, unsigned long length);
+    any samples_new(sig_Allocator allocator, unsigned long length,
+        sig_Status status);
 
     any AudioBlock_new(sig_Allocator allocator,
-        sig_AudioSettings audioSettings);
+        sig_AudioSettings audioSettings, sig_Status status);
     any AudioBlock_newWithValue(sig_Allocator allocator,
-        sig_AudioSettings audioSettings, float value);
+        sig_AudioSettings audioSettings, float value, sig_Status status);
     any AudioBlock_newSilent(sig_Allocator allocator,
-        sig_AudioSettings audioSettings);
+        sig_AudioSettings audioSettings, sig_Status status);
     void AudioBlock_destroy(sig_Allocator allocator, any audioBlock);
 
     sig_DelayLine DelayLine_new(sig_Allocator allocator,
-        unsigned long maxDelayLength);
-    sig_DelayLine DelayLine_newSeconds(sig_Allocator allocator, sig_AudioSettings audioSettings, float maxDelaySecs);
+        unsigned long maxDelayLength, sig_Status status);
+    sig_DelayLine DelayLine_newSeconds(sig_Allocator allocator,
+        sig_AudioSettings audioSettings, float maxDelaySecs,
+        sig_Status status);
     sig_DelayLine DelayLine_newWithTransferredBuffer(sig_Allocator allocator,
-        sig_Buffer buffer);
+        sig_Buffer buffer, sig_Status status);
     void DelayLine_init(sig_DelayLine delayLine);
     float DelayLine_readAt(sig_DelayLine delayLine, unsigned long readPos);
     float DelayLine_linearReadAt(sig_DelayLine delayLine, float readPos);
@@ -2011,7 +2018,7 @@ interface Signaletic {
     void evaluateSignals(sig_List signalList);
 
     sig_SignalListEvaluator SignalListEvaluator_new(
-        sig_Allocator allocator, sig_List signalList);
+        sig_Allocator allocator, sig_List signalList, sig_Status status);
     void SignalListEvaluator_init(sig_SignalListEvaluator evaluator,
         sig_List signalList);
     void SignalListEvaluator_evaluate(sig_SignalEvaluator evaluator);

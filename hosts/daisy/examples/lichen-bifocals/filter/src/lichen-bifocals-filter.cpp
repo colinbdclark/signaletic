@@ -432,11 +432,12 @@ int main(void) {
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+        &audioSettings, &status);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     buildSignalGraph(context, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     host.Start();
 

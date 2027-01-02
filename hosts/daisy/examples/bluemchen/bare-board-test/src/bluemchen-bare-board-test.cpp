@@ -177,7 +177,7 @@ int main(void) {
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     board.Init(audioSettings.blockSize, audioSettings.sampleRate);
 
     // TODO: Move ADC initialization out of the Init function
@@ -192,8 +192,9 @@ int main(void) {
     board.adc.Start();
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
+        &audioSettings, &status);
     buildSignalGraph(&allocator, context, &signals, &audioSettings, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     sig::libdaisy::ADCChannelSpec knob1Spec = {
         .pin = adcPins[0],

@@ -21,8 +21,9 @@ before(async () => {
     });
     sig = new Module.Signaletic();
     allocator = sig.TLSFAllocator_new(HEAP_SIZE);
-    audioSettings = sig.AudioSettings_new(allocator);
-    context = sig.SignalContext_new(allocator, audioSettings);
+    status = sig.Status_new(allocator);
+    audioSettings = sig.AudioSettings_new(allocator, status);
+    context = sig.SignalContext_new(allocator, audioSettings, status);
 });
 
 beforeEach(() => {
@@ -37,11 +38,11 @@ function newSignalAndAssertSuccess(spec, struct) {
 }
 
 function newBlock(value) {
-    return sig.AudioBlock_newWithValue(allocator, audioSettings, value);
+    return sig.AudioBlock_newWithValue(allocator, audioSettings, value, status);
 }
 
 function newBuffer(samples) {
-    const buffer = sig.Buffer_new(allocator, samples.length);
+    const buffer = sig.Buffer_new(allocator, samples.length, status);
     Module.HEAPF32.set(samples,
         buffer.samples / Float32Array.BYTES_PER_ELEMENT);
 
@@ -68,7 +69,7 @@ function lastSample(block) {
 }
 
 function generate(signal) {
-    const signals = sig.List_new(allocator, 1);
+    const signals = sig.List_new(allocator, 1, status);
     sig.List_append(signals, signal, status);
     sig.evaluateSignals(signals);
 }
@@ -377,7 +378,7 @@ test("OnePoleHighPass is created from its specification", () => {
 test("DelayWrite is created from its specification", () => {
     const delayWrite = newSignalAndAssertSuccess(sig.dsp.DelayWrite_spec(),
         Module.sig_dsp_DelayWrite);
-    delayWrite.delayLine = sig.DelayLine_new(allocator, 4);
+    delayWrite.delayLine = sig.DelayLine_new(allocator, 4, status);
     delayWrite.inputs.source = newBlock(6);
 
     generate(delayWrite);
@@ -388,7 +389,7 @@ test("DelayWrite is created from its specification", () => {
 test("Comb is created from its specification", () => {
     const comb = newSignalAndAssertSuccess(sig.dsp.Comb_spec(),
         Module.sig_dsp_Comb);
-    comb.delayLine = sig.DelayLine_new(allocator, 4);
+    comb.delayLine = sig.DelayLine_new(allocator, 4, status);
     comb.inputs.source = newBlock(6);
     comb.inputs.delayTime = newBlock(2 / audioSettings.sampleRate);
 
@@ -421,10 +422,10 @@ function newWavetables(name) {
     }
 
     // The bank contains an array of pointers to its wavetables.
-    const waves = sig.samples_new(allocator, 1);
+    const waves = sig.samples_new(allocator, 1, status);
     new Uint32Array(Module.HEAPF32.buffer, waves, 1)[0] =
         Module.getPointer(wavetable);
-    const bank = sig.WavetableBank_new(allocator, 1, 1);
+    const bank = sig.WavetableBank_new(allocator, 1, 1, status);
     sig.WavetableBank_init(bank, waves, 1);
 
     return bank;

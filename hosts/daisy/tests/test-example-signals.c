@@ -27,13 +27,13 @@ struct sig_SignalContext* context;
 
 void setUp(void) {
     allocator.impl->init(&allocator);
-    context = sig_SignalContext_new(&allocator, &audioSettings);
+    context = sig_SignalContext_new(&allocator, &audioSettings, NULL);
 }
 
 void tearDown(void) {}
 
 float_array_ptr newBlock(float value) {
-    return sig_AudioBlock_newWithValue(&allocator, &audioSettings, value);
+    return sig_AudioBlock_newWithValue(&allocator, &audioSettings, value, NULL);
 }
 
 void generateAndAssertLastSample(float expected, size_t numBlocks,
@@ -77,7 +77,7 @@ void test_sig_dsp_MultiTapDelay(void) {
     struct sig_Buffer tapGains = {.length = 2, .samples = gains};
     struct sig_dsp_MultiTapDelay* delay = sig_dsp_MultiTapDelay_new(&allocator,
         context);
-    delay->delayLine = sig_DelayLine_new(&allocator, 256);
+    delay->delayLine = sig_DelayLine_new(&allocator, 256, NULL);
     delay->tapTimes = &tapTimes;
     delay->tapGains = &tapGains;
     delay->inputs.source = newBlock(1.0f);
@@ -110,7 +110,7 @@ void test_sig_dsp_BifocalsLadder_passesLowFrequencies(void) {
 }
 
 void test_sig_dsp_Looper_repeatsRecording(void) {
-    struct sig_Buffer* buffer = sig_Buffer_new(&allocator, 1024);
+    struct sig_Buffer* buffer = sig_Buffer_new(&allocator, 1024, NULL);
     struct sig_dsp_Looper* looper = sig_dsp_Looper_new(&allocator, context);
     sig_dsp_Looper_setBuffer(looper, buffer);
     looper->inputs.source = newBlock(0.5f);
@@ -192,6 +192,7 @@ const struct sig_spec_Signal* const exampleSpecs[] = {
 
 void test_exampleSpecs_areSilentByDefault(void) {
     struct sig_Status status;
+    sig_Status_init(&status);
 
     for (size_t i = 0; i < sizeof(exampleSpecs) / sizeof(exampleSpecs[0]);
         i++) {

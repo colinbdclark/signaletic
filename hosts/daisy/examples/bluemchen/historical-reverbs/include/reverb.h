@@ -352,7 +352,7 @@ struct sig_ReverbBinding {
  * @param allocator the allocator for the reverb and its Signals
  * @param delayLineAllocator the allocator for the delay lines
  * @param context the signal context
- * @param status the result. A later success doesn't replace an error.
+ * @param status the result.
  *  SIG_ERROR_EXCEEDS_CAPACITY if the reverb has too many Signals, delay lines,
  *  or combs. SIG_ERROR_NAME_NOT_FOUND if a binding's name isn't in the Signal's
  *  specification. SIG_ERROR_INVALID_ARGUMENT if a parameter is bound to an
@@ -361,15 +361,6 @@ struct sig_ReverbBinding {
 void sig_ReverbBuilder_init(struct sig_ReverbBuilder* self,
     struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
     struct sig_SignalContext* context, struct sig_Status* status);
-
-/**
- * @brief Reports a result, unless an error has already been reported.
- *
- * @param self the builder
- * @param result the result
- */
-void sig_ReverbBuilder_reportResult(struct sig_ReverbBuilder* self,
-    enum sig_Result result);
 
 /**
  * @brief Appends an item to one of the reverb's lists.
@@ -589,19 +580,9 @@ void sig_ReverbBuilder_init(struct sig_ReverbBuilder* self,
     self->status = status;
 }
 
-void sig_ReverbBuilder_reportResult(struct sig_ReverbBuilder* self,
-    enum sig_Result result) {
-    if (self->status->result <= SIG_RESULT_SUCCESS) {
-        sig_Status_reportResult(self->status, result);
-    }
-}
-
 void sig_ReverbBuilder_append(struct sig_ReverbBuilder* self,
     struct sig_List* list, void* item) {
-    struct sig_Status status;
-    sig_Status_init(&status);
-    sig_List_append(list, item, &status);
-    sig_ReverbBuilder_reportResult(self, status.result);
+    sig_List_append(list, item, self->status);
 }
 
 void sig_ReverbBuilder_bind(struct sig_ReverbBuilder* self, void* signal,
@@ -610,7 +591,7 @@ void sig_ReverbBuilder_bind(struct sig_ReverbBuilder* self, void* signal,
         ((struct sig_Signal*) signal)->spec;
     const struct sig_spec_Port* port = sig_spec_findInput(spec, binding->name);
     if (port == NULL) {
-        sig_ReverbBuilder_reportResult(self, SIG_ERROR_NAME_NOT_FOUND);
+        sig_Status_reportResult(self->status, SIG_ERROR_NAME_NOT_FOUND);
     } else if (port->rate == SIG_SPEC_PORT_RATE_AUDIO) {
         *sig_spec_blockAt(signal, port) = binding->source != NULL ?
             binding->source :
@@ -618,7 +599,7 @@ void sig_ReverbBuilder_bind(struct sig_ReverbBuilder* self, void* signal,
     } else if (binding->source == NULL) {
         *sig_spec_valueAt(signal, port) = binding->value;
     } else {
-        sig_ReverbBuilder_reportResult(self, SIG_ERROR_INVALID_ARGUMENT);
+        sig_Status_reportResult(self->status, SIG_ERROR_INVALID_ARGUMENT);
     }
 }
 
@@ -692,7 +673,7 @@ struct sig_DelayLine* sig_ReverbBuilder_addDelayLine(
     size_t length = (size_t) (delayTime * sampleRate) +
         (size_t) (sig_dsp_Reverb_MAX_SIZE * 0.5f) + 3;
     struct sig_DelayLine* delayLine = sig_DelayLine_new(
-        self->delayLineAllocator, length);
+        self->delayLineAllocator, length, self->status);
     sig_ReverbBuilder_append(self, &self->reverb->delayLines, delayLine);
 
     return delayLine;

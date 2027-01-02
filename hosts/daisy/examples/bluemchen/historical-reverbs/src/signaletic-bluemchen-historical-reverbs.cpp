@@ -295,7 +295,7 @@ int main(void) {
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     // Can't write to memory in SDRAM until after the board has
@@ -303,8 +303,9 @@ int main(void) {
     delayLineAllocator.impl->init(&delayLineAllocator);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
+        &audioSettings, &status);
     buildSignalGraph(context, &status);
+    sig::libdaisy::HaltOnError(&status);
     host.Start();
 
     while (1) {

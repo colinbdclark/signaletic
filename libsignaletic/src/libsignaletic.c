@@ -24,10 +24,15 @@ extern inline float sig_fastMod1f(float x);
 extern inline float sig_flooredfmodf(float numer, float denom);
 
 struct sig_Random* sig_Random_new(struct sig_Allocator* allocator,
-    uint32_t seed) {
-    struct sig_Random* self = sig_MALLOC(allocator,
-        struct sig_Random);
+    uint32_t seed, struct sig_Status* status) {
+    struct sig_Random* self = sig_MALLOC(allocator, struct sig_Random);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
     sig_Random_init(self, seed);
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -837,9 +842,10 @@ struct sig_AllocatorImpl sig_TLSFAllocatorImpl = {
 
 
 struct sig_Status* sig_Status_new(struct sig_Allocator* allocator) {
-    struct sig_Status* self = allocator->impl->malloc(allocator,
-        sizeof(struct sig_Status));
-    sig_Status_init(self);
+    struct sig_Status* self = sig_MALLOC(allocator, struct sig_Status);
+    if (self != NULL) {
+        sig_Status_init(self);
+    }
 
     return self;
 }
@@ -858,12 +864,23 @@ extern inline void sig_Status_reportResult(
 
 // TODO: Unit tests.
 struct sig_List* sig_List_new(struct sig_Allocator* allocator,
-    size_t capacity) {
-    struct sig_List* self = allocator->impl->malloc(allocator,
-        sizeof(struct sig_List));
-    void** items = allocator->impl->malloc(allocator,
+    size_t capacity, struct sig_Status* status) {
+    struct sig_List* self = sig_MALLOC(allocator, struct sig_List);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    void** items = (void**) allocator->impl->malloc(allocator,
         sizeof(void*) * capacity);
     sig_List_init(self, items, capacity);
+    if (items == NULL && capacity > 0) {
+        sig_List_destroy(allocator, self);
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -974,16 +991,18 @@ void sig_List_destroy(struct sig_Allocator* allocator,
 
 
 struct sig_AudioSettings* sig_AudioSettings_new(
-    struct sig_Allocator* allocator) {
-    struct sig_AudioSettings* settings =
-        (struct sig_AudioSettings*)allocator->impl->malloc(
-            allocator, sizeof(struct sig_AudioSettings));
+    struct sig_Allocator* allocator, struct sig_Status* status) {
+    struct sig_AudioSettings* self = sig_MALLOC(allocator,
+        struct sig_AudioSettings);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
 
-    settings->sampleRate = sig_DEFAULT_AUDIOSETTINGS.sampleRate;
-    settings->numChannels = sig_DEFAULT_AUDIOSETTINGS.numChannels;
-    settings->blockSize = sig_DEFAULT_AUDIOSETTINGS.blockSize;
+    *self = sig_DEFAULT_AUDIOSETTINGS;
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
-    return settings;
+    return self;
 }
 
 void sig_AudioSettings_destroy(struct sig_Allocator* allocator,
@@ -994,30 +1013,33 @@ void sig_AudioSettings_destroy(struct sig_Allocator* allocator,
 
 struct sig_SignalContext* sig_SignalContext_new(
     struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings) {
+    struct sig_AudioSettings* audioSettings, struct sig_Status* status) {
     struct sig_SignalContext* self = sig_MALLOC(allocator,
         struct sig_SignalContext);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
 
     self->audioSettings = audioSettings;
-
-    struct sig_Buffer* emptyBuffer = sig_Buffer_new(allocator, 0);
-    self->emptyBuffer = emptyBuffer;
-
-    struct sig_DelayLine* oneSampleDelayLine = sig_DelayLine_new(allocator, 1);
-    self->oneSampleDelayLine = oneSampleDelayLine;
-
-    struct sig_dsp_ConstantValue* silence = sig_dsp_ConstantValue_new(
-        allocator, self, 0.0f);
-    self->silence = silence;
-
-    struct sig_dsp_ConstantValue* unity = sig_dsp_ConstantValue_new(
-        allocator, self, 1.0f);
-    self->unity = unity;
-
+    self->emptyBuffer = sig_Buffer_new(allocator, 0, NULL);
+    self->oneSampleDelayLine = sig_DelayLine_new(allocator, 1, NULL);
+    self->silence = sig_dsp_ConstantValue_new(allocator, self, 0.0f);
+    self->unity = sig_dsp_ConstantValue_new(allocator, self, 1.0f);
     self->oscillatorFrequency = sig_dsp_ConstantValue_new(allocator, self,
         sig_DEFAULT_OSCILLATOR_FREQUENCY);
     self->filterFrequency = sig_dsp_ConstantValue_new(allocator, self,
         sig_DEFAULT_FILTER_FREQUENCY);
+
+    if (self->emptyBuffer == NULL || self->oneSampleDelayLine == NULL ||
+        self->silence == NULL || self->unity == NULL ||
+        self->oscillatorFrequency == NULL || self->filterFrequency == NULL) {
+        sig_SignalContext_destroy(allocator, self);
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -1044,33 +1066,39 @@ size_t sig_secondsToSamples(struct sig_AudioSettings* audioSettings,
 
 
 float_array_ptr sig_samples_new(struct sig_Allocator* allocator,
-    size_t length) {
-    return (float_array_ptr) allocator->impl->malloc(allocator,
+    size_t length, struct sig_Status* status) {
+    float_array_ptr self = (float_array_ptr) allocator->impl->malloc(allocator,
         sizeof(float) * length);
+    sig_Status_reportResult(status, self == NULL && length > 0 ?
+        SIG_ERROR_OUT_OF_MEMORY : SIG_RESULT_SUCCESS);
+
+    return self;
 }
 
 // TODO: Does an AudioBlock type need to be introduced?
 float_array_ptr sig_AudioBlock_new(
     struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings) {
-    return sig_samples_new(allocator, audioSettings->blockSize);
+    struct sig_AudioSettings* audioSettings, struct sig_Status* status) {
+    return sig_samples_new(allocator, audioSettings->blockSize, status);
 }
 
 float_array_ptr sig_AudioBlock_newWithValue(
     struct sig_Allocator* allocator,
     struct sig_AudioSettings* audioSettings,
-    float value) {
-    float_array_ptr block = sig_AudioBlock_new(allocator,
-        audioSettings);
-    sig_fillWithValue(block, audioSettings->blockSize, value);
+    float value, struct sig_Status* status) {
+    float_array_ptr block = sig_AudioBlock_new(allocator, audioSettings,
+        status);
+    if (block != NULL) {
+        sig_fillWithValue(block, audioSettings->blockSize, value);
+    }
 
     return block;
 }
 
 float_array_ptr sig_AudioBlock_newSilent(
     struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings) {
-    return sig_AudioBlock_newWithValue(allocator, audioSettings, 0.0f);
+    struct sig_AudioSettings* audioSettings, struct sig_Status* status) {
+    return sig_AudioBlock_newWithValue(allocator, audioSettings, 0.0f, status);
 }
 
 void sig_AudioBlock_destroy(struct sig_Allocator* allocator,
@@ -1079,11 +1107,19 @@ void sig_AudioBlock_destroy(struct sig_Allocator* allocator,
 }
 
 struct sig_Buffer* sig_Buffer_new(struct sig_Allocator* allocator,
-    size_t length) {
-    struct sig_Buffer* self = (struct sig_Buffer*)
-        allocator->impl->malloc(allocator, sizeof(struct sig_Buffer));
+    size_t length, struct sig_Status* status) {
+    struct sig_Buffer* self = sig_MALLOC(allocator, struct sig_Buffer);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
     self->length = length;
-    self->samples = sig_samples_new(allocator, length);
+    self->samples = sig_samples_new(allocator, length, status);
+    if (self->samples == NULL && length > 0) {
+        sig_Buffer_destroy(allocator, self);
+        return NULL;
+    }
 
     return self;
 }
@@ -1171,8 +1207,20 @@ struct sig_FFT* sig_FFT_new(struct sig_Allocator* allocator, size_t length,
     }
 
     struct sig_FFT* self = sig_MALLOC(allocator, struct sig_FFT);
-    sig_FFT_init(self, length, sig_samples_new(allocator, length / 2),
-        sig_samples_new(allocator, length / 2), status);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    self->cosines = sig_samples_new(allocator, length / 2, NULL);
+    self->sines = sig_samples_new(allocator, length / 2, NULL);
+    if (length > 1 && (self->cosines == NULL || self->sines == NULL)) {
+        sig_FFT_destroy(allocator, self);
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    sig_FFT_init(self, length, self->cosines, self->sines, status);
 
     return self;
 }
@@ -1260,6 +1308,10 @@ void sig_FFT_inverse(struct sig_FFT* self, float_array_ptr SIG_RESTRICT real,
 }
 
 void sig_FFT_destroy(struct sig_Allocator* allocator, struct sig_FFT* self) {
+    if (self == NULL) {
+        return;
+    }
+
     allocator->impl->free(allocator, self->cosines);
     allocator->impl->free(allocator, self->sines);
     allocator->impl->free(allocator, self);
@@ -1316,6 +1368,10 @@ void sig_Buffer_fillWithHarmonics(struct sig_Buffer* self,
 
 void sig_Buffer_destroy(struct sig_Allocator* allocator,
     struct sig_Buffer* self) {
+    if (self == NULL) {
+        return;
+    }
+
     allocator->impl->free(allocator, self->samples);
     allocator->impl->free(allocator, self);
 };
@@ -1323,18 +1379,22 @@ void sig_Buffer_destroy(struct sig_Allocator* allocator,
 
 struct sig_Buffer* sig_BufferView_new(
     struct sig_Allocator* allocator,
-    struct sig_Buffer* buffer, size_t startIdx, size_t length) {
-    struct sig_Buffer* self = sig_MALLOC(allocator, struct sig_Buffer);
-
-    // TODO: Need to signal an error rather than
-    // just returning a null pointer and a length of zero.
-    if (startIdx < 0 || length > (buffer->length - startIdx)) {
-        self->samples = NULL;
-        self->length = 0;
-    } else {
-        self->samples = FLOAT_ARRAY(buffer->samples) + startIdx;
-        self->length = length;
+    struct sig_Buffer* buffer, size_t startIdx, size_t length,
+    struct sig_Status* status) {
+    if (startIdx > buffer->length || length > buffer->length - startIdx) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return NULL;
     }
+
+    struct sig_Buffer* self = sig_MALLOC(allocator, struct sig_Buffer);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    self->samples = FLOAT_ARRAY(buffer->samples) + startIdx;
+    self->length = length;
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -1355,17 +1415,35 @@ void sig_WavetableBank_init(struct sig_WavetableBank* self,
 
 struct sig_WavetableBank* sig_WavetableBank_new(
     struct sig_Allocator* allocator,
-    size_t numTables, size_t tableLength) {
+    size_t numTables, size_t tableLength, struct sig_Status* status) {
     struct sig_WavetableBank* self = sig_MALLOC(allocator,
         struct sig_WavetableBank);
-    struct sig_Buffer** waves = (struct sig_Buffer**) allocator->impl->malloc(
-        allocator, sizeof(struct sig_Buffer*) * numTables);
-
-    for (size_t i = 0; i < numTables; i++) {
-        waves[i] = sig_Buffer_new(allocator, tableLength);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
     }
 
-    sig_WavetableBank_init(self, waves, numTables);
+    struct sig_Buffer** waves = (struct sig_Buffer**) allocator->impl->malloc(
+        allocator, sizeof(struct sig_Buffer*) * numTables);
+    sig_WavetableBank_init(self, waves, 0);
+    if (waves == NULL && numTables > 0) {
+        sig_WavetableBank_destroy(allocator, self);
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
+    for (size_t i = 0; i < numTables; i++) {
+        waves[i] = sig_Buffer_new(allocator, tableLength, status);
+        if (waves[i] == NULL) {
+            sig_WavetableBank_destroy(allocator, self);
+            return NULL;
+        }
+        // The length only includes tables that exist so that the bank can
+        // be destroyed at any point.
+        self->length = i + 1;
+    }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -1411,6 +1489,39 @@ void sig_AdditiveWavetableBank_init(struct sig_AdditiveWavetableBank* self,
     sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
+static bool sig_AdditiveWavetableBank_allocateMembers(
+    struct sig_Allocator* allocator, struct sig_AdditiveWavetableBank* self,
+    const struct sig_WaveformShape* shapes, size_t numShapes,
+    size_t numLevels, size_t tableLength) {
+    struct sig_WaveformShape* shapesCopy = (struct sig_WaveformShape*)
+        allocator->impl->malloc(allocator,
+            sizeof(struct sig_WaveformShape) * numShapes);
+    self->shapes = shapesCopy;
+    self->levels = (struct sig_WavetableBank**) allocator->impl->malloc(
+        allocator, sizeof(struct sig_WavetableBank*) * numLevels);
+    self->numLevels = 0;
+
+    if ((shapesCopy == NULL && numShapes > 0) ||
+        (self->levels == NULL && numLevels > 0)) {
+        return false;
+    }
+
+    for (size_t i = 0; i < numShapes; i++) {
+        shapesCopy[i] = shapes[i];
+    }
+
+    for (size_t level = 0; level < numLevels; level++) {
+        self->levels[level] = sig_WavetableBank_new(allocator, numShapes,
+            tableLength, NULL);
+        if (self->levels[level] == NULL) {
+            return false;
+        }
+        self->numLevels = level + 1;
+    }
+
+    return true;
+}
+
 struct sig_AdditiveWavetableBank* sig_AdditiveWavetableBank_new(
     struct sig_Allocator* allocator, const struct sig_WaveformShape* shapes,
     size_t numShapes, size_t numLevels, size_t tableLength,
@@ -1423,26 +1534,28 @@ struct sig_AdditiveWavetableBank* sig_AdditiveWavetableBank_new(
 
     struct sig_AdditiveWavetableBank* self = sig_MALLOC(allocator,
         struct sig_AdditiveWavetableBank);
-    struct sig_WaveformShape* shapesCopy = (struct sig_WaveformShape*)
-        allocator->impl->malloc(allocator,
-            sizeof(struct sig_WaveformShape) * numShapes);
-    for (size_t i = 0; i < numShapes; i++) {
-        shapesCopy[i] = shapes[i];
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
     }
 
-    struct sig_WavetableBank** levels = (struct sig_WavetableBank**)
-        allocator->impl->malloc(allocator,
-            sizeof(struct sig_WavetableBank*) * numLevels);
-    for (size_t level = 0; level < numLevels; level++) {
-        levels[level] = sig_WavetableBank_new(allocator, numShapes,
-            tableLength);
+    bool didAllocate = sig_AdditiveWavetableBank_allocateMembers(allocator,
+        self, shapes, numShapes, numLevels, tableLength);
+
+    // These are allocated last to avoid fragmentation because they are freed below.
+    struct sig_FFT* fft = sig_FFT_new(allocator, tableLength, NULL);
+    float_array_ptr imaginary = sig_samples_new(allocator, tableLength, NULL);
+
+    if (didAllocate && fft != NULL && imaginary != NULL) {
+        sig_AdditiveWavetableBank_init(self, self->shapes, numShapes,
+            self->levels, numLevels, tableLength, lowestFrequency,
+            maxHarmonicFrequency, taper, fft, imaginary, status);
+    } else {
+        sig_AdditiveWavetableBank_destroy(allocator, self);
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        self = NULL;
     }
 
-    struct sig_FFT* fft = sig_FFT_new(allocator, tableLength, status);
-    float_array_ptr imaginary = sig_samples_new(allocator, tableLength);
-    sig_AdditiveWavetableBank_init(self, shapesCopy, numShapes, levels,
-        numLevels, tableLength, lowestFrequency, maxHarmonicFrequency, taper,
-        fft, imaginary, status);
     allocator->impl->free(allocator, imaginary);
     sig_FFT_destroy(allocator, fft);
 
@@ -1499,28 +1612,44 @@ void sig_AdditiveWavetableBank_destroy(struct sig_Allocator* allocator,
 }
 
 struct sig_DelayLine* sig_DelayLine_new(struct sig_Allocator* allocator,
-    size_t maxDelayLength) {
-    struct sig_DelayLine* self = sig_MALLOC(allocator, struct sig_DelayLine);
-    self->buffer = sig_Buffer_new(allocator, maxDelayLength);
-    sig_DelayLine_init(self);
+    size_t maxDelayLength, struct sig_Status* status) {
+    struct sig_Buffer* buffer = sig_Buffer_new(allocator, maxDelayLength,
+        status);
+    if (buffer == NULL) {
+        return NULL;
+    }
+
+    struct sig_DelayLine* self = sig_DelayLine_newWithTransferredBuffer(
+        allocator, buffer, status);
+    if (self == NULL) {
+        sig_Buffer_destroy(allocator, buffer);
+    }
 
     return self;
 }
 
 struct sig_DelayLine* sig_DelayLine_newSeconds(
     struct sig_Allocator* allocator,
-    struct sig_AudioSettings* audioSettings, float maxDelaySecs) {
+    struct sig_AudioSettings* audioSettings, float maxDelaySecs,
+    struct sig_Status* status) {
     size_t maxDelayLength = (size_t) roundf(
         maxDelaySecs * audioSettings->sampleRate);
 
-    return sig_DelayLine_new(allocator, maxDelayLength);
+    return sig_DelayLine_new(allocator, maxDelayLength, status);
 }
 
 struct sig_DelayLine* sig_DelayLine_newWithTransferredBuffer(
-    struct sig_Allocator* allocator, struct sig_Buffer* buffer) {
+    struct sig_Allocator* allocator, struct sig_Buffer* buffer,
+    struct sig_Status* status) {
     struct sig_DelayLine* self = sig_MALLOC(allocator, struct sig_DelayLine);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
     self->buffer = buffer;
     sig_DelayLine_init(self);
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -1614,6 +1743,10 @@ extern inline float sig_DelayLine_cubicAllpass(
 
 void sig_DelayLine_destroy(struct sig_Allocator* allocator,
     struct sig_DelayLine* self) {
+    if (self == NULL) {
+        return;
+    }
+
     sig_Buffer_destroy(allocator, self->buffer);
     allocator->impl->free(allocator, self);
 }
@@ -1733,7 +1866,7 @@ static inline bool sig_filter_Upsampler_allocateBuffers(
 
     for (size_t i = 0; i < numStages; i++) {
         self->state[i] = sig_samples_new(allocator,
-            sig_filter_Upsampler_stateLength(self, i));
+            sig_filter_Upsampler_stateLength(self, i), NULL);
         if (self->state[i] == NULL) {
             return false;
         }
@@ -1743,7 +1876,7 @@ static inline bool sig_filter_Upsampler_allocateBuffers(
         }
 
         self->blocks[i] = sig_samples_new(allocator,
-            self->maxBlockSize << (i + 1));
+            self->maxBlockSize << (i + 1), NULL);
         if (self->blocks[i] == NULL) {
             return false;
         }
@@ -2024,7 +2157,7 @@ static inline bool sig_filter_Downsampler_allocateBuffers(
 
     for (size_t i = 0; i < numStages; i++) {
         self->state[i] = sig_samples_new(allocator,
-            sig_filter_Downsampler_stateLength(self, i));
+            sig_filter_Downsampler_stateLength(self, i), NULL);
         if (self->state[i] == NULL) {
             return false;
         }
@@ -2033,7 +2166,8 @@ static inline bool sig_filter_Downsampler_allocateBuffers(
             continue;
         }
 
-        self->blocks[i] = sig_samples_new(allocator, self->maxBlockSize << i);
+        self->blocks[i] = sig_samples_new(allocator, self->maxBlockSize << i,
+            NULL);
         if (self->blocks[i] == NULL) {
             return false;
         }
@@ -2235,7 +2369,7 @@ static inline bool sig_filter_Oversampler_allocateMembers(
         return false;
     }
 
-    self->block = sig_samples_new(allocator, maxBlockSize * factor);
+    self->block = sig_samples_new(allocator, maxBlockSize * factor, NULL);
 
     return self->block != NULL;
 }
@@ -2317,9 +2451,14 @@ struct sig_SignalContext* sig_SignalContext_newOversampled(
         (float) factor;
     audioSettings->numChannels = context->audioSettings->numChannels;
     audioSettings->blockSize = context->audioSettings->blockSize * factor;
-    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
-    return sig_SignalContext_new(allocator, audioSettings);
+    struct sig_SignalContext* self = sig_SignalContext_new(allocator,
+        audioSettings, status);
+    if (self == NULL) {
+        sig_AudioSettings_destroy(allocator, audioSettings);
+    }
+
+    return self;
 }
 
 void sig_SignalContext_destroyOversampled(struct sig_Allocator* allocator,
@@ -2384,10 +2523,8 @@ static void sig_spec_newOutputs(struct sig_Allocator* allocator,
         ((struct sig_Signal*) signal)->spec;
     for (size_t i = 0; i < spec->numOutputs; i++) {
         float_array_ptr block = sig_AudioBlock_new(allocator,
-            context->audioSettings);
+            context->audioSettings, status);
         if (block == NULL) {
-            sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
-
             return;
         }
 
@@ -2561,6 +2698,10 @@ void* sig_Signal_new(struct sig_Allocator* allocator,
 }
 
 void sig_Signal_destroy(struct sig_Allocator* allocator, void* signal) {
+    if (signal == NULL) {
+        return;
+    }
+
     const struct sig_spec_Signal* spec =
         ((struct sig_Signal*) signal)->spec;
 
@@ -2586,10 +2727,17 @@ extern inline void sig_evaluateSignals(
 }
 
 struct sig_SignalListEvaluator* sig_SignalListEvaluator_new(
-    struct sig_Allocator* allocator, struct sig_List* signalList) {
+    struct sig_Allocator* allocator, struct sig_List* signalList,
+    struct sig_Status* status) {
     struct sig_SignalListEvaluator* self = sig_MALLOC(allocator,
         struct sig_SignalListEvaluator);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
+
     sig_SignalListEvaluator_init(self, signalList);
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 
     return self;
 }
@@ -2693,6 +2841,10 @@ struct sig_dsp_ConstantValue* sig_dsp_ConstantValue_new(
     float value) {
     struct sig_dsp_ConstantValue* self = sig_Signal_new(allocator, context,
         &sig_dsp_ConstantValue_spec, NULL);
+    if (self == NULL) {
+        return NULL;
+    }
+
     self->parameters.value = value;
     sig_dsp_ConstantValue_generate(self);
 
@@ -5857,7 +6009,7 @@ struct sig_dsp_TwoOpFM* sig_dsp_TwoOpFM_new(
     struct sig_SignalContext* context) {
     struct sig_dsp_TwoOpFM* self = sig_Signal_new(allocator, context,
         &sig_dsp_TwoOpFM_spec, NULL);
-    self->sineTable = sig_Buffer_new(allocator, 8192);
+    self->sineTable = sig_Buffer_new(allocator, 8192, NULL);
     sig_Buffer_fillWithWaveform(self->sineTable, sig_waveform_sine,
         self->sineTable->length, 0.0f, 1.0f);
 

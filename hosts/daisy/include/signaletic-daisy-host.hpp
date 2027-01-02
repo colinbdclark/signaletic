@@ -748,6 +748,19 @@ class Encoder {
 void DaisyHostAudioCallback(daisy::AudioHandle::InputBuffer in,
     daisy::AudioHandle::OutputBuffer out, size_t size);
 
+/**
+ * @brief Halts the firmware if there was an error.
+ *
+ * Call this before starting audio so that the output will be remain silent.
+ *
+ * @param status the status to check
+ */
+inline void HaltOnError(const struct sig_Status* status) {
+    if (status->result > SIG_RESULT_SUCCESS) {
+        while (true) {}
+    }
+}
+
 template<typename T> class DaisyHost {
     public:
         T device;

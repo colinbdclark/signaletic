@@ -187,7 +187,8 @@ int main(void) {
     struct sig_Status status;
     sig_Status_init(&status);
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
+    sig::libdaisy::HaltOnError(&status);
     device.Init(&audioSettings);
     initMIDI();
     initSliderFilters();

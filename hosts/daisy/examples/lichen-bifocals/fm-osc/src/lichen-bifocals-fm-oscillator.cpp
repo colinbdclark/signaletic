@@ -245,7 +245,7 @@ struct sig_host_AudioOut* leftOut;
 struct sig_host_AudioOut* rightOut;
 
 void buildWavetables(struct sig_Status* status) {
-    sineTable = sig_Buffer_new(&allocator, WAVETABLE_LENGTH);
+    sineTable = sig_Buffer_new(&allocator, WAVETABLE_LENGTH, status);
     sig_Buffer_fillWithWaveform(sineTable, sig_waveform_sine,
         WAVETABLE_LENGTH, 0.0f, 1.0f);
 
@@ -621,14 +621,15 @@ int main(void) {
     sig_List_init(&signals, (void**) &listStorage, MAX_NUM_SIGNALS);
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
-        &audioSettings);
-    evaluator = sig_SignalListEvaluator_new(&allocator, &signals);
+        &audioSettings, &status);
+    evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     // The SDRAM is only available after the board has been initialized.
     wavetableAllocator.impl->init(&wavetableAllocator);
     buildWavetables(&status);
     buildSignalGraph(context, &status);
+    sig::libdaisy::HaltOnError(&status);
 
     host.Start();
 

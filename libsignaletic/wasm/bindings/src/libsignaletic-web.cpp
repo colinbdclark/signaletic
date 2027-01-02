@@ -1440,11 +1440,7 @@ public:
     Signaletic() {}
 
     struct sig_Status* Status_new(struct sig_Allocator* allocator) {
-        struct sig_Status* self = (struct sig_Status*) allocator->impl->malloc(
-            allocator, sizeof(struct sig_Status));
-        sig_Status_init(self);
-
-        return self;
+        return sig_Status_new(allocator);
     }
 
     void Status_init(struct sig_Status* status) {
@@ -1493,8 +1489,8 @@ public:
     }
 
     struct sig_Random* Random_new(struct sig_Allocator* allocator,
-        uint32_t seed) {
-        return sig_Random_new(allocator, seed);
+        uint32_t seed, struct sig_Status* status) {
+        return sig_Random_new(allocator, seed, status);
     }
 
     void Random_init(struct sig_Random* random, uint32_t seed) {
@@ -2030,8 +2026,8 @@ public:
     }
 
     struct sig_List* List_new(struct sig_Allocator* allocator,
-        size_t capacity) {
-        return sig_List_new(allocator, capacity);
+        size_t capacity, struct sig_Status* status) {
+        return sig_List_new(allocator, capacity, status);
     }
 
     void List_insert(struct sig_List* self, size_t index, void* item,
@@ -2060,8 +2056,8 @@ public:
 
 
     struct sig_AudioSettings* AudioSettings_new(
-        struct sig_Allocator* allocator) {
-        return sig_AudioSettings_new(allocator);
+        struct sig_Allocator* allocator, struct sig_Status* status) {
+        return sig_AudioSettings_new(allocator, status);
     }
 
     void AudioSettings_destroy(struct sig_Allocator* allocator,
@@ -2072,8 +2068,8 @@ public:
 
     struct sig_SignalContext* SignalContext_new(
         struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings) {
-        return sig_SignalContext_new(allocator, audioSettings);
+        struct sig_AudioSettings* audioSettings, struct sig_Status* status) {
+        return sig_SignalContext_new(allocator, audioSettings, status);
     }
 
     void SignalContext_destroy(struct sig_Allocator* allocator,
@@ -2095,8 +2091,8 @@ public:
 
 
     struct sig_Buffer* Buffer_new(struct sig_Allocator* allocator,
-        size_t length) {
-        return sig_Buffer_new(allocator, length);
+        size_t length, struct sig_Status* status) {
+        return sig_Buffer_new(allocator, length, status);
     }
 
     void Buffer_fillWithValue(struct sig_Buffer* buffer, float value) {
@@ -2169,8 +2165,8 @@ public:
 
     struct sig_Buffer* BufferView_new(
         struct sig_Allocator* allocator, struct sig_Buffer* buffer,
-        size_t startIdx, size_t length) {
-        return sig_BufferView_new(allocator, buffer, startIdx, length);
+        size_t startIdx, size_t length, struct sig_Status* status) {
+        return sig_BufferView_new(allocator, buffer, startIdx, length, status);
     }
 
     void BufferView_destroy(struct sig_Allocator* allocator,
@@ -2179,13 +2175,13 @@ public:
     }
 
     float_array_ptr samples_new(struct sig_Allocator* allocator,
-        size_t length) {
-        return sig_samples_new(allocator, length);
+        size_t length, struct sig_Status* status) {
+        return sig_samples_new(allocator, length, status);
     }
 
     float_array_ptr AudioBlock_new(struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings) {
-        return sig_AudioBlock_new(allocator, audioSettings);
+        struct sig_AudioSettings* audioSettings, struct sig_Status* status) {
+        return sig_AudioBlock_new(allocator, audioSettings, status);
     }
 
     void WavetableBank_init(struct sig_WavetableBank* wavetable, void* waves,
@@ -2195,8 +2191,9 @@ public:
     }
 
     sig_WavetableBank* WavetableBank_new(struct sig_Allocator* allocator,
-        unsigned long numTables, unsigned long tableLength) {
-        return sig_WavetableBank_new(allocator, numTables, tableLength);
+        unsigned long numTables, unsigned long tableLength,
+        struct sig_Status* status) {
+        return sig_WavetableBank_new(allocator, numTables, tableLength, status);
     }
 
     float WavetableBank_readLinearAtPhase(struct sig_WavetableBank* wavetable,
@@ -2265,14 +2262,14 @@ public:
     float_array_ptr AudioBlock_newWithValue(
         struct sig_Allocator* allocator,
         struct sig_AudioSettings* audioSettings,
-        float value) {
+        float value, struct sig_Status* status) {
             return sig_AudioBlock_newWithValue(allocator,
-                audioSettings, value);
+                audioSettings, value, status);
     }
 
     float_array_ptr AudioBlock_newSilent(struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings) {
-        return sig_AudioBlock_newSilent(allocator, audioSettings);
+        struct sig_AudioSettings* audioSettings, struct sig_Status* status) {
+        return sig_AudioBlock_newSilent(allocator, audioSettings, status);
     }
 
     void AudioBlock_destroy(struct sig_Allocator* allocator,
@@ -2281,18 +2278,22 @@ public:
     }
 
     struct sig_DelayLine* DelayLine_new(struct sig_Allocator* allocator,
-        size_t maxDelayLength) {
-        return sig_DelayLine_new(allocator, maxDelayLength);
+        size_t maxDelayLength, struct sig_Status* status) {
+        return sig_DelayLine_new(allocator, maxDelayLength, status);
     }
 
     struct sig_DelayLine* DelayLine_newSeconds(struct sig_Allocator* allocator,
-        struct sig_AudioSettings* audioSettings, float maxDelaySecs) {
-        return sig_DelayLine_newSeconds(allocator, audioSettings, maxDelaySecs);
+        struct sig_AudioSettings* audioSettings, float maxDelaySecs,
+        struct sig_Status* status) {
+        return sig_DelayLine_newSeconds(allocator, audioSettings, maxDelaySecs,
+            status);
     }
 
     struct sig_DelayLine* DelayLine_newWithTransferredBuffer(
-        struct sig_Allocator* allocator, struct sig_Buffer* buffer) {
-        return sig_DelayLine_newWithTransferredBuffer(allocator, buffer);
+        struct sig_Allocator* allocator, struct sig_Buffer* buffer,
+        struct sig_Status* status) {
+        return sig_DelayLine_newWithTransferredBuffer(allocator, buffer,
+            status);
     }
 
     void DelayLine_init(struct sig_DelayLine* self) {
@@ -2473,8 +2474,9 @@ public:
     }
 
     struct sig_SignalListEvaluator* SignalListEvaluator_new(
-        struct sig_Allocator* allocator, struct sig_List* signalList) {
-        return sig_SignalListEvaluator_new(allocator, signalList);
+        struct sig_Allocator* allocator, struct sig_List* signalList,
+        struct sig_Status* status) {
+        return sig_SignalListEvaluator_new(allocator, signalList, status);
     }
 
     void SignalListEvaluator_init(

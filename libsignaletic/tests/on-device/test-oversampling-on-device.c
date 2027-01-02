@@ -249,11 +249,12 @@ static void newLadderRegion(struct ladderChain* chain,
 static void newLadderChain(struct ladderChain* chain,
     const struct sig_filter_OversamplingDesign* design, size_t blockSize,
     float resonance) {
-    chain->audioSettings = sig_AudioSettings_new(&allocator);
+    chain->audioSettings = sig_AudioSettings_new(&allocator, NULL);
     chain->audioSettings->blockSize = blockSize;
-    chain->context = sig_SignalContext_new(&allocator, chain->audioSettings);
+    chain->context = sig_SignalContext_new(&allocator, chain->audioSettings,
+        NULL);
     chain->source = sig_AudioBlock_newSilent(&allocator,
-        chain->audioSettings);
+        chain->audioSettings, NULL);
     chain->region = NULL;
 
     if (design == NULL) {
@@ -267,9 +268,9 @@ static void newLadderChain(struct ladderChain* chain,
     struct sig_AudioSettings* ladderSettings =
         chain->ladder->signal.audioSettings;
     chain->frequency = sig_AudioBlock_newWithValue(&allocator,
-        ladderSettings, LADDER_FREQUENCY);
+        ladderSettings, LADDER_FREQUENCY, NULL);
     chain->resonance = sig_AudioBlock_newWithValue(&allocator,
-        ladderSettings, resonance);
+        ladderSettings, resonance, NULL);
     chain->ladder->inputs.frequency = chain->frequency;
     chain->ladder->inputs.resonance = chain->resonance;
 }
