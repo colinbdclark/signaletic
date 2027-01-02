@@ -806,19 +806,21 @@ extern inline void sig_osc_FastLFSine_setFrequencyFast(
 extern inline void sig_osc_FastLFSine_generate(struct sig_osc_FastLFSine* self);
 
 
-// TODO: Implement enough test coverage for sig_Allocator
-// to support a switch from TLSF to another memory allocator
-// implementation sometime in the future (gh-26).
 void sig_TLSFAllocator_init(struct sig_Allocator* allocator) {
-    tlsf_create_with_pool(allocator->heap->memory,
+    tlsf_t tlsf = tlsf_create_with_pool(allocator->heap->memory,
         allocator->heap->length);
+
+    if (tlsf == NULL) {
+        allocator->heap->length = 0;
+    }
 }
 
 void* sig_TLSFAllocator_malloc(struct sig_Allocator* allocator,
     size_t size) {
-    // TODO: TLSF will return a null pointer if we're out of memory.
-    // The Allocator API needs to be extended to always take a Status object
-    // for any operation that can fail.
+    if (allocator->heap->length == 0) {
+        return NULL;
+    }
+
     return tlsf_malloc(allocator->heap->memory, size);
 }
 

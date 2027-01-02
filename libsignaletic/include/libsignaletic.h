@@ -1836,18 +1836,31 @@ struct sig_AllocatorHeap {
 struct sig_Allocator;
 
 /**
- * Type definition for an Allocator init function.
+ * @brief Prepares an allocator's heap for use.
+ *
+ * Sets the heap's length to 0 if its memory cannot be used (e.g. when it is
+ * too small). Every attempt to allocate memory will then return NULL.
+ *
+ * @param allocator the allocator to initialize
  */
 typedef void (*sig_Allocator_init)(struct sig_Allocator* allocator);
 
 /**
- * Type definition for an Allocator malloc function.
+ * @brief Allocates memory from an allocator's heap.
+ *
+ * @param allocator the allocator to use
+ * @param size the size of the memory in bytes
+ * @return memory that is aligned for a pointer, or NULL if there is no free
+ * block that is large enough
  */
 typedef void* (*sig_Allocator_malloc)(struct sig_Allocator* allocator,
     size_t size);
 
 /**
- * Type definition for an Allocator free function.
+ * @brief Returns memory to an allocator's heap.
+ *
+ * @param allocator the allocator that allocated the memory
+ * @param obj the memory to free, or NULL to do nothing
  */
 typedef void (*sig_Allocator_free)(struct sig_Allocator* allocator,
     void* obj);

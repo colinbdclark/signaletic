@@ -10798,6 +10798,180 @@ void test_sig_Signal_reset_ignoresSignalWithoutState(void) {
     testAssertBlockContainsValueOnly(1.0f, gain->outputs.main);
 }
 
+#define TESTED_ALLOCATOR_IMPL sig_TLSFAllocatorImpl
+#define SMALL_HEAP_SIZE 16384
+#define SMALL_BLOCK_SIZE 1024
+#define MAX_SMALL_BLOCKS (SMALL_HEAP_SIZE / SMALL_BLOCK_SIZE)
+
+// An array of bytes might not be aligned strictly enough for an allocator's
+// heap, whereas an array of doubles is.
+double smallHeapMemory[SMALL_HEAP_SIZE / sizeof(double)];
+
+struct sig_AllocatorHeap smallHeap;
+
+struct sig_Allocator smallAllocator = {
+    .impl = &TESTED_ALLOCATOR_IMPL,
+    .heap = &smallHeap
+};
+
+void initSmallAllocator(void* memory, size_t length) {
+    smallHeap.memory = memory;
+    smallHeap.length = length;
+    smallAllocator.impl->init(&smallAllocator);
+}
+
+size_t allocateSmallBlocksUntilExhausted(void** blocks) {
+    size_t numBlocks = 0;
+    void* block = smallAllocator.impl->malloc(&smallAllocator,
+        SMALL_BLOCK_SIZE);
+
+    while (block != NULL) {
+        TEST_ASSERT_TRUE(numBlocks < MAX_SMALL_BLOCKS);
+        blocks[numBlocks] = block;
+        numBlocks++;
+        block = smallAllocator.impl->malloc(&smallAllocator, SMALL_BLOCK_SIZE);
+    }
+
+    return numBlocks;
+}
+
+void freeAndAssertMerges(size_t start, size_t step) {
+    void* blocks[MAX_SMALL_BLOCKS];
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+    size_t numBlocks = allocateSmallBlocksUntilExhausted(blocks);
+    TEST_ASSERT_TRUE(numBlocks >= 4);
+
+    for (size_t offset = 0; offset < step; offset++) {
+        for (size_t i = offset; i < numBlocks; i += step) {
+            smallAllocator.impl->free(&smallAllocator,
+                blocks[(start + i) % numBlocks]);
+        }
+    }
+
+    TEST_ASSERT_NOT_NULL(smallAllocator.impl->malloc(&smallAllocator,
+        numBlocks / 2 * SMALL_BLOCK_SIZE));
+}
+
+void test_sig_Allocator_malloc_alignsForPointers(void) {
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+
+    for (size_t size = 1; size <= 64; size++) {
+        void* block = smallAllocator.impl->malloc(&smallAllocator, size);
+        TEST_ASSERT_NOT_NULL(block);
+        TEST_ASSERT_EQUAL_size_t(0, (uintptr_t) block % sizeof(void*));
+    }
+}
+
+void test_sig_Allocator_malloc_blocksDoNotOverlap(void) {
+    size_t sizes[6] = {1, 200, 7, 1024, 64, 33};
+    uint8_t* blocks[6];
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+
+    for (size_t i = 0; i < 6; i++) {
+        blocks[i] = (uint8_t*) smallAllocator.impl->malloc(&smallAllocator,
+            sizes[i]);
+        TEST_ASSERT_NOT_NULL(blocks[i]);
+        memset(blocks[i], (int) i + 1, sizes[i]);
+    }
+
+    // Freeing a block must not change its neighbours.
+    smallAllocator.impl->free(&smallAllocator, blocks[2]);
+
+    for (size_t i = 0; i < 6; i++) {
+        if (i != 2) {
+            TEST_ASSERT_EACH_EQUAL_UINT8(i + 1, blocks[i], sizes[i]);
+        }
+    }
+}
+
+void test_sig_Allocator_free_allowsReuse(void) {
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+
+    for (size_t i = 0; i < 1000; i++) {
+        void* block = smallAllocator.impl->malloc(&smallAllocator,
+            SMALL_BLOCK_SIZE);
+        TEST_ASSERT_NOT_NULL(block);
+        smallAllocator.impl->free(&smallAllocator, block);
+    }
+}
+
+void test_sig_Allocator_free_mergesAdjacentBlocks(void) {
+    freeAndAssertMerges(0, 1);
+}
+
+void test_sig_Allocator_free_mergesBlocksFreedOutOfOrder(void) {
+    freeAndAssertMerges(3, 1);
+    freeAndAssertMerges(0, 2);
+    freeAndAssertMerges(1, 3);
+}
+
+void test_sig_Allocator_free_ignoresNULL(void) {
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+    smallAllocator.impl->free(&smallAllocator, NULL);
+    TEST_ASSERT_NOT_NULL(smallAllocator.impl->malloc(&smallAllocator,
+        SMALL_BLOCK_SIZE));
+}
+
+void test_sig_Allocator_malloc_exhausted(void) {
+    void* blocks[MAX_SMALL_BLOCKS];
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+    size_t numBlocks = allocateSmallBlocksUntilExhausted(blocks);
+    TEST_ASSERT_TRUE(numBlocks > 0);
+
+    smallAllocator.impl->free(&smallAllocator, blocks[numBlocks / 2]);
+    TEST_ASSERT_NOT_NULL(smallAllocator.impl->malloc(&smallAllocator,
+        SMALL_BLOCK_SIZE));
+}
+
+void test_sig_Allocator_malloc_largerThanHeap(void) {
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+
+    TEST_ASSERT_NULL(smallAllocator.impl->malloc(&smallAllocator,
+        SMALL_HEAP_SIZE));
+    TEST_ASSERT_NULL(smallAllocator.impl->malloc(&smallAllocator,
+        SIZE_MAX / 2));
+    TEST_ASSERT_NULL(smallAllocator.impl->malloc(&smallAllocator, SIZE_MAX));
+    TEST_ASSERT_NOT_NULL(smallAllocator.impl->malloc(&smallAllocator,
+        SMALL_BLOCK_SIZE));
+}
+
+void test_sig_Allocator_init_freesWholeHeap(void) {
+    void* blocks[MAX_SMALL_BLOCKS];
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+    size_t numBlocks = allocateSmallBlocksUntilExhausted(blocks);
+
+    initSmallAllocator(smallHeapMemory, SMALL_HEAP_SIZE);
+    TEST_ASSERT_EQUAL_size_t(numBlocks,
+        allocateSmallBlocksUntilExhausted(blocks));
+}
+
+void test_sig_Allocator_init_heapTooSmall(void) {
+    uint8_t* memory = (uint8_t*) smallHeapMemory;
+    size_t lengths[3] = {0, 8, 64};
+
+    for (size_t i = 0; i < 3; i++) {
+        memset(memory, 0xA5, SMALL_HEAP_SIZE);
+        initSmallAllocator(memory, lengths[i]);
+
+        TEST_ASSERT_EQUAL_size_t(0, smallHeap.length);
+        TEST_ASSERT_NULL(smallAllocator.impl->malloc(&smallAllocator, 1));
+        TEST_ASSERT_EACH_EQUAL_UINT8(0xA5, memory + lengths[i],
+            SMALL_HEAP_SIZE - lengths[i]);
+    }
+}
+
+void test_sig_TLSFAllocator_init_noRoomForBlocks(void) {
+    initSmallAllocator(smallHeapMemory, tlsf_size());
+    TEST_ASSERT_EQUAL_size_t(0, smallHeap.length);
+    TEST_ASSERT_NULL(smallAllocator.impl->malloc(&smallAllocator, 1));
+}
+
+void test_sig_TLSFAllocator_init_misalignedHeap(void) {
+    initSmallAllocator((uint8_t*) smallHeapMemory + 1, SMALL_HEAP_SIZE - 1);
+    TEST_ASSERT_EQUAL_size_t(0, smallHeap.length);
+    TEST_ASSERT_NULL(smallAllocator.impl->malloc(&smallAllocator, 1));
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -11294,6 +11468,18 @@ int main(void) {
     RUN_TEST(test_sig_Signal_init_rejectsUnsupportedDefaultOfAudioInput);
     RUN_TEST(test_sig_Signal_reset_returnsToInitialState);
     RUN_TEST(test_sig_Signal_reset_ignoresSignalWithoutState);
+    RUN_TEST(test_sig_Allocator_malloc_alignsForPointers);
+    RUN_TEST(test_sig_Allocator_malloc_blocksDoNotOverlap);
+    RUN_TEST(test_sig_Allocator_free_allowsReuse);
+    RUN_TEST(test_sig_Allocator_free_mergesAdjacentBlocks);
+    RUN_TEST(test_sig_Allocator_free_mergesBlocksFreedOutOfOrder);
+    RUN_TEST(test_sig_Allocator_free_ignoresNULL);
+    RUN_TEST(test_sig_Allocator_malloc_exhausted);
+    RUN_TEST(test_sig_Allocator_malloc_largerThanHeap);
+    RUN_TEST(test_sig_Allocator_init_freesWholeHeap);
+    RUN_TEST(test_sig_Allocator_init_heapTooSmall);
+    RUN_TEST(test_sig_TLSFAllocator_init_noRoomForBlocks);
+    RUN_TEST(test_sig_TLSFAllocator_init_misalignedHeap);
 
     return UNITY_END();
 }

@@ -72,6 +72,15 @@ tlsf_decl int tlsf_fls(unsigned int word)
 	return bit - 1;
 }
 
+#if defined (TLSF_64BIT)
+/* 64-bit tlsf_fls in one count, not two 32-bit halves. */
+#define TLSF_FLS_SIZET
+tlsf_decl int tlsf_fls_sizet(size_t size)
+{
+	return size ? 63 - __builtin_clzll(size) : tlsf_fls(0);
+}
+#endif
+
 #elif defined (_MSC_VER) && (_MSC_VER >= 1400) && (defined (_M_IX86) || defined (_M_X64))
 /* Microsoft Visual C++ support on x86/X64 architectures. */
 
@@ -175,7 +184,9 @@ tlsf_decl int tlsf_fls(unsigned int word)
 #endif
 
 /* Possibly 64-bit version of tlsf_fls. */
-#if defined (TLSF_64BIT)
+#if defined (TLSF_FLS_SIZET)
+/* (defined above, for the compiler) */
+#elif defined (TLSF_64BIT)
 tlsf_decl int tlsf_fls_sizet(size_t size)
 {
 	int high = (int)(size >> 32);
@@ -344,6 +355,10 @@ static const size_t block_size_max = tlsf_cast(size_t, 1) << FL_INDEX_MAX;
 /* The TLSF control structure. */
 typedef struct control_t
 {
+#if TLSF_USED_SIZE_SUPPORT
+	size_t allocated_size;
+#endif
+
 	/* Empty lists point at this block to indicate they are free. */
 	block_header_t block_null;
 
@@ -492,12 +507,13 @@ static void* align_ptr(const void* ptr, size_t align)
 static size_t adjust_request_size(size_t size, size_t align)
 {
 	size_t adjust = 0;
-	if (size)
+	/* (a size near SIZE_MAX would wrap to a small one when aligned) */
+	if (size && size < block_size_max)
 	{
 		const size_t aligned = align_up(size, align);
 
 		/* aligned sized must not exceed block_size_max or we'll go out of bounds on sl_bitmap */
-		if (aligned < block_size_max) 
+		if (aligned < block_size_max)
 		{
 			adjust = tlsf_max(aligned, block_size_min);
 		}
@@ -512,32 +528,28 @@ static size_t adjust_request_size(size_t size, size_t align)
 
 static void mapping_insert(size_t size, int* fli, int* sli)
 {
-	int fl, sl;
-	if (size < SMALL_BLOCK_SIZE)
-	{
-		/* Store small blocks in first list. */
-		fl = 0;
-		sl = tlsf_cast(int, size) / (SMALL_BLOCK_SIZE / SL_INDEX_COUNT);
-	}
-	else
-	{
-		fl = tlsf_fls_sizet(size);
-		sl = tlsf_cast(int, size >> (fl - SL_INDEX_COUNT_LOG2)) ^ (1 << SL_INDEX_COUNT_LOG2);
-		fl -= (FL_INDEX_SHIFT - 1);
-	}
-	*fli = fl;
-	*sli = sl;
+	/*
+	** Small blocks (under SMALL_BLOCK_SIZE) are stored in the first list,
+	** in linear classes as wide as those of the second list. Worked out
+	** without a branch on the size: allocation sizes either side of
+	** SMALL_BLOCK_SIZE make one mispredict often. fls of the size with
+	** SMALL_BLOCK_SIZE's bit set gives the second list's shift for small
+	** sizes and the size's own for the rest.
+	*/
+	const int fl = tlsf_fls_sizet(size | SMALL_BLOCK_SIZE);
+	*fli = fl - (FL_INDEX_SHIFT - 1) - (size < SMALL_BLOCK_SIZE);
+	*sli = tlsf_cast(int, size >> (fl - SL_INDEX_COUNT_LOG2)) & (SL_INDEX_COUNT - 1);
 }
 
 /* This version rounds up to the next block size (for allocations) */
 static void mapping_search(size_t size, int* fli, int* sli)
 {
-	if (size >= SMALL_BLOCK_SIZE)
-	{
-		const size_t round = (1 << (tlsf_fls_sizet(size) - SL_INDEX_COUNT_LOG2)) - 1;
-		size += round;
-	}
-	mapping_insert(size, fli, sli);
+	/*
+	** Small sizes are multiples of ALIGN_SIZE, the width of their classes,
+	** so rounding them up as well leaves them in the same class; no branch.
+	*/
+	const size_t round = (tlsf_cast(size_t, 1) << (tlsf_fls_sizet(size | SMALL_BLOCK_SIZE) - SL_INDEX_COUNT_LOG2)) - 1;
+	mapping_insert(size + round, fli, sli);
 }
 
 static block_header_t* search_suitable_block(control_t* control, int* fli, int* sli)
@@ -712,9 +724,21 @@ static void block_trim_free(control_t* control, block_header_t* block, size_t si
 	tlsf_assert(block_is_free(block) && "block must be free");
 	if (block_can_split(block, size))
 	{
-		block_header_t* remaining_block = block_split(block, size);
-		block_link_next(block);
-		block_set_prev_free(remaining_block);
+		/*
+		** Split as block_split does, but write the remainder's header once
+		** rather than in several dependent read-modify-writes. Its only
+		** caller marks this block used next, so the remainder is written
+		** as following a used block (prev-free clear, no back link). The
+		** block after it already has its prev-free bit set, as this block
+		** is free; only its back link moves.
+		*/
+		block_header_t* remaining_block =
+			offset_to_block(block_to_ptr(block), size - block_header_overhead);
+		remaining_block->size = (block_size(block) - (size + block_header_overhead))
+			| block_header_free_bit;
+		tlsf_assert(block_is_prev_free(block_next(remaining_block)) && "block after a free block must know it");
+		block_link_next(remaining_block);
+		block_set_size(block, size);
 		block_insert(control, remaining_block);
 	}
 }
@@ -758,9 +782,9 @@ static block_header_t* block_locate_free(control_t* control, size_t size)
 	if (size)
 	{
 		mapping_search(size, &fl, &sl);
-		
+
 		/*
-		** mapping_search can futz with the size, so for excessively large sizes it can sometimes wind up 
+		** mapping_search can futz with the size, so for excessively large sizes it can sometimes wind up
 		** with indices that are off the end of the block array.
 		** So, we protect against that here, since this is the only callsite of mapping_search.
 		** Note that we don't need to check sl, since it comes from a modulo operation that guarantees it's always in range.
@@ -788,6 +812,9 @@ static void* block_prepare_used(control_t* control, block_header_t* block, size_
 		tlsf_assert(size && "size must be non-zero");
 		block_trim_free(control, block, size);
 		block_mark_as_used(block);
+#if TLSF_USED_SIZE_SUPPORT
+		control->allocated_size += block_size(block) + block_header_overhead;
+#endif
 		p = block_to_ptr(block);
 	}
 	return p;
@@ -810,6 +837,10 @@ static void control_construct(control_t* control)
 			control->blocks[i][j] = &control->block_null;
 		}
 	}
+
+#if TLSF_USED_SIZE_SUPPORT
+	control->allocated_size = 0;
+#endif
 }
 
 /*
@@ -962,6 +993,14 @@ size_t tlsf_block_size_max(void)
 	return block_size_max;
 }
 
+#if TLSF_USED_SIZE_SUPPORT
+size_t tlsf_used_size(tlsf_t tlsf)
+{
+	control_t* control = tlsf_cast(control_t*, tlsf);
+	return control->allocated_size;
+}
+#endif
+
 /*
 ** Overhead of the TLSF structures in a given memory block passed to
 ** tlsf_add_pool, equal to the overhead of a free block and the
@@ -1023,7 +1062,7 @@ pool_t tlsf_add_pool(tlsf_t tlsf, void* mem, size_t bytes)
 	block_set_used(next);
 	block_set_prev_free(next);
 
-	return mem;
+	return tlsf_cast(pool_t, mem);
 }
 
 void tlsf_remove_pool(tlsf_t tlsf, pool_t pool)
@@ -1096,14 +1135,33 @@ tlsf_t tlsf_create(void* mem)
 
 tlsf_t tlsf_create_with_pool(void* mem, size_t bytes)
 {
-	tlsf_t tlsf = tlsf_create(mem);
-	tlsf_add_pool(tlsf, (char*)mem + tlsf_size(), bytes - tlsf_size());
+	tlsf_t tlsf;
+
+	if (bytes < tlsf_size())
+	{
+		return 0;
+	}
+	tlsf = tlsf_create(mem);
+	if (!tlsf_add_pool(tlsf, (char*)mem + tlsf_size(), bytes - tlsf_size()))
+	{
+		tlsf_destroy(tlsf);
+		tlsf = 0;
+	}
 	return tlsf;
 }
 
 void tlsf_destroy(tlsf_t tlsf)
 {
 	/* Nothing to do. */
+#if TLSF_USED_SIZE_SUPPORT
+	control_t* control = tlsf_cast(control_t*, tlsf);
+	if (control->allocated_size)
+	{
+		printf("tlsf_destroy: destroying pool with %d bytes still allocated\n",
+			(int)control->allocated_size);
+	}
+#endif
+
 	(void)tlsf;
 }
 
@@ -1186,6 +1244,9 @@ void tlsf_free(tlsf_t tlsf, void* ptr)
 		block_header_t* block = block_from_ptr(ptr);
 		tlsf_assert(!block_is_free(block) && "block already marked as free");
 		block_mark_as_free(block);
+#if TLSF_USED_SIZE_SUPPORT
+		control->allocated_size -= block_size(block) + block_header_overhead;
+#endif
 		block = block_merge_prev(control, block);
 		block = block_merge_next(control, block);
 		block_insert(control, block);
@@ -1247,6 +1308,10 @@ void* tlsf_realloc(tlsf_t tlsf, void* ptr, size_t size)
 		}
 		else
 		{
+#if TLSF_USED_SIZE_SUPPORT
+			control->allocated_size -= block_size(block) + block_header_overhead;
+#endif
+
 			/* Do we need to expand to the next block? */
 			if (adjust > cursize)
 			{
@@ -1256,6 +1321,9 @@ void* tlsf_realloc(tlsf_t tlsf, void* ptr, size_t size)
 
 			/* Trim the resulting block and return the original pointer. */
 			block_trim_used(control, block, adjust);
+#if TLSF_USED_SIZE_SUPPORT
+			control->allocated_size += block_size(block) + block_header_overhead;
+#endif
 			p = ptr;
 		}
 	}
