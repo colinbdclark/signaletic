@@ -253,8 +253,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
         MAX_DECAY);
 
     for (size_t i = 0; i < NUM_REVERBS; i++) {
-        reverbs[i] = reverbEntries[i].newReverb(&allocator,
-            &delayLineAllocator, context, status);
+        reverbs[i] = reverbEntries[i].newReverb(&allocator, context, status);
         reverbs[i]->inputs.size = size->outputs.main;
         reverbs[i]->inputs.decay = decay->outputs.main;
         reverbs[i]->inputs.sourceLevel = controls->outputs.smoothedOriginal;
@@ -307,12 +306,14 @@ int main(void) {
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
         &audioSettings, &status);
+    context->allocator = &delayLineAllocator;
     buildSignalGraph(context, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
     host.Start();
 
     while (1) {
-        sig_dsp_ReverbSelector_clearStale(selector);
+        sig_dsp_ReverbSelector_clearStale(selector, context);
         UpdateOled();
     }
 }

@@ -155,6 +155,14 @@ void sig_dsp_SampleHold_reset(void* signal, struct sig_SignalContext* context) {
 }
 ```
 
+### `_prepare` and `_release`
+
+When a signal needs memory whose size depends on runtime values, such as its parameters or the sample rate, it should be allocated in `prepare` and freed in `release`. An example of such a signal is `sig_dsp_Delay`.
+
+Because many embedded devices have multiple areas of memory that have different speeds and characteristics, Signals should not decide where memory is allocated. This ensures they can run across different devices and Host backends. Instead, a Signal's requirements for memory are described in a `struct sig_MemoryRequest`. Memory should be allocated using the allocator returned by `sig_SignalContext_chooseAllocator`. Ensure that this allocator is retained so that `_release` can free the memory with it.
+
+`sig_Signal_prepare` calls `_release` before `_prepare`, so that a Signal can be prepared more than once. `sig_Signal_destroy` also calls `_release`.
+
 ### `_generate`
 
 The `FLOAT_ARRAY` macro converts a `float_array_ptr` to a `float*`. Copy the block size, the parameters, and the object into local variables before the loop, and qualify the pointers to the blocks with `SIG_RESTRICT`. The compiler can then keep the values in registers, and doesn't have to reload them for every sample.
@@ -219,4 +227,10 @@ You can also assign the members of the struct:
 sampleHold->inputs.source = oscillator->outputs.main;
 sampleHold->inputs.trigger = clock->outputs.main;
 sampleHold->parameters.gain = 0.5f;
+```
+
+After connecting up Signals and setting their parameters, call `sig_prepareSignals` with the list of Signals before generating any audio:
+
+```c
+sig_prepareSignals(&signals, context, &status);
 ```

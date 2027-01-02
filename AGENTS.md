@@ -19,7 +19,7 @@ New code should match the style of the existing library. Where existing code doe
 - Use C99 fixed-width types such as `int16_t` and `int32_t` instead of platform-dependent types such as `short` and `long`.
 - Use 32-bit `float` for samples. Use `double` in the audio path only when `float` cannot meet a specific quality requirement.
 - Store sample arrays as `float_array_ptr` and index them with `FLOAT_ARRAY(x)[i]`.
-- Allocate memory only in `_new` and setup functions, never in `_generate` or other processing functions.
+- Allocate memory only in `_new`, `_prepare`, and setup functions, never in `_generate` or other processing functions.
 - Allocate memory only through a `struct sig_Allocator`. Use `sig_MALLOC(allocator, T)` for a single struct, `sig_samples_new(allocator, length, status)` for a sample array, and `sig_AudioBlock_new(allocator, audioSettings, status)` for one block of samples. For anything else, call `allocator->impl->malloc(allocator, size)` and `allocator->impl->free(allocator, obj)`.
 - Pass a `struct sig_Status*` as the last argument to any function that can fail.
 - Use Signaletic's helpers instead of standard library calls where a helper exists. For example, zero a buffer with `sig_fillWithSilence`, not `memset`.
@@ -31,7 +31,7 @@ Signaletic has three layers, and each layer has its own naming form:
 
 1. Stateless functions have lowerCamelCase names, such as `sig_filter_onepole`. They do not keep state or allocate memory.
 2. Stateful objects keep their state in a struct with an UpperCamelCase name. The caller allocates the struct. The object's `_init(self, ...)` function zeroes the state and stores configuration, and does not allocate memory. The object's processing functions update the state.
-3. Signals are structs named `sig_dsp_X`. A Signal's struct contains a `signal` member, an `outputs` member, an `inputs` member if the Signal reads other signals, and a `parameters` member if the Signal has scalar settings. Each Signal provides `_new`, `_generate`, and `_destroy` functions. A Signal that keeps state also provides a `_reset` function, which returns the state to its starting point without changing the Signal's connections, parameters, or resources. It also provides a specification named `sig_dsp_X_spec`, which describes its inputs, parameters, and outputs, and an entry in its library's vocabulary. [Developing a Signaletic Signal](docs/contributing/developing-a-signal.md) explains how to write them.
+3. Signals are structs named `sig_dsp_X`. A Signal's struct contains a `signal` member, an `outputs` member, an `inputs` member if the Signal reads other signals, and a `parameters` member if the Signal has scalar settings. Each Signal provides `_new`, `_generate`, and `_destroy` functions. A Signal that keeps state also provides a `_reset` function, which returns the state to its starting point without changing the Signal's connections, parameters, or resources. A Signal that needs memory whose size depends on its parameters or audio settings allocates it in a `_prepare` function, using the allocator returned by `sig_SignalContext_chooseAllocator`, and frees it in a `_release` function. Each Signal also provides a specification named `sig_dsp_X_spec`, which describes its inputs, parameters, and outputs, and an entry in its library's vocabulary. [Developing a Signaletic Signal](docs/contributing/developing-a-signal.md) explains how to write them.
 
 ### Inline functions
 

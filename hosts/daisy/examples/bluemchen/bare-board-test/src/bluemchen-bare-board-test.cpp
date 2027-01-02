@@ -194,6 +194,7 @@ int main(void) {
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
         &audioSettings, &status);
     buildSignalGraph(&allocator, context, &signals, &audioSettings, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
 
     sig::libdaisy::ADCChannelSpec knob1Spec = {

@@ -69,6 +69,7 @@ class SignaleticOscillator extends AudioWorkletProcessor {
         sig.List_append(this.signalList, this.carrier, status);
         sig.List_append(this.signalList, this.gainValue, status);
         sig.List_append(this.signalList, this.gain, status);
+        sig.prepareSignals(this.signalList, this.signalContext, status);
     }
 
     static get parameterDescriptors() {

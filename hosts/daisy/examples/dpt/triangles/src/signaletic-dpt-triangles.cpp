@@ -88,6 +88,7 @@ int main(void) {
     struct sig_SignalContext* context = sig_SignalContext_new(
         &allocator, &audioSettings, &status);
     buildSignalGraph(context, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
     host.Start();
 

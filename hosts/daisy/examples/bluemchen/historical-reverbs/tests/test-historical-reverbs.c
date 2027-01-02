@@ -166,8 +166,9 @@ float_array_ptr newBlock(float value) {
 
 struct sig_dsp_Reverb* newUnscaledReverbAndAssertSuccess(
     sig_dsp_Reverb_newFn newReverb) {
-    struct sig_dsp_Reverb* reverb = newReverb(&allocator, &allocator, context,
+    struct sig_dsp_Reverb* reverb = newReverb(&allocator, context,
         &status);
+    sig_Signal_prepare(reverb, context, &status);
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
     reverb->parameters.level = 1.0f;
 
@@ -193,8 +194,9 @@ float renderPitchIntervalOverThreeOctaves(sig_dsp_Reverb_newFn newReverb,
 
 float renderLowFrequencyLevel(sig_dsp_Reverb_newFn newReverb, float size,
     float decay) {
-    struct sig_dsp_Reverb* reverb = newReverb(&allocator, &allocator, context,
+    struct sig_dsp_Reverb* reverb = newReverb(&allocator, context,
         &status);
+    sig_Signal_prepare(reverb, context, &status);
     reverb->inputs.size = newBlock(size);
     reverb->inputs.decay = newBlock(decay);
     reverb->inputs.source = newBlock(0.0f);
@@ -253,7 +255,7 @@ void selectAndGenerate(struct sig_dsp_ReverbSelector* selector,
 }
 
 void initBuilder(struct sig_ReverbBuilder* builder) {
-    sig_ReverbBuilder_init(builder, &allocator, &allocator, context, &status);
+    sig_ReverbBuilder_init(builder, &allocator, context, &status);
 }
 
 void test_sig_ReverbBuilder_add_bindsByName(void) {
@@ -635,7 +637,7 @@ void test_sig_dsp_Reverb_level(void) {
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.1372f, echoAt(response.right, 0.06404f));
 }
 
-void test_sig_dsp_Reverb_clear(void) {
+void test_sig_dsp_Reverb_reset_silencesReverb(void) {
     sig_dsp_Reverb_newFn newReverbs[] = {
         sig_dsp_Schroeder1961Reverb_new, sig_dsp_Schroeder1962Reverb_new,
         sig_dsp_DodgeJerseReverb_new, sig_dsp_Chowning1972Reverb_new,
@@ -649,7 +651,7 @@ void test_sig_dsp_Reverb_clear(void) {
         renderImpulseResponse(reverb, 0.3f);
         reverb->inputs.source = newBlock(0.0f);
 
-        sig_dsp_Reverb_clear(reverb);
+        sig_dsp_Reverb_reset(reverb, context);
 
         // Every delay is shorter than this.
         for (size_t j = 0; j < SAMPLERATE / BLOCK_SIZE; j++) {
@@ -720,7 +722,7 @@ void test_sig_dsp_ReverbSelector_ignoresInvalidSelections(void) {
     selectAndGenerate(selector, 9.0f, 3);
     TEST_ASSERT_EACH_EQUAL_FLOAT(7.0f, selector->outputs.left, BLOCK_SIZE);
 
-    sig_dsp_ReverbSelector_clearStale(selector);
+    sig_dsp_ReverbSelector_clearStale(selector, context);
     selectAndGenerate(selector, -1.0f, 3);
     TEST_ASSERT_EACH_EQUAL_FLOAT(1.0f, selector->outputs.left, BLOCK_SIZE);
 }
@@ -733,24 +735,25 @@ void test_sig_dsp_ReverbSelector_waitsForReverbToClear(void) {
     selectAndGenerate(selector, 0.0f, 3);
     TEST_ASSERT_EACH_EQUAL_FLOAT(3.0f, selector->outputs.left, BLOCK_SIZE);
 
-    sig_dsp_ReverbSelector_clearStale(selector);
+    sig_dsp_ReverbSelector_clearStale(selector, context);
     selectAndGenerate(selector, 0.0f, 3);
     TEST_ASSERT_EACH_EQUAL_FLOAT(1.0f, selector->outputs.left, BLOCK_SIZE);
 }
 
 void test_sig_dsp_ReverbSelector_clearsPreviousSound(void) {
     struct sig_dsp_Reverb* reverbs[] = {
-        sig_dsp_DodgeJerseReverb_new(&allocator, &allocator, context, &status),
-        sig_dsp_Chowning1972Reverb_new(&allocator, &allocator, context, &status)
+        sig_dsp_DodgeJerseReverb_new(&allocator, context, &status),
+        sig_dsp_Chowning1972Reverb_new(&allocator, context, &status)
     };
     struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
         &allocator, context, reverbs, 2, NULL);
+    sig_Signal_prepare(selector, context, &status);
     selector->inputs.source = newBlock(1.0f);
     selectAndGenerate(selector, 0.0f, 1000);
     selector->inputs.source = newBlock(0.0f);
     selectAndGenerate(selector, 1.0f, 1000);
 
-    sig_dsp_ReverbSelector_clearStale(selector);
+    sig_dsp_ReverbSelector_clearStale(selector, context);
     selectAndGenerate(selector, 0.0f, 1000);
 
     TEST_ASSERT_EACH_EQUAL_FLOAT(0.0f, selector->outputs.left, BLOCK_SIZE);
@@ -775,7 +778,7 @@ void test_sig_dsp_ReverbSelector_evaluatesOnlySelectedReverb(void) {
     TEST_ASSERT_EQUAL(10, numEvaluations);
 
     // The fade back to the first reverb takes two blocks.
-    sig_dsp_ReverbSelector_clearStale(selector);
+    sig_dsp_ReverbSelector_clearStale(selector, context);
     selectAndGenerate(selector, 0.0f, 10);
     TEST_ASSERT_EQUAL(12, numEvaluations);
 }
@@ -934,11 +937,12 @@ void test_sig_dsp_ReverbControls_glidesToOriginal(void) {
 void test_sig_dsp_ReverbSelector_startsReverbWithoutClick(void) {
     struct sig_dsp_Reverb* reverbs[] = {
         sig_dsp_Reverb_new(&allocator, context, NULL),
-        sig_dsp_Chowning1972Reverb_new(&allocator, &allocator, context, &status)
+        sig_dsp_Chowning1972Reverb_new(&allocator, context, &status)
     };
     reverbs[0]->left = newBlock(0.0f);
     struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
         &allocator, context, reverbs, 2, NULL);
+    sig_Signal_prepare(selector, context, &status);
     selector->inputs.source = newBlock(1.0f);
 
     float previous = 0.0f;
@@ -1046,7 +1050,7 @@ void test_sig_dsp_ReverbSelector_isSilentWithoutReverbs(void) {
     connectValueAndAssertSuccess(1.0f, selector, "source");
 
     selector->signal.generate(selector);
-    sig_dsp_ReverbSelector_clearStale(selector);
+    sig_dsp_ReverbSelector_clearStale(selector, context);
 
     TEST_ASSERT_EACH_EQUAL_FLOAT(0.0f, selector->outputs.left, BLOCK_SIZE);
     TEST_ASSERT_EACH_EQUAL_FLOAT(0.0f, selector->outputs.right, BLOCK_SIZE);
@@ -1076,8 +1080,8 @@ void test_sig_ReverbBuilder_addDelayLine_reportsFailedAllocation(void) {
         .heap = &fullHeap
     };
     struct sig_ReverbBuilder builder;
-    sig_ReverbBuilder_init(&builder, &allocator, &fullAllocator, context,
-        &status);
+    sig_ReverbBuilder_init(&builder, &allocator, context, &status);
+    context->allocator = &fullAllocator;
 
     TEST_ASSERT_NULL(sig_ReverbBuilder_addDelayLine(&builder, 0.1f));
     TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
@@ -1090,8 +1094,7 @@ void test_sig_ReverbBuilder_addSignal_reportsFailedAllocation(void) {
         .heap = &fullHeap
     };
     struct sig_ReverbBuilder builder;
-    sig_ReverbBuilder_init(&builder, &allocator, &allocator, context,
-        &status);
+    sig_ReverbBuilder_init(&builder, &allocator, context, &status);
     builder.allocator = &fullAllocator;
 
     TEST_ASSERT_NULL(sig_ReverbBuilder_addSignal(&builder, &sig_dsp_Mul_spec,
@@ -1132,7 +1135,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_Moorer1979Reverb_decay);
     RUN_TEST(test_sig_dsp_Moorer1979Reverb_tracksOctaves);
     RUN_TEST(test_sig_dsp_Reverb_level);
-    RUN_TEST(test_sig_dsp_Reverb_clear);
+    RUN_TEST(test_sig_dsp_Reverb_reset_silencesReverb);
     RUN_TEST(test_sig_dsp_Reverb_reset_restartsReverb);
     RUN_TEST(test_sig_dsp_ReverbSelector_outputsFirstReverb);
     RUN_TEST(test_sig_dsp_ReverbSelector_crossfades);

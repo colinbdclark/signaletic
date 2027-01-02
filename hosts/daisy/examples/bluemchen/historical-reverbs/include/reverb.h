@@ -13,8 +13,7 @@ extern "C" {
 #define sig_dsp_Reverb_MAX_SIZE 10.0f
 #define sig_dsp_Reverb_MAX_GAIN 0.99f
 #define sig_dsp_Reverb_MAX_SIGNALS 48
-#define sig_dsp_Reverb_MAX_DELAY_LINES 10
-#define sig_dsp_Reverb_MAX_COMBS 6
+#define sig_dsp_Reverb_MAX_DELAY_LINES 1
 
 struct sig_dsp_Reverb_Inputs {
     /**
@@ -124,19 +123,19 @@ struct sig_dsp_Reverb {
     struct sig_List signals;
     void* signalStorage[sig_dsp_Reverb_MAX_SIGNALS];
 
+    /**
+     * @brief The delay lines that the reverb's Signals don't allocate.
+     */
     struct sig_List delayLines;
     void* delayLineStorage[sig_dsp_Reverb_MAX_DELAY_LINES];
-
-    struct sig_List combs;
-    void* combStorage[sig_dsp_Reverb_MAX_COMBS];
 };
 
 /**
  * @brief Creates a reverb.
  */
 typedef struct sig_dsp_Reverb* (*sig_dsp_Reverb_newFn)(
-    struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
-    struct sig_SignalContext* context, struct sig_Status* status);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief The specification of sig_dsp_Reverb.
@@ -155,7 +154,20 @@ struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
     struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
- * @brief Resets the state of a reverb.
+ * @brief Prepares the reverb's Signals.
+ *
+ * @param signal the reverb
+ * @param context the signal context
+ * @param status the result. See sig_Signal_prepare().
+ */
+void sig_dsp_Reverb_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
+ * @brief Resets the state of a reverb's Signals and delay lines.
+ *
+ * Don't call this from the audio callback because the delay lines take a long
+ * time to clear.
  *
  * @param signal the reverb
  * @param context the signal context
@@ -168,16 +180,6 @@ void sig_dsp_Reverb_reset(void* signal, struct sig_SignalContext* context);
  * @param signal the reverb
  */
 void sig_dsp_Reverb_generate(void* signal);
-
-/**
- * @brief Silences a reverb's delay lines and filters.
- *
- * Don't call this from the audio callback because the delay lines take a long
- * time to clear.
- *
- * @param self the reverb
- */
-void sig_dsp_Reverb_clear(struct sig_dsp_Reverb* self);
 
 static const struct sig_spec_Port sig_dsp_Reverb_inputs[] = {
     sig_spec_INPUT(sig_dsp_Reverb, source, 0.0f),
@@ -204,6 +206,7 @@ const struct sig_spec_Signal sig_dsp_Reverb_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Reverb_inputs),
     .outputs = sig_dsp_Reverb_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Reverb_outputs),
+    .prepare = sig_dsp_Reverb_prepare,
     .reset = sig_dsp_Reverb_reset,
     .generate = sig_dsp_Reverb_generate
 };
@@ -223,15 +226,29 @@ struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
         sig_dsp_Reverb_MAX_SIGNALS);
     sig_List_init(&self->delayLines, self->delayLineStorage,
         sig_dsp_Reverb_MAX_DELAY_LINES);
-    sig_List_init(&self->combs, self->combStorage, sig_dsp_Reverb_MAX_COMBS);
 
     return self;
 }
 
-void sig_dsp_Reverb_reset(void* signal, struct sig_SignalContext* context) {
-    (void) context;
+void sig_dsp_Reverb_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) signal;
-    sig_dsp_Reverb_clear(self);
+    sig_prepareSignals(&self->signals, context, status);
+}
+
+void sig_dsp_Reverb_reset(void* signal, struct sig_SignalContext* context) {
+    struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) signal;
+    for (size_t i = 0; i < self->signals.length; i++) {
+        sig_Signal_reset(self->signals.items[i], context);
+    }
+
+    for (size_t i = 0; i < self->delayLines.length; i++) {
+        struct sig_DelayLine* delayLine = (struct sig_DelayLine*)
+            self->delayLines.items[i];
+        sig_fillWithSilence(delayLine->buffer->samples,
+            delayLine->buffer->length);
+    }
+
     self->isStale = false;
 }
 
@@ -272,21 +289,6 @@ void sig_dsp_Reverb_generate(void* signal) {
     }
 }
 
-void sig_dsp_Reverb_clear(struct sig_dsp_Reverb* self) {
-    for (size_t i = 0; i < self->delayLines.length; i++) {
-        struct sig_DelayLine* delayLine = (struct sig_DelayLine*)
-            self->delayLines.items[i];
-        sig_fillWithSilence(delayLine->buffer->samples,
-            delayLine->buffer->length);
-    }
-
-    for (size_t i = 0; i < self->combs.length; i++) {
-        struct sig_dsp_Comb* comb = (struct sig_dsp_Comb*)
-            self->combs.items[i];
-        comb->previousSample = 0.0f;
-    }
-}
-
 /**
  * @brief Builds a reverb from component Signals.
  */
@@ -300,11 +302,6 @@ struct sig_ReverbBuilder {
      * @brief The allocator for the reverb and its Signals.
      */
     struct sig_Allocator* allocator;
-
-    /**
-     * @brief The allocator for the delay lines.
-     */
-    struct sig_Allocator* delayLineAllocator;
 
     /**
      * @brief The signal context.
@@ -351,17 +348,16 @@ struct sig_ReverbBinding {
  *
  * @param self the builder
  * @param allocator the allocator for the reverb and its Signals
- * @param delayLineAllocator the allocator for the delay lines
  * @param context the signal context
  * @param status the result.
- *  SIG_ERROR_EXCEEDS_CAPACITY if the reverb has too many Signals, delay lines,
- *  or combs. SIG_ERROR_NAME_NOT_FOUND if a binding's name isn't in the Signal's
+ *  SIG_ERROR_EXCEEDS_CAPACITY if the reverb has too many Signals or delay
+ *  lines. SIG_ERROR_NAME_NOT_FOUND if a binding's name isn't in the Signal's
  *  specification. SIG_ERROR_INVALID_ARGUMENT if a parameter is bound to an
  *  output.
  */
 void sig_ReverbBuilder_init(struct sig_ReverbBuilder* self,
-    struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
-    struct sig_SignalContext* context, struct sig_Status* status);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Appends an item to one of the reverb's lists.
@@ -462,6 +458,16 @@ float_array_ptr sig_ReverbBuilder_addScaleOffset(
  */
 float_array_ptr sig_ReverbBuilder_addDelayTime(struct sig_ReverbBuilder* self,
     float delayTime, float_array_ptr size);
+
+/**
+ * @brief Calculates the longest delay of a Signal at the maximum size.
+ *
+ * @param self the builder
+ * @param delayTime the original delay time in seconds
+ * @return the maximum delay time in seconds
+ */
+float sig_ReverbBuilder_maxDelayTime(struct sig_ReverbBuilder* self,
+    float delayTime);
 
 /**
  * @brief Adds a delay line.
@@ -572,11 +578,10 @@ float_array_ptr sig_ReverbBuilder_addDecayingComb(
     float_array_ptr size, float_array_ptr decayTime, float lpfCoefficient);
 
 void sig_ReverbBuilder_init(struct sig_ReverbBuilder* self,
-    struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
-    struct sig_SignalContext* context, struct sig_Status* status) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     self->reverb = sig_dsp_Reverb_new(allocator, context, status);
     self->allocator = allocator;
-    self->delayLineAllocator = delayLineAllocator;
     self->context = context;
     self->status = status;
 }
@@ -666,6 +671,14 @@ float_array_ptr sig_ReverbBuilder_addDelayTime(struct sig_ReverbBuilder* self,
         roundf(delayTime * sampleRate) / sampleRate, 0.0f);
 }
 
+float sig_ReverbBuilder_maxDelayTime(struct sig_ReverbBuilder* self,
+    float delayTime) {
+    // Rounding can lengthen a delay by up to half a sample at its original
+    // size.
+    return (delayTime + 0.5f / self->context->audioSettings->sampleRate) *
+        sig_dsp_Reverb_MAX_SIZE;
+}
+
 struct sig_DelayLine* sig_ReverbBuilder_addDelayLine(
     struct sig_ReverbBuilder* self, float delayTime) {
     float sampleRate = self->context->audioSettings->sampleRate;
@@ -673,8 +686,15 @@ struct sig_DelayLine* sig_ReverbBuilder_addDelayLine(
     // size, and interpolation reads two samples past the delay.
     size_t length = (size_t) (delayTime * sampleRate) +
         (size_t) (sig_dsp_Reverb_MAX_SIZE * 0.5f) + 3;
-    struct sig_DelayLine* delayLine = sig_DelayLine_new(
-        self->delayLineAllocator, length, self->status);
+    const struct sig_MemoryRequest request = {
+        .signal = &self->reverb->signal,
+        .name = "delayLines",
+        .size = sig_DelayLine_size(length)
+    };
+    struct sig_Allocator* allocator = sig_SignalContext_chooseAllocator(
+        self->context, &request, self->status);
+    struct sig_DelayLine* delayLine = allocator == NULL ? NULL :
+        sig_DelayLine_new(allocator, length, self->status);
     sig_ReverbBuilder_append(self, &self->reverb->delayLines, delayLine);
 
     return delayLine;
@@ -684,15 +704,12 @@ float_array_ptr sig_ReverbBuilder_addDelay(struct sig_ReverbBuilder* self,
     float_array_ptr source, float delayTime, float_array_ptr size) {
     const struct sig_ReverbBinding bindings[] = {
         {"source", source},
-        {"delayTime", sig_ReverbBuilder_addDelayTime(self, delayTime, size)}
+        {"delayTime", sig_ReverbBuilder_addDelayTime(self, delayTime, size)},
+        {"maxDelayTime", NULL, sig_ReverbBuilder_maxDelayTime(self, delayTime)}
     };
-    struct sig_dsp_Delay* delay = (struct sig_dsp_Delay*)
-        sig_ReverbBuilder_addSignal(self, &sig_dsp_Delay_spec, bindings,
-            sig_NUM_BINDINGS(bindings));
-    delay->delayLine = sig_ReverbBuilder_addDelayLine(self,
-        delayTime * sig_dsp_Reverb_MAX_SIZE);
 
-    return delay->outputs.main;
+    return sig_ReverbBuilder_add(self, &sig_dsp_Delay_spec, bindings,
+        sig_NUM_BINDINGS(bindings));
 }
 
 float_array_ptr sig_ReverbBuilder_addFeedbackGain(
@@ -740,15 +757,12 @@ float_array_ptr sig_ReverbBuilder_addAllpass(struct sig_ReverbBuilder* self,
     const struct sig_ReverbBinding bindings[] = {
         {"source", source},
         {"delayTime", sig_ReverbBuilder_addDelayTime(self, delayTime, size)},
-        {"g", gain}
+        {"g", gain},
+        {"maxDelayTime", NULL, sig_ReverbBuilder_maxDelayTime(self, delayTime)}
     };
-    struct sig_dsp_Allpass* allpass = (struct sig_dsp_Allpass*)
-        sig_ReverbBuilder_addSignal(self, &sig_dsp_Allpass_spec, bindings,
-            sig_NUM_BINDINGS(bindings));
-    allpass->delayLine = sig_ReverbBuilder_addDelayLine(self,
-        delayTime * sig_dsp_Reverb_MAX_SIZE);
 
-    return allpass->outputs.main;
+    return sig_ReverbBuilder_add(self, &sig_dsp_Allpass_spec, bindings,
+        sig_NUM_BINDINGS(bindings));
 }
 
 float_array_ptr sig_ReverbBuilder_addComb(struct sig_ReverbBuilder* self,
@@ -765,16 +779,13 @@ float_array_ptr sig_ReverbBuilder_addComb(struct sig_ReverbBuilder* self,
         {"source", source},
         {"delayTime", combDelayTime},
         {"feedbackGain", gain},
-        {"lpfCoefficient", NULL, lpfCoefficient}
+        {"lpfCoefficient", NULL, lpfCoefficient},
+        {"maxDelayTime", NULL, sig_ReverbBuilder_maxDelayTime(self,
+            delayTime + lpfDelayTime)}
     };
-    struct sig_dsp_Comb* comb = (struct sig_dsp_Comb*)
-        sig_ReverbBuilder_addSignal(self, &sig_dsp_Comb_spec, bindings,
-            sig_NUM_BINDINGS(bindings));
-    comb->delayLine = sig_ReverbBuilder_addDelayLine(self,
-        (delayTime + lpfDelayTime) * sig_dsp_Reverb_MAX_SIZE);
-    sig_ReverbBuilder_append(self, &self->reverb->combs, comb);
 
-    return comb->outputs.main;
+    return sig_ReverbBuilder_add(self, &sig_dsp_Comb_spec, bindings,
+        sig_NUM_BINDINGS(bindings));
 }
 
 float_array_ptr sig_ReverbBuilder_addDecayingComb(

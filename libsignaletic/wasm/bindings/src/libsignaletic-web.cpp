@@ -1192,6 +1192,15 @@ public:
         return sig_dsp_Delay_new(allocator, context, status);
     }
 
+    void Delay_prepare(void* signal, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        sig_dsp_Delay_prepare(signal, context, status);
+    }
+
+    void Delay_release(void* signal) {
+        sig_dsp_Delay_release(signal);
+    }
+
     void Delay_reset(struct sig_dsp_Delay* self,
         struct sig_SignalContext* context) {
         sig_dsp_Delay_reset(self, context);
@@ -1269,6 +1278,15 @@ public:
         return sig_dsp_Comb_new(allocator, context, status);
     }
 
+    void Comb_prepare(void* signal, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        sig_dsp_Comb_prepare(signal, context, status);
+    }
+
+    void Comb_release(void* signal) {
+        sig_dsp_Comb_release(signal);
+    }
+
     void Comb_reset(struct sig_dsp_Comb* self,
         struct sig_SignalContext* context) {
         sig_dsp_Comb_reset(self, context);
@@ -1293,6 +1311,15 @@ public:
         return sig_dsp_Allpass_new(allocator, context, status);
     }
 
+    void Allpass_prepare(void* signal, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        sig_dsp_Allpass_prepare(signal, context, status);
+    }
+
+    void Allpass_release(void* signal) {
+        sig_dsp_Allpass_release(signal);
+    }
+
     void Allpass_reset(struct sig_dsp_Allpass* self,
         struct sig_SignalContext* context) {
         sig_dsp_Allpass_reset(self, context);
@@ -1315,6 +1342,15 @@ public:
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context, struct sig_Status* status) {
         return sig_dsp_Chorus_new(allocator, context, status);
+    }
+
+    void Chorus_prepare(void* signal, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        sig_dsp_Chorus_prepare(signal, context, status);
+    }
+
+    void Chorus_release(void* signal) {
+        sig_dsp_Chorus_release(signal);
     }
 
     void Chorus_reset(struct sig_dsp_Chorus* self,
@@ -2088,6 +2124,12 @@ public:
         sig_SignalContext_destroy(allocator, self);
     }
 
+    struct sig_Allocator* SignalContext_chooseAllocator(
+        struct sig_SignalContext* context,
+        const struct sig_MemoryRequest* request, struct sig_Status* status) {
+        return sig_SignalContext_chooseAllocator(context, request, status);
+    }
+
     struct sig_SignalContext* SignalContext_newOversampled(
         struct sig_Allocator* allocator, struct sig_SignalContext* context,
         uint8_t factor, struct sig_Status* status) {
@@ -2288,6 +2330,10 @@ public:
         return sig_AudioBlock_destroy(allocator, self);
     }
 
+    size_t DelayLine_size(size_t maxDelayLength) {
+        return sig_DelayLine_size(maxDelayLength);
+    }
+
     struct sig_DelayLine* DelayLine_new(struct sig_Allocator* allocator,
         size_t maxDelayLength, struct sig_Status* status) {
         return sig_DelayLine_new(allocator, maxDelayLength, status);
@@ -2451,6 +2497,11 @@ public:
         sig_Signal_reset(signal, context);
     }
 
+    void Signal_prepare(void* signal, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        sig_Signal_prepare(signal, context, status);
+    }
+
     void Signal_setDefaults(void* signal, struct sig_SignalContext* context,
         struct sig_Status* status) {
         sig_Signal_setDefaults(signal, context, status);
@@ -2482,6 +2533,11 @@ public:
 
     void evaluateSignals(struct sig_List* signalList) {
         return sig_evaluateSignals(signalList);
+    }
+
+    void prepareSignals(struct sig_List* signalList,
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        sig_prepareSignals(signalList, context, status);
     }
 
     struct sig_SignalListEvaluator* SignalListEvaluator_new(

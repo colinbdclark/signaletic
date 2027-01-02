@@ -633,6 +633,7 @@ int main(void) {
     wavetableAllocator.impl->init(&wavetableAllocator);
     buildWavetables(&status);
     buildSignalGraph(context, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
 
     host.Start();

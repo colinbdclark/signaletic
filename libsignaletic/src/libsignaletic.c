@@ -1021,6 +1021,9 @@ struct sig_SignalContext* sig_SignalContext_new(
         return NULL;
     }
 
+    self->allocator = allocator;
+    self->chooseAllocator = NULL;
+    self->hostData = NULL;
     self->audioSettings = audioSettings;
     self->emptyBuffer = sig_Buffer_new(allocator, 0, status);
     self->oneSampleDelayLine = sig_DelayLine_new(allocator, 1, status);
@@ -1606,6 +1609,11 @@ void sig_AdditiveWavetableBank_destroy(struct sig_Allocator* allocator,
     allocator->impl->free(allocator, (void*) self->shapes);
     self->shapes = NULL;
     allocator->impl->free(allocator, self);
+}
+
+size_t sig_DelayLine_size(size_t maxDelayLength) {
+    return sizeof(struct sig_DelayLine) + sizeof(struct sig_Buffer) +
+        maxDelayLength * sizeof(float);
 }
 
 struct sig_DelayLine* sig_DelayLine_new(struct sig_Allocator* allocator,
@@ -2429,6 +2437,21 @@ void sig_filter_Oversampler_destroy(struct sig_Allocator* allocator,
     allocator->impl->free(allocator, self);
 }
 
+struct sig_Allocator* sig_SignalContext_chooseAllocator(
+    struct sig_SignalContext* self, const struct sig_MemoryRequest* request,
+    struct sig_Status* status) {
+    struct sig_Allocator* allocator = self->allocator;
+    if (self->chooseAllocator != NULL) {
+        allocator = self->chooseAllocator(self->hostData, request);
+    }
+
+    if (allocator == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+    }
+
+    return allocator;
+}
+
 struct sig_SignalContext* sig_SignalContext_newOversampled(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     uint8_t factor, struct sig_Status* status) {
@@ -2453,7 +2476,12 @@ struct sig_SignalContext* sig_SignalContext_newOversampled(
         audioSettings, status);
     if (self == NULL) {
         sig_AudioSettings_destroy(allocator, audioSettings);
+        return NULL;
     }
+
+    self->allocator = context->allocator;
+    self->chooseAllocator = context->chooseAllocator;
+    self->hostData = context->hostData;
 
     return self;
 }
@@ -2566,6 +2594,32 @@ void sig_Signal_reset(void* signal, struct sig_SignalContext* context) {
     if (spec->reset != NULL) {
         spec->reset(signal, context);
     }
+}
+
+static void sig_Signal_release(void* signal) {
+    const struct sig_spec_Signal* spec =
+        ((struct sig_Signal*) signal)->spec;
+    if (spec->release != NULL) {
+        spec->release(signal);
+    }
+}
+
+void sig_Signal_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status) {
+    if (signal == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return;
+    }
+
+    const struct sig_spec_Signal* spec =
+        ((struct sig_Signal*) signal)->spec;
+    if (spec->prepare != NULL) {
+        sig_Signal_release(signal);
+        spec->prepare(signal, context, status);
+        sig_Signal_reset(signal, context);
+    }
+
+    sig_Status_reportResult(status, SIG_RESULT_SUCCESS);
 }
 
 void sig_Signal_setDefaults(void* signal, struct sig_SignalContext* context,
@@ -2709,6 +2763,7 @@ void sig_Signal_destroy(struct sig_Allocator* allocator, void* signal) {
         }
     }
 
+    sig_Signal_release(signal);
     allocator->impl->free(allocator, signal);
 }
 
@@ -2720,6 +2775,13 @@ extern inline void sig_evaluateSignals(
         struct sig_Signal* signal =
             (struct sig_Signal*) signalList->items[i];
         signal->generate(signal);
+    }
+}
+
+void sig_prepareSignals(struct sig_List* signalList,
+    struct sig_SignalContext* context, struct sig_Status* status) {
+    for (size_t i = 0; i < signalList->length; i++) {
+        sig_Signal_prepare(signalList->items[i], context, status);
     }
 }
 
@@ -6451,9 +6513,57 @@ void sig_dsp_SVFLowPass_destroy(struct sig_Allocator* allocator,
 }
 
 
+static void sig_dsp_prepareDelayLine(const struct sig_Signal* signal,
+    struct sig_DelayLine** delayLine,
+    struct sig_Allocator** delayLineAllocator, float maxDelayTime,
+    struct sig_SignalContext* context, struct sig_Status* status) {
+    // Interpolation reads up to two samples past the delay.
+    const float length = ceilf(
+        maxDelayTime * context->audioSettings->sampleRate) + 2.0f;
+    const float maxLength = (float) (SIZE_MAX / (2 * sizeof(float)));
+    if (!(maxDelayTime >= 0.0f && length < maxLength)) {
+        sig_Status_reportResult(status, SIG_ERROR_INVALID_ARGUMENT);
+        return;
+    }
+
+    const struct sig_MemoryRequest request = {
+        .signal = signal,
+        .name = "delayLine",
+        .size = sig_DelayLine_size((size_t) length)
+    };
+    struct sig_Allocator* allocator = sig_SignalContext_chooseAllocator(
+        context, &request, status);
+    if (allocator == NULL) {
+        return;
+    }
+
+    *delayLine = sig_DelayLine_new(allocator, (size_t) length, status);
+    *delayLineAllocator = *delayLine == NULL ? NULL : allocator;
+}
+
+static void sig_dsp_releaseDelayLine(struct sig_DelayLine** delayLine,
+    struct sig_Allocator** delayLineAllocator) {
+    if (*delayLineAllocator != NULL) {
+        sig_DelayLine_destroy(*delayLineAllocator, *delayLine);
+        *delayLine = NULL;
+        *delayLineAllocator = NULL;
+    }
+}
+
+static void sig_dsp_resetDelayLine(struct sig_DelayLine** delayLine,
+    struct sig_Allocator* delayLineAllocator,
+    struct sig_SignalContext* context) {
+    if (delayLineAllocator != NULL) {
+        sig_DelayLine_init(*delayLine);
+    } else if (*delayLine == NULL) {
+        *delayLine = context->oneSampleDelayLine;
+    }
+}
+
 static const struct sig_spec_Port sig_dsp_Delay_inputs[] = {
     sig_spec_INPUT(sig_dsp_Delay, source, 0.0f),
-    sig_spec_INPUT(sig_dsp_Delay, delayTime, 0.0f)
+    sig_spec_INPUT(sig_dsp_Delay, delayTime, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Delay, maxDelayTime, sig_DEFAULT_MAX_DELAY_TIME)
 };
 
 static const struct sig_spec_Port sig_dsp_Delay_outputs[] = {
@@ -6467,6 +6577,8 @@ const struct sig_spec_Signal sig_dsp_Delay_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Delay_inputs),
     .outputs = sig_dsp_Delay_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Delay_outputs),
+    .prepare = sig_dsp_Delay_prepare,
+    .release = sig_dsp_Delay_release,
     .reset = sig_dsp_Delay_reset,
     .generate = sig_dsp_Delay_generate
 };
@@ -6477,12 +6589,23 @@ struct sig_dsp_Delay* sig_dsp_Delay_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Delay_spec, status);
 }
 
+void sig_dsp_Delay_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status) {
+    struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
+    sig_dsp_prepareDelayLine(&self->signal, &self->delayLine,
+        &self->delayLineAllocator, self->parameters.maxDelayTime, context,
+        status);
+}
+
+void sig_dsp_Delay_release(void* signal) {
+    struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
+    sig_dsp_releaseDelayLine(&self->delayLine, &self->delayLineAllocator);
+}
+
 void sig_dsp_Delay_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Delay* self = (struct sig_dsp_Delay*) signal;
-    // TODO: Improve buffer management throughout Signaletic.
-    if (self->delayLine == NULL) {
-        self->delayLine = context->oneSampleDelayLine;
-    }
+    sig_dsp_resetDelayLine(&self->delayLine, self->delayLineAllocator,
+        context);
 }
 
 extern inline void sig_dsp_Delay_read(struct sig_dsp_Delay* self,
@@ -6518,16 +6641,20 @@ void sig_dsp_Delay_generate(void* signal) {
 
 void sig_dsp_Delay_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Delay* self) {
-    // Don't destroy the delay line; it isn't owned.
     sig_Signal_destroy(allocator, self);
 }
 
 
+static const struct sig_spec_Port sig_dsp_DelayTap_inputs[] = {
+    sig_spec_INPUT(sig_dsp_Delay, source, 0.0f),
+    sig_spec_INPUT(sig_dsp_Delay, delayTime, 0.0f)
+};
+
 const struct sig_spec_Signal sig_dsp_DelayTap_spec = {
     .name = "sig.dsp.delayTap",
     .size = sizeof(struct sig_dsp_Delay),
-    .inputs = sig_dsp_Delay_inputs,
-    .numInputs = sig_spec_NUM_PORTS(sig_dsp_Delay_inputs),
+    .inputs = sig_dsp_DelayTap_inputs,
+    .numInputs = sig_spec_NUM_PORTS(sig_dsp_DelayTap_inputs),
     .outputs = sig_dsp_Delay_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Delay_outputs),
     .reset = sig_dsp_DelayTap_reset,
@@ -6641,7 +6768,8 @@ static const struct sig_spec_Port sig_dsp_Comb_inputs[] = {
     sig_spec_INPUT(sig_dsp_Comb, source, 0.0f),
     sig_spec_INPUT(sig_dsp_Comb, delayTime, 0.0f),
     sig_spec_INPUT(sig_dsp_Comb, feedbackGain, 0.0f),
-    sig_spec_INPUT(sig_dsp_Comb, lpfCoefficient, 0.0f)
+    sig_spec_INPUT(sig_dsp_Comb, lpfCoefficient, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Comb, maxDelayTime, sig_DEFAULT_MAX_DELAY_TIME)
 };
 
 static const struct sig_spec_Port sig_dsp_Comb_outputs[] = {
@@ -6655,6 +6783,8 @@ const struct sig_spec_Signal sig_dsp_Comb_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Comb_inputs),
     .outputs = sig_dsp_Comb_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Comb_outputs),
+    .prepare = sig_dsp_Comb_prepare,
+    .release = sig_dsp_Comb_release,
     .reset = sig_dsp_Comb_reset,
     .generate = sig_dsp_Comb_generate
 };
@@ -6665,12 +6795,23 @@ struct sig_dsp_Comb* sig_dsp_Comb_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Comb_spec, status);
 }
 
+void sig_dsp_Comb_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status) {
+    struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
+    sig_dsp_prepareDelayLine(&self->signal, &self->delayLine,
+        &self->delayLineAllocator, self->parameters.maxDelayTime, context,
+        status);
+}
+
+void sig_dsp_Comb_release(void* signal) {
+    struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
+    sig_dsp_releaseDelayLine(&self->delayLine, &self->delayLineAllocator);
+}
+
 void sig_dsp_Comb_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Comb* self = (struct sig_dsp_Comb*) signal;
-    // TODO: Improve buffer management throughout Signaletic.
-    if (self->delayLine == NULL) {
-        self->delayLine = context->oneSampleDelayLine;
-    }
+    sig_dsp_resetDelayLine(&self->delayLine, self->delayLineAllocator,
+        context);
     self->previousSample = 0.0f;
 }
 
@@ -6712,7 +6853,6 @@ void sig_dsp_Comb_generate(void* signal) {
 
 void sig_dsp_Comb_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Comb* self) {
-    // Don't destroy the delay line; it isn't owned.
     sig_Signal_destroy(allocator, self);
 }
 
@@ -6721,7 +6861,9 @@ void sig_dsp_Comb_destroy(struct sig_Allocator* allocator,
 static const struct sig_spec_Port sig_dsp_Allpass_inputs[] = {
     sig_spec_INPUT(sig_dsp_Allpass, source, 0.0f),
     sig_spec_INPUT(sig_dsp_Allpass, delayTime, 0.0f),
-    sig_spec_INPUT(sig_dsp_Allpass, g, 0.0f)
+    sig_spec_INPUT(sig_dsp_Allpass, g, 0.0f),
+    sig_spec_PARAMETER(sig_dsp_Allpass, maxDelayTime,
+        sig_DEFAULT_MAX_DELAY_TIME)
 };
 
 static const struct sig_spec_Port sig_dsp_Allpass_outputs[] = {
@@ -6735,6 +6877,8 @@ const struct sig_spec_Signal sig_dsp_Allpass_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Allpass_inputs),
     .outputs = sig_dsp_Allpass_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Allpass_outputs),
+    .prepare = sig_dsp_Allpass_prepare,
+    .release = sig_dsp_Allpass_release,
     .reset = sig_dsp_Allpass_reset,
     .generate = sig_dsp_Allpass_generate
 };
@@ -6745,12 +6889,23 @@ struct sig_dsp_Allpass* sig_dsp_Allpass_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Allpass_spec, status);
 }
 
+void sig_dsp_Allpass_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status) {
+    struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
+    sig_dsp_prepareDelayLine(&self->signal, &self->delayLine,
+        &self->delayLineAllocator, self->parameters.maxDelayTime, context,
+        status);
+}
+
+void sig_dsp_Allpass_release(void* signal) {
+    struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
+    sig_dsp_releaseDelayLine(&self->delayLine, &self->delayLineAllocator);
+}
+
 void sig_dsp_Allpass_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Allpass* self = (struct sig_dsp_Allpass*) signal;
-    // TODO: Improve buffer management throughout Signaletic.
-    if (self->delayLine == NULL) {
-        self->delayLine = context->oneSampleDelayLine;
-    }
+    sig_dsp_resetDelayLine(&self->delayLine, self->delayLineAllocator,
+        context);
 }
 
 void sig_dsp_Allpass_generate(void* signal) {
@@ -6784,7 +6939,6 @@ void sig_dsp_Allpass_generate(void* signal) {
 
 void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Allpass* self) {
-    // Don't destroy the delay line; it isn't owned.
     sig_Signal_destroy(allocator, self);
 }
 
@@ -6796,7 +6950,8 @@ static const struct sig_spec_Port sig_dsp_Chorus_inputs[] = {
     sig_spec_INPUT(sig_dsp_Chorus, width, 0.0f),
     sig_spec_INPUT(sig_dsp_Chorus, feedbackGain, 0.0f),
     sig_spec_INPUT(sig_dsp_Chorus, feedforwardGain, 1.0f),
-    sig_spec_INPUT(sig_dsp_Chorus, blend, 1.0f)
+    sig_spec_INPUT(sig_dsp_Chorus, blend, 1.0f),
+    sig_spec_PARAMETER(sig_dsp_Chorus, maxDelayTime, sig_DEFAULT_MAX_DELAY_TIME)
 };
 
 static const struct sig_spec_Port sig_dsp_Chorus_outputs[] = {
@@ -6811,6 +6966,8 @@ const struct sig_spec_Signal sig_dsp_Chorus_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_Chorus_inputs),
     .outputs = sig_dsp_Chorus_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_Chorus_outputs),
+    .prepare = sig_dsp_Chorus_prepare,
+    .release = sig_dsp_Chorus_release,
     .reset = sig_dsp_Chorus_reset,
     .generate = sig_dsp_Chorus_generate
 };
@@ -6821,12 +6978,23 @@ struct sig_dsp_Chorus* sig_dsp_Chorus_new(
     return sig_Signal_new(allocator, context, &sig_dsp_Chorus_spec, status);
 }
 
+void sig_dsp_Chorus_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status) {
+    struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
+    sig_dsp_prepareDelayLine(&self->signal, &self->delayLine,
+        &self->delayLineAllocator, self->parameters.maxDelayTime, context,
+        status);
+}
+
+void sig_dsp_Chorus_release(void* signal) {
+    struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
+    sig_dsp_releaseDelayLine(&self->delayLine, &self->delayLineAllocator);
+}
+
 void sig_dsp_Chorus_reset(void* signal, struct sig_SignalContext* context) {
     struct sig_dsp_Chorus* self = (struct sig_dsp_Chorus*) signal;
-    // TODO: Improve buffer management throughout Signaletic.
-    if (self->delayLine == NULL) {
-        self->delayLine = context->oneSampleDelayLine;
-    }
+    sig_dsp_resetDelayLine(&self->delayLine, self->delayLineAllocator,
+        context);
     sig_osc_FastLFSine_init(&self->modulator,
         self->signal.audioSettings->sampleRate);
     self->previousFixedOutput = 0.0f;
@@ -6902,7 +7070,6 @@ void sig_dsp_Chorus_generate(void* signal) {
 
 void sig_dsp_Chorus_destroy(struct sig_Allocator* allocator,
     struct sig_dsp_Chorus* self) {
-    // Don't destroy the delay line; it isn't owned.
     sig_Signal_destroy(allocator, self);
 }
 

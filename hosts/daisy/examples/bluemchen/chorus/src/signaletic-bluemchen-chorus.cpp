@@ -2,23 +2,12 @@
 #include "../../../../include/kxmx-bluemchen-device.hpp"
 
 #define SAMPLERATE 48000
-#define DELAY_LINE_LENGTH 48000 // 1 second
+#define MAX_DELAY_TIME 1.0f
+#define DELAY_LINE_HEAP_SIZE 1024 * 1024 // 1 MB
 #define HEAP_SIZE 1024 * 256 // 256KB
 #define MAX_NUM_SIGNALS 32
 
 FixedCapStr<20> displayStr;
-
-float DSY_SDRAM_BSS leftDelayLineSamples[DELAY_LINE_LENGTH];
-struct sig_Buffer leftDelayLineBuffer = {
-    .length = DELAY_LINE_LENGTH,
-    .samples = leftDelayLineSamples
-};
-
-float DSY_SDRAM_BSS rightDelayLineSamples[DELAY_LINE_LENGTH];
-struct sig_Buffer rightDelayLineBuffer = {
-    .length = DELAY_LINE_LENGTH,
-    .samples = rightDelayLineSamples
-};
 
 uint8_t memory[HEAP_SIZE];
 struct sig_AllocatorHeap heap = {
@@ -29,6 +18,17 @@ struct sig_AllocatorHeap heap = {
 struct sig_Allocator allocator = {
     .impl = &sig_TLSFAllocatorImpl,
     .heap = &heap
+};
+
+uint8_t DSY_SDRAM_BSS delayLineMemory[DELAY_LINE_HEAP_SIZE];
+struct sig_AllocatorHeap delayLineHeap = {
+    .length = DELAY_LINE_HEAP_SIZE,
+    .memory = (void*) delayLineMemory
+};
+
+struct sig_Allocator delayLineAllocator = {
+    .impl = &sig_TLSFAllocatorImpl,
+    .heap = &delayLineHeap
 };
 
 struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
@@ -116,8 +116,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     leftDelay = sig_dsp_Delay_new(&allocator, context, status);
     sig_List_append(&signals, leftDelay, status);
-    leftDelay->delayLine = sig_DelayLine_newWithTransferredBuffer(&allocator,
-        &leftDelayLineBuffer, status);
+    leftDelay->parameters.maxDelayTime = MAX_DELAY_TIME;
     leftDelay->inputs.source = leftIn->outputs.main;
     leftDelay->inputs.delayTime = leftLFO->outputs.main;
 
@@ -145,8 +144,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     rightDelay = sig_dsp_Delay_new(&allocator, context, status);
     sig_List_append(&signals, rightDelay, status);
-    rightDelay->delayLine = sig_DelayLine_newWithTransferredBuffer(&allocator,
-        &rightDelayLineBuffer, status);
+    rightDelay->parameters.maxDelayTime = MAX_DELAY_TIME;
     rightDelay->inputs.source = leftIn->outputs.main;
     rightDelay->inputs.delayTime = rightLFO->outputs.main;
 
@@ -181,7 +179,12 @@ int main(void) {
     evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
+    // The memory in SDRAM is only available after the board is initialized.
+    delayLineAllocator.impl->init(&delayLineAllocator);
+    context->allocator = &delayLineAllocator;
+
     buildSignalGraph(context, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
 
     host.Start();

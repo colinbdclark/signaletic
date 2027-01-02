@@ -2,29 +2,10 @@
 #include "../../../../include/lichen-medium-device.hpp"
 
 #define SAMPLERATE 96000
-#define DELAY_LINE_LENGTH SAMPLERATE
+#define MAX_DELAY_TIME 1.0f
+#define DELAY_LINE_HEAP_SIZE 1024 * 1024 // 1 MB
 #define HEAP_SIZE 1024 * 384 // 384 KB
 #define MAX_NUM_SIGNALS 32
-
-float DSY_SDRAM_BSS leftDelayLineSamples[DELAY_LINE_LENGTH];
-struct sig_Buffer leftDelayLineBuffer = {
-    .length = DELAY_LINE_LENGTH,
-    .samples = leftDelayLineSamples
-};
-struct sig_DelayLine leftDelayLine = {
-    .buffer = &leftDelayLineBuffer,
-    .writeIdx = 0
-};
-
-float DSY_SDRAM_BSS rightDelayLineSamples[DELAY_LINE_LENGTH];
-struct sig_Buffer rightDelayLineBuffer = {
-    .length = DELAY_LINE_LENGTH,
-    .samples = rightDelayLineSamples
-};
-struct sig_DelayLine rightDelayLine = {
-    .buffer = &rightDelayLineBuffer,
-    .writeIdx = 0
-};
 
 uint8_t memory[HEAP_SIZE];
 struct sig_AllocatorHeap heap = {
@@ -35,6 +16,17 @@ struct sig_AllocatorHeap heap = {
 struct sig_Allocator allocator = {
     .impl = &sig_TLSFAllocatorImpl,
     .heap = &heap
+};
+
+uint8_t DSY_SDRAM_BSS delayLineMemory[DELAY_LINE_HEAP_SIZE];
+struct sig_AllocatorHeap delayLineHeap = {
+    .length = DELAY_LINE_HEAP_SIZE,
+    .memory = (void*) delayLineMemory
+};
+
+struct sig_Allocator delayLineAllocator = {
+    .impl = &sig_TLSFAllocatorImpl,
+    .heap = &delayLineHeap
 };
 
 struct sig_Signal* listStorage[MAX_NUM_SIGNALS];
@@ -123,8 +115,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     leftChorus = sig_dsp_Chorus_new(&allocator, context, status);
     sig_List_append(&signals, leftChorus, status);
-    sig_DelayLine_init(&leftDelayLine);
-    leftChorus->delayLine = &leftDelayLine;
+    leftChorus->parameters.maxDelayTime = MAX_DELAY_TIME;
     leftChorus->inputs.source = leftIn->outputs.main;
     leftChorus->inputs.delayTime = delayTimeKnob->outputs.main;
     leftChorus->inputs.blend = blendKnob->outputs.main;
@@ -140,8 +131,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     rightChorus = sig_dsp_Chorus_new(&allocator, context, status);
     sig_List_append(&signals, rightChorus, status);
-    sig_DelayLine_init(&rightDelayLine);
-    rightChorus->delayLine = &rightDelayLine;
+    rightChorus->parameters.maxDelayTime = MAX_DELAY_TIME;
     rightChorus->inputs.source = rightIn->outputs.main;
     rightChorus->inputs.delayTime = delayTimeKnob->outputs.main;
     rightChorus->inputs.blend = blendKnob->outputs.main;
@@ -188,7 +178,13 @@ int main(void) {
         &audioSettings, &status);
     evaluator = sig_SignalListEvaluator_new(&allocator, &signals, &status);
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
+
+    // The memory in SDRAM is available only after the board is initialized.
+    delayLineAllocator.impl->init(&delayLineAllocator);
+    context->allocator = &delayLineAllocator;
+
     buildSignalGraph(context, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
     host.Start();
 

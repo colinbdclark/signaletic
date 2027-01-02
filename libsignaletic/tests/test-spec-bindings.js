@@ -389,7 +389,9 @@ test("DelayWrite is created from its specification", () => {
 test("Comb is created from its specification", () => {
     const comb = newSignalAndAssertSuccess(sig.dsp.Comb_spec(),
         Module.sig_dsp_Comb);
-    comb.delayLine = sig.DelayLine_new(allocator, 4, status);
+    comb.parameters.maxDelayTime = 2 / audioSettings.sampleRate;
+    sig.Signal_prepare(comb, context, status);
+    assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     comb.inputs.source = newBlock(6);
     comb.inputs.delayTime = newBlock(2 / audioSettings.sampleRate);
 
@@ -548,6 +550,19 @@ test("Signal_init restores a used Signal to its defaults", () => {
 
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     assert.equal(dust.parameters.bipolar, 0);
+});
+
+test("prepareSignals uses the context's allocator", () => {
+    const comb = newSignalAndAssertSuccess(sig.dsp.Comb_spec(),
+        Module.sig_dsp_Comb);
+    const signals = sig.List_new(allocator, 1, status);
+    sig.List_append(signals, comb, status);
+    context.allocator = sig.TLSFAllocator_new(0);
+
+    sig.prepareSignals(signals, context, status);
+    context.allocator = allocator;
+
+    assert.equal(status.result, Module.SIG_ERROR_OUT_OF_MEMORY);
 });
 
 test("Signal_setDefaults restores a Signal's defaults", () => {

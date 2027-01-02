@@ -95,14 +95,13 @@ void sig_dsp_Schroeder1962ReverbMixer_destroy(struct sig_Allocator* allocator,
  * The size input scales only the outer delay.
  *
  * @param allocator the allocator for the reverb and its Signals
- * @param delayLineAllocator the allocator for the delay lines
  * @param context the signal context
  * @param status the result. See sig_ReverbBuilder_init().
  * @return the new reverb
  */
 struct sig_dsp_Reverb* sig_dsp_Schroeder1962Reverb_new(
-    struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
-    struct sig_SignalContext* context, struct sig_Status* status);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 static const struct sig_spec_Port sig_dsp_Schroeder1962ReverbMixer_inputs[] = {
     sig_spec_INPUT(sig_dsp_Schroeder1962ReverbMixer, source, 0.0f),
@@ -159,11 +158,10 @@ void sig_dsp_Schroeder1962ReverbMixer_destroy(struct sig_Allocator* allocator,
 }
 
 struct sig_dsp_Reverb* sig_dsp_Schroeder1962Reverb_new(
-    struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
-    struct sig_SignalContext* context, struct sig_Status* status) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     struct sig_ReverbBuilder builder;
-    sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
-        status);
+    sig_ReverbBuilder_init(&builder, allocator, context, status);
     struct sig_dsp_Reverb* self = builder.reverb;
     float_array_ptr source = self->outputs.source;
     float_array_ptr fixedSize = context->unity->outputs.main;

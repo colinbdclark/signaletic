@@ -15,17 +15,15 @@ extern "C" {
  * http://languagelog.ldc.upenn.edu/myl/Logan1961.pdf
  *
  * @param allocator the allocator for the reverb and its Signals
- * @param delayLineAllocator the allocator for the delay lines
  * @param context the signal context
  * @param status the result. See sig_ReverbBuilder_init().
  * @return the new reverb
  */
 struct sig_dsp_Reverb* sig_dsp_Schroeder1961Reverb_new(
-    struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
-    struct sig_SignalContext* context, struct sig_Status* status) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     struct sig_ReverbBuilder builder;
-    sig_ReverbBuilder_init(&builder, allocator, delayLineAllocator, context,
-        status);
+    sig_ReverbBuilder_init(&builder, allocator, context, status);
     struct sig_dsp_Reverb* self = builder.reverb;
     float_array_ptr size = self->outputs.size;
 

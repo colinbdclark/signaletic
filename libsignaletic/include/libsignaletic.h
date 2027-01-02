@@ -73,6 +73,11 @@ extern "C" {
 #define sig_DEFAULT_FILTER_FREQUENCY 1000.0f
 
 /**
+ * @brief The default length of a delay line in seconds.
+ */
+#define sig_DEFAULT_MAX_DELAY_TIME 0.2f
+
+/**
  * Returns the smaller of two floating point arguments.
  *
  * ARM-optimized 32-bit floating point implementation
@@ -2175,11 +2180,62 @@ void sig_AudioSettings_destroy(struct sig_Allocator* allocator,
 
 
 
+struct sig_Signal;
+
+/**
+ * @brief A Signal's request for memory.
+ */
+struct sig_MemoryRequest {
+    /**
+     * @brief The Signal that needs the memory.
+     */
+    const struct sig_Signal* signal;
+
+    /**
+     * @brief The name of the memory within the Signal's type.
+     */
+    const char* name;
+
+    /**
+     * @brief The size of the memory in bytes.
+     */
+    size_t size;
+};
+
+/**
+ * @brief Chooses where to allocate the memory requested by a Signal.
+ *
+ * @param hostData the context's host data
+ * @param request the Signal's request
+ * @return the allocator to use, or NULL to refuse the request
+ */
+typedef struct sig_Allocator* (*sig_chooseAllocatorFn)(void* hostData,
+    const struct sig_MemoryRequest* request);
+
 // TODO: Move to the DSP namespace.
 /**
  * @brief A context for signal generation.
  */
 struct sig_SignalContext {
+    /**
+     * @brief The allocator for memory requested by Signals.
+     *
+     * Defaults to the allocator that created the context.
+     */
+    struct sig_Allocator* allocator;
+
+    /**
+     * @brief The host's function for choosing an allocator for each request.
+     *
+     * If it is NULL, all requests will be satisfied using the context's allocator.
+     */
+    sig_chooseAllocatorFn chooseAllocator;
+
+    /**
+     * @brief The data to pass to the chooseAllocator function.
+     */
+    void* hostData;
+
     /**
      * @brief The audio settings.
      */
@@ -2239,6 +2295,19 @@ struct sig_SignalContext* sig_SignalContext_new(
  */
 void sig_SignalContext_destroy(
     struct sig_Allocator* allocator, struct sig_SignalContext* self);
+
+/**
+ * @brief Chooses the allocator for memory requested by a Signal.
+ *
+ * @param self the signal context
+ * @param request the Signal's request
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if the host refuses the
+ * request.
+ * @return the allocator to use, or NULL if the host refuses the request
+ */
+struct sig_Allocator* sig_SignalContext_chooseAllocator(
+    struct sig_SignalContext* self, const struct sig_MemoryRequest* request,
+    struct sig_Status* status);
 
 /**
  * @brief Allocates a signal context for an oversampled region.
@@ -2792,6 +2861,14 @@ struct sig_DelayLine {
 };
 
 /**
+ * @brief Calculates how much memory a delay line needs.
+ *
+ * @param maxDelayLength the number of samples in the delay line
+ * @return the size of the delay line and its buffer in bytes
+ */
+size_t sig_DelayLine_size(size_t maxDelayLength);
+
+/**
  * @brief Allocates a silent delay line.
  *
  * @param allocator the allocator to use
@@ -3318,6 +3395,23 @@ typedef void (*sig_resetFn)(void* signal,
     struct sig_SignalContext* context);
 
 /**
+ * @brief Prepares a Signal to generate audio with its current settings.
+ *
+ * @param signal the Signal to prepare
+ * @param context the signal context
+ * @param status the result
+ */
+typedef void (*sig_prepareFn)(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
+ * @brief Frees the memory allocated by a Signal's sig_prepareFn.
+ *
+ * @param signal the Signal
+ */
+typedef void (*sig_releaseFn)(void* signal);
+
+/**
  * @brief How often a port's value changes.
  */
 enum sig_spec_PortRate {
@@ -3457,6 +3551,21 @@ struct sig_spec_Signal {
     size_t numOutputs;
 
     /**
+     * @brief The Signal's prepare function.
+     *
+     * NULL if the type has nothing to prepare.
+     */
+    sig_prepareFn prepare;
+
+    /**
+     * @brief The Signal's release function, which frees whatever was allocated by
+     * the prepare function.
+     *
+     * NULL if the type has nothing to free.
+     */
+    sig_releaseFn release;
+
+    /**
      * @brief The function that resets a Signal's state.
      *
      * NULL if the type has no state.
@@ -3573,6 +3682,19 @@ void sig_Signal_setDefaults(void* signal, struct sig_SignalContext* context,
 void sig_Signal_reset(void* signal, struct sig_SignalContext* context);
 
 /**
+ * @brief Prepares a Signal to generate audio with its current settings.
+ *
+ * Resets the Signal. Don't call this from the audio callback.
+ *
+ * @param signal the Signal, which must have a specification
+ * @param context the signal context
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if the Signal is NULL or
+ * a parameter isn't valid. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ */
+void sig_Signal_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
  * @brief Creates a new Signal from a specification.
  *
  * @param allocator the allocator to use
@@ -3588,7 +3710,7 @@ void* sig_Signal_new(struct sig_Allocator* allocator,
     struct sig_Status* status);
 
 /**
- * @brief Frees a Signal and its outputs.
+ * @brief Frees a Signal, its outputs, and the memory that it prepared.
  *
  * If the type has its own _destroy function, call that instead.
  *
@@ -3690,6 +3812,16 @@ struct sig_Signal_SingleMonoOutput {
 
 
 void sig_evaluateSignals(struct sig_List* signalList);
+
+/**
+ * @brief Prepares every Signal in a list.
+ *
+ * @param signalList the Signals to prepare
+ * @param context the signal context
+ * @param status the result. See sig_Signal_prepare().
+ */
+void sig_prepareSignals(struct sig_List* signalList,
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 struct sig_SignalEvaluator;
 
@@ -6501,12 +6633,37 @@ struct sig_dsp_Delay_Inputs {
     float_array_ptr delayTime;
 };
 
+/**
+ * @brief The parameters of a Signal that allocates a delay line.
+ */
+struct sig_dsp_Delay_Parameters {
+    /**
+     * @brief The longest delay in seconds.
+     *
+     * Defaults to sig_DEFAULT_MAX_DELAY_TIME.
+     */
+    float maxDelayTime;
+};
+
 struct sig_dsp_Delay {
     struct sig_Signal signal;
     struct sig_dsp_Delay_Inputs inputs;
+    struct sig_dsp_Delay_Parameters parameters;
     struct sig_Signal_SingleMonoOutput outputs;
 
+    /**
+     * @brief The delay line.
+     *
+     * Allocated when the Signal is prepared.
+     */
     struct sig_DelayLine* delayLine;
+
+    /**
+     * @brief The delay line's allocator.
+     *
+     * NULL if the Signal hasn't been prepared.
+     */
+    struct sig_Allocator* delayLineAllocator;
 };
 
 /**
@@ -6517,6 +6674,25 @@ extern const struct sig_spec_Signal sig_dsp_Delay_spec;
 struct sig_dsp_Delay* sig_dsp_Delay_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_Status* status);
+
+/**
+ * @brief Prepares the Delay by allocating its delay line.
+ *
+ * @param signal the Signal to prepare
+ * @param context the signal context
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if maxDelayTime isn't
+ * valid. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ */
+void sig_dsp_Delay_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
+ * @brief Frees the delay line.
+ *
+ * @param signal the Signal
+ */
+void sig_dsp_Delay_release(void* signal);
+
 void sig_dsp_Delay_reset(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Delay_read(struct sig_dsp_Delay* self, float source,
     size_t i);
@@ -6591,9 +6767,23 @@ struct sig_dsp_Comb_Inputs {
 struct sig_dsp_Comb {
     struct sig_Signal signal;
     struct sig_dsp_Comb_Inputs inputs;
+    struct sig_dsp_Delay_Parameters parameters;
     struct sig_Signal_SingleMonoOutput outputs;
 
+    /**
+     * @brief The delay line.
+     *
+     * Allocated when the Signal is prepared.
+     */
     struct sig_DelayLine* delayLine;
+
+    /**
+     * @brief The delay line's allocator.
+     *
+     * NULL if the Signal hasn't been prepared.
+     */
+    struct sig_Allocator* delayLineAllocator;
+
     float previousSample;
 };
 
@@ -6605,6 +6795,25 @@ extern const struct sig_spec_Signal sig_dsp_Comb_spec;
 struct sig_dsp_Comb* sig_dsp_Comb_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_Status* status);
+
+/**
+ * @brief Prepares a Comb by allocating its delay line.
+ *
+ * @param signal the Signal to prepare
+ * @param context the signal context
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if maxDelayTime isn't
+ * valid. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ */
+void sig_dsp_Comb_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
+ * @brief Frees the delay line.
+ *
+ * @param signal the Signal
+ */
+void sig_dsp_Comb_release(void* signal);
+
 void sig_dsp_Comb_reset(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Comb_generate(void* signal);
 void sig_dsp_Comb_destroy(struct sig_Allocator* allocator,
@@ -6621,9 +6830,22 @@ struct sig_dsp_Allpass_Inputs {
 struct sig_dsp_Allpass {
     struct sig_Signal signal;
     struct sig_dsp_Allpass_Inputs inputs;
+    struct sig_dsp_Delay_Parameters parameters;
     struct sig_Signal_SingleMonoOutput outputs;
 
+    /**
+     * @brief The delay line.
+     *
+     * Allocated when the Signal is prepared.
+     */
     struct sig_DelayLine* delayLine;
+
+    /**
+     * @brief The delay line's allocator.
+     *
+     * NULL if the Signal hasn't been prepared.
+     */
+    struct sig_Allocator* delayLineAllocator;
 };
 
 /**
@@ -6634,6 +6856,25 @@ extern const struct sig_spec_Signal sig_dsp_Allpass_spec;
 struct sig_dsp_Allpass* sig_dsp_Allpass_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_Status* status);
+
+/**
+ * @brief Prepares an Allpass by allocating its delay line.
+ *
+ * @param signal the Signal to prepare
+ * @param context the signal context
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if maxDelayTime isn't
+ * valid. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ */
+void sig_dsp_Allpass_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
+ * @brief Frees the delay line.
+ *
+ * @param signal the Signal
+ */
+void sig_dsp_Allpass_release(void* signal);
+
 void sig_dsp_Allpass_reset(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Allpass_generate(void* signal);
 void sig_dsp_Allpass_destroy(struct sig_Allocator* allocator,
@@ -6706,9 +6947,23 @@ struct sig_dsp_Chorus_Outputs {
 struct sig_dsp_Chorus {
     struct sig_Signal signal;
     struct sig_dsp_Chorus_Inputs inputs;
+    struct sig_dsp_Delay_Parameters parameters;
     struct sig_dsp_Chorus_Outputs outputs;
 
+    /**
+     * @brief The delay line.
+     *
+     * Allocated when the Signal is prepared.
+     */
     struct sig_DelayLine* delayLine;
+
+    /**
+     * @brief The delay line's allocator.
+     *
+     * NULL if the Signal hasn't been prepared.
+     */
+    struct sig_Allocator* delayLineAllocator;
+
     struct sig_osc_FastLFSine modulator;
     float previousFixedOutput;
     float previousModulatedOutput;
@@ -6722,6 +6977,25 @@ extern const struct sig_spec_Signal sig_dsp_Chorus_spec;
 struct sig_dsp_Chorus* sig_dsp_Chorus_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
     struct sig_Status* status);
+
+/**
+ * @brief Prepares a Chorus by allocating its delay line.
+ *
+ * @param signal the Signal to prepare
+ * @param context the signal context
+ * @param status the result. SIG_ERROR_INVALID_ARGUMENT if maxDelayTime isn't
+ * valid. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ */
+void sig_dsp_Chorus_prepare(void* signal, struct sig_SignalContext* context,
+    struct sig_Status* status);
+
+/**
+ * @brief Frees the delay line.
+ *
+ * @param signal the Signal
+ */
+void sig_dsp_Chorus_release(void* signal);
+
 void sig_dsp_Chorus_reset(void* signal, struct sig_SignalContext* context);
 void sig_dsp_Chorus_generate(void* signal);
 void sig_dsp_Chorus_destroy(struct sig_Allocator* allocator,

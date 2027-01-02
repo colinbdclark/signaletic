@@ -107,6 +107,16 @@ struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     struct sig_Status* status);
 
 /**
+ * @brief Prepares the reverbs.
+ *
+ * @param signal the selector
+ * @param context the signal context
+ * @param status the result. See sig_Signal_prepare().
+ */
+void sig_dsp_ReverbSelector_prepare(void* signal,
+    struct sig_SignalContext* context, struct sig_Status* status);
+
+/**
  * @brief Resets the state of a Reverb selector.
  *
  * @param signal the selector
@@ -158,8 +168,10 @@ void sig_dsp_ReverbSelector_destroy(struct sig_Allocator* allocator,
  * Call this from the main loop, not from the audio callback.
  *
  * @param self the selector
+ * @param context the signal context
  */
-void sig_dsp_ReverbSelector_clearStale(struct sig_dsp_ReverbSelector* self);
+void sig_dsp_ReverbSelector_clearStale(struct sig_dsp_ReverbSelector* self,
+    struct sig_SignalContext* context);
 
 static const struct sig_spec_Port sig_dsp_ReverbSelector_inputs[] = {
     sig_spec_INPUT(sig_dsp_ReverbSelector, source, 0.0f),
@@ -180,6 +192,7 @@ const struct sig_spec_Signal sig_dsp_ReverbSelector_spec = {
     .numInputs = sig_spec_NUM_PORTS(sig_dsp_ReverbSelector_inputs),
     .outputs = sig_dsp_ReverbSelector_outputs,
     .numOutputs = sig_spec_NUM_PORTS(sig_dsp_ReverbSelector_outputs),
+    .prepare = sig_dsp_ReverbSelector_prepare,
     .reset = sig_dsp_ReverbSelector_reset,
     .generate = sig_dsp_ReverbSelector_generate
 };
@@ -196,6 +209,15 @@ struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     }
 
     return self;
+}
+
+void sig_dsp_ReverbSelector_prepare(void* signal,
+    struct sig_SignalContext* context, struct sig_Status* status) {
+    struct sig_dsp_ReverbSelector* self =
+        (struct sig_dsp_ReverbSelector*) signal;
+    for (size_t i = 0; i < self->numReverbs; i++) {
+        sig_Signal_prepare(self->reverbs[i], context, status);
+    }
 }
 
 void sig_dsp_ReverbSelector_reset(void* signal,
@@ -293,12 +315,12 @@ void sig_dsp_ReverbSelector_destroy(struct sig_Allocator* allocator,
     sig_Signal_destroy(allocator, self);
 }
 
-void sig_dsp_ReverbSelector_clearStale(struct sig_dsp_ReverbSelector* self) {
+void sig_dsp_ReverbSelector_clearStale(struct sig_dsp_ReverbSelector* self,
+    struct sig_SignalContext* context) {
     for (size_t i = 0; i < self->numReverbs; i++) {
         struct sig_dsp_Reverb* reverb = self->reverbs[i];
         if (reverb->isStale) {
-            sig_dsp_Reverb_clear(reverb);
-            reverb->isStale = false;
+            sig_dsp_Reverb_reset(reverb, context);
         }
     }
 }

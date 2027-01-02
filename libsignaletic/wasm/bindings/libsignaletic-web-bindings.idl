@@ -165,7 +165,13 @@ interface sig_osc_FastLFSine {
     attribute float cosZ;
 };
 
+interface sig_MemoryRequest {
+};
+
+// chooseAllocator and hostData are left out because the binder does not
+// support function pointers.
 interface sig_SignalContext {
+    attribute sig_Allocator allocator;
     attribute sig_AudioSettings audioSettings;
     attribute sig_Buffer emptyBuffer;
     attribute sig_DelayLine oneSampleDelayLine;
@@ -1021,9 +1027,14 @@ interface sig_dsp_Delay_Inputs {
     attribute any delayTime;
 };
 
+interface sig_dsp_Delay_Parameters {
+    attribute float maxDelayTime;
+};
+
 interface sig_dsp_Delay {
     [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Delay_Inputs inputs;
+    [Value] attribute sig_dsp_Delay_Parameters parameters;
     [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
 };
@@ -1049,6 +1060,7 @@ interface sig_dsp_Comb_Inputs {
 interface sig_dsp_Comb {
     [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Comb_Inputs inputs;
+    [Value] attribute sig_dsp_Delay_Parameters parameters;
     [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
     attribute float previousSample;
@@ -1063,6 +1075,7 @@ interface sig_dsp_Allpass_Inputs {
 interface sig_dsp_Allpass {
     [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Allpass_Inputs inputs;
+    [Value] attribute sig_dsp_Delay_Parameters parameters;
     [Value] attribute sig_Signal_SingleMonoOutput outputs;
     attribute sig_DelayLine delayLine;
 };
@@ -1085,6 +1098,7 @@ interface sig_dsp_Chorus_Outputs {
 interface sig_dsp_Chorus {
     [Value] attribute sig_Signal signal;
     [Value] attribute sig_dsp_Chorus_Inputs inputs;
+    [Value] attribute sig_dsp_Delay_Parameters parameters;
     [Value] attribute sig_dsp_Chorus_Outputs outputs;
     attribute sig_DelayLine delayLine;
     [Value] attribute sig_osc_FastLFSine modulator;
@@ -1549,6 +1563,9 @@ interface Signals {
     [Const] sig_spec_Signal Delay_spec();
     sig_dsp_Delay Delay_new(sig_Allocator allocator, sig_SignalContext context,
         sig_Status status);
+    void Delay_prepare(any signal, sig_SignalContext context,
+        sig_Status status);
+    void Delay_release(any signal);
     void Delay_reset(sig_dsp_Delay signal, sig_SignalContext context);
     void Delay_read(sig_dsp_Delay signal, float source, unsigned long i);
     void Delay_generate(any signal);
@@ -1571,6 +1588,9 @@ interface Signals {
     [Const] sig_spec_Signal Comb_spec();
     sig_dsp_Comb Comb_new(sig_Allocator allocator, sig_SignalContext context,
         sig_Status status);
+    void Comb_prepare(any signal, sig_SignalContext context,
+        sig_Status status);
+    void Comb_release(any signal);
     void Comb_reset(sig_dsp_Comb signal, sig_SignalContext context);
     void Comb_generate(any signal);
     void Comb_destroy(sig_Allocator allocator, sig_dsp_Comb signal);
@@ -1578,6 +1598,9 @@ interface Signals {
     [Const] sig_spec_Signal Allpass_spec();
     sig_dsp_Allpass Allpass_new(sig_Allocator allocator,
         sig_SignalContext context, sig_Status status);
+    void Allpass_prepare(any signal, sig_SignalContext context,
+        sig_Status status);
+    void Allpass_release(any signal);
     void Allpass_reset(sig_dsp_Allpass signal, sig_SignalContext context);
     void Allpass_generate(any signal);
     void Allpass_destroy(sig_Allocator allocator, sig_dsp_Allpass signal);
@@ -1585,6 +1608,9 @@ interface Signals {
     [Const] sig_spec_Signal Chorus_spec();
     sig_dsp_Chorus Chorus_new(sig_Allocator allocator,
         sig_SignalContext context, sig_Status status);
+    void Chorus_prepare(any signal, sig_SignalContext context,
+        sig_Status status);
+    void Chorus_release(any signal);
     void Chorus_reset(sig_dsp_Chorus signal, sig_SignalContext context);
     void Chorus_generate(any signal);
     void Chorus_destroy(sig_Allocator allocator, sig_dsp_Chorus signal);
@@ -1867,6 +1893,8 @@ interface Signaletic {
         sig_AudioSettings audioSettings, sig_Status status);
     void SignalContext_destroy(sig_Allocator allocator,
         sig_SignalContext context);
+    sig_Allocator SignalContext_chooseAllocator(sig_SignalContext context,
+        sig_MemoryRequest request, sig_Status status);
     sig_SignalContext SignalContext_newOversampled(sig_Allocator allocator,
         sig_SignalContext context, octet factor, sig_Status status);
     void SignalContext_destroyOversampled(sig_Allocator allocator,
@@ -1951,6 +1979,7 @@ interface Signaletic {
         sig_AudioSettings audioSettings, sig_Status status);
     void AudioBlock_destroy(sig_Allocator allocator, any audioBlock);
 
+    unsigned long DelayLine_size(unsigned long maxDelayLength);
     sig_DelayLine DelayLine_new(sig_Allocator allocator,
         unsigned long maxDelayLength, sig_Status status);
     sig_DelayLine DelayLine_newSeconds(sig_Allocator allocator,
@@ -2013,6 +2042,8 @@ interface Signaletic {
     void Signal_setDefaults(any signal, sig_SignalContext context,
         sig_Status status);
     void Signal_reset(any signal, sig_SignalContext context);
+    void Signal_prepare(any signal, sig_SignalContext context,
+        sig_Status status);
     any Signal_new(sig_Allocator allocator, sig_SignalContext context,
         sig_spec_Signal spec, sig_Status status);
     void Signal_destroy(sig_Allocator allocator, any signal);
@@ -2024,6 +2055,8 @@ interface Signaletic {
         DOMString inputName, sig_Status status);
 
     void evaluateSignals(sig_List signalList);
+    void prepareSignals(sig_List signalList, sig_SignalContext context,
+        sig_Status status);
 
     sig_SignalListEvaluator SignalListEvaluator_new(
         sig_Allocator allocator, sig_List signalList, sig_Status status);

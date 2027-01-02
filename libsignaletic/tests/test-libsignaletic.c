@@ -8725,7 +8725,8 @@ void test_sig_dsp_DelayTap_repeatsNewestSampleForShortDelays(void) {
 struct sig_dsp_Allpass* newAllpass(float g) {
     struct sig_dsp_Allpass* allpass = sig_dsp_Allpass_new(&allocator, context,
         NULL);
-    allpass->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    allpass->parameters.maxDelayTime = 10.0f / audioSettings->sampleRate;
+    sig_Signal_prepare(allpass, context, NULL);
     allpass->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 10.0f / audioSettings->sampleRate, NULL);
     allpass->inputs.g = sig_AudioBlock_newWithValue(&allocator, audioSettings,
@@ -8763,7 +8764,8 @@ void test_sig_dsp_Allpass_outputsSourceWithoutGain(void) {
 
 struct sig_dsp_Comb* newComb(float feedbackGain, float lpfCoefficient) {
     struct sig_dsp_Comb* comb = sig_dsp_Comb_new(&allocator, context, NULL);
-    comb->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    comb->parameters.maxDelayTime = 10.0f / audioSettings->sampleRate;
+    sig_Signal_prepare(comb, context, NULL);
     comb->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
         audioSettings, 10.0f / audioSettings->sampleRate, NULL);
     comb->inputs.feedbackGain = sig_AudioBlock_newWithValue(&allocator,
@@ -9271,7 +9273,9 @@ void test_sig_dsp_Delay_spec(void) {
     delay->signal.generate(delay);
     testAssertBlockContainsValueOnly(6.0f, delay->outputs.main);
 
-    delay->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    setAndAssertSuccess(delay, "maxDelayTime",
+        10.0f / audioSettings->sampleRate);
+    sig_Signal_prepare(delay, context, NULL);
     connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, delay,
         "delayTime");
     delay->signal.generate(delay);
@@ -9317,7 +9321,9 @@ void test_sig_dsp_DelayWrite_spec(void) {
 
 void test_sig_dsp_Comb_spec(void) {
     struct sig_dsp_Comb* comb = sig_dsp_Comb_new(&allocator, context, NULL);
-    comb->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    setAndAssertSuccess(comb, "maxDelayTime",
+        10.0f / audioSettings->sampleRate);
+    sig_Signal_prepare(comb, context, NULL);
     connectValueAndAssertSuccess(1.0f, comb, "source");
     connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, comb,
         "delayTime");
@@ -9344,7 +9350,9 @@ void test_sig_dsp_Allpass_spec(void) {
     allpass->signal.generate(allpass);
     testAssertBlockContainsValueOnly(1.0f, allpass->outputs.main);
 
-    allpass->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    setAndAssertSuccess(allpass, "maxDelayTime",
+        10.0f / audioSettings->sampleRate);
+    sig_Signal_prepare(allpass, context, NULL);
     connectValueAndAssertSuccess(10.0f / audioSettings->sampleRate, allpass,
         "delayTime");
     connectValueAndAssertSuccess(0.5f, allpass, "g");
@@ -10030,7 +10038,7 @@ void test_sig_dsp_List_wrapsToOnlyItem(void) {
 struct sig_dsp_Chorus* newChorus(float delayTime) {
     struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context,
         NULL);
-    chorus->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    sig_Signal_prepare(chorus, context, NULL);
     chorus->inputs.source = sig_AudioBlock_newSilent(&allocator,
         audioSettings, NULL);
     chorus->inputs.delayTime = sig_AudioBlock_newWithValue(&allocator,
@@ -10277,7 +10285,7 @@ void test_sig_dsp_Chorus_sweepsThroughZeroWithFeedbackWithoutClicks(void) {
 void test_sig_dsp_Chorus_new_mixesSourceWithDelay(void) {
     struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context,
         NULL);
-    chorus->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    sig_Signal_prepare(chorus, context, NULL);
     chorus->inputs.source = sig_AudioBlock_newSilent(&allocator,
         audioSettings, NULL);
     FLOAT_ARRAY(chorus->inputs.source)[0] = 0.3f;
@@ -10310,7 +10318,7 @@ void test_sig_dsp_Chorus_spec(void) {
     const float sampleRate = audioSettings->sampleRate;
     struct sig_dsp_Chorus* chorus = sig_dsp_Chorus_new(&allocator, context,
         NULL);
-    chorus->delayLine = sig_DelayLine_new(&allocator, 64, NULL);
+    sig_Signal_prepare(chorus, context, NULL);
     connectValueAndAssertSuccess(0.3f, chorus, "source");
     connectValueAndAssertSuccess(10.0f / sampleRate, chorus, "delayTime");
     connectValueAndAssertSuccess(10.0f, chorus, "speed");
@@ -10616,8 +10624,7 @@ enum sig_test_ResourceType {
     SIG_TEST_RESOURCE_WAVETABLE_BANK,
     SIG_TEST_RESOURCE_ADDITIVE_WAVETABLE_BANK,
     SIG_TEST_RESOURCE_VALUES,
-    SIG_TEST_RESOURCE_DURATIONS,
-    SIG_TEST_RESOURCE_DELAY_LINE
+    SIG_TEST_RESOURCE_DURATIONS
 };
 
 struct sig_test_Resource {
@@ -10642,11 +10649,7 @@ static const struct sig_test_Resource resources[] = {
         ADDITIVE_WAVETABLE_BANK),
     RESOURCE(sig_dsp_List, list, VALUES),
     RESOURCE(sig_dsp_Sequencer, durations, DURATIONS),
-    RESOURCE(sig_dsp_Sequencer, values, VALUES),
-    RESOURCE(sig_dsp_Delay, delayLine, DELAY_LINE),
-    RESOURCE(sig_dsp_Comb, delayLine, DELAY_LINE),
-    RESOURCE(sig_dsp_Allpass, delayLine, DELAY_LINE),
-    RESOURCE(sig_dsp_Chorus, delayLine, DELAY_LINE)
+    RESOURCE(sig_dsp_Sequencer, values, VALUES)
 };
 
 void* newResource(enum sig_test_ResourceType type) {
@@ -10664,9 +10667,6 @@ void* newResource(enum sig_test_ResourceType type) {
             return newBufferFromSamples(values, 3);
         case SIG_TEST_RESOURCE_DURATIONS:
             return newBufferFromSamples(durations, 3);
-        case SIG_TEST_RESOURCE_DELAY_LINE:
-            // Shorter than a render, so that the delayed samples are heard.
-            return sig_DelayLine_new(&allocator, 256, NULL);
     }
 
     return NULL;
@@ -10687,6 +10687,9 @@ struct sig_Signal* newSignalWithResources(struct sig_SignalContext* context,
     const struct sig_spec_Signal* spec) {
     void* signal = sig_Signal_new(&allocator, context, spec, NULL);
     assignNewResources(signal);
+    // Shorter than a render, so that the delayed samples are heard.
+    sig_Signal_set(signal, "maxDelayTime", 0.005f, NULL);
+    sig_Signal_prepare(signal, context, NULL);
 
     return (struct sig_Signal*) signal;
 }
@@ -11359,6 +11362,252 @@ void test_sig_Status_reportResult_keepsFirstError(void) {
     TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
 }
 
+const struct sig_spec_Signal* const delaySpecs[] = {
+    &sig_dsp_Delay_spec,
+    &sig_dsp_Comb_spec,
+    &sig_dsp_Allpass_spec,
+    &sig_dsp_Chorus_spec
+};
+
+#define NUM_DELAY_SPECS (sizeof(delaySpecs) / sizeof(delaySpecs[0]))
+
+// A delay line, its buffer, and the buffer's samples.
+#define NUM_DELAY_LINE_ALLOCATIONS 3
+
+void test_sig_Signal_prepare_usesContextAllocator(void) {
+    context->allocator = &countingAllocator;
+
+    for (size_t i = 0; i < NUM_DELAY_SPECS; i++) {
+        const char* name = delaySpecs[i]->name;
+        struct sig_Status status;
+        sig_Status_init(&status);
+        countingAllocator_reset(0);
+        void* signal = sig_Signal_new(&allocator, context, delaySpecs[i],
+            NULL);
+
+        sig_Signal_prepare(signal, context, &status);
+        TEST_ASSERT_EQUAL_MESSAGE(SIG_RESULT_SUCCESS, status.result, name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(NUM_DELAY_LINE_ALLOCATIONS,
+            countingAllocator_numAllocations, name);
+
+        sig_Signal_destroy(&allocator, signal);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(NUM_DELAY_LINE_ALLOCATIONS,
+            countingAllocator_numFrees, name);
+    }
+}
+
+void test_sig_Signal_prepare_replacesDelayLine(void) {
+    context->allocator = &countingAllocator;
+    countingAllocator_reset(0);
+    struct sig_dsp_Comb* comb = newComb(0.0f, 0.0f);
+    connectValueAndAssertSuccess(20.0f / audioSettings->sampleRate, comb,
+        "delayTime");
+    setAndAssertSuccess(comb, "maxDelayTime",
+        20.0f / audioSettings->sampleRate);
+
+    sig_Signal_prepare(comb, context, NULL);
+
+    TEST_ASSERT_EQUAL_size_t(NUM_DELAY_LINE_ALLOCATIONS,
+        countingAllocator_numFrees);
+    const float expected[25] = {[20] = 1.0f};
+    generateAndAssertCombImpulseResponse(comb, expected);
+}
+
+void test_sig_Signal_prepare_reportsFailedAllocations(void) {
+    context->allocator = &countingAllocator;
+
+    for (size_t i = 1; i <= NUM_DELAY_LINE_ALLOCATIONS; i++) {
+        struct sig_Status status;
+        sig_Status_init(&status);
+        countingAllocator_reset(i);
+        struct sig_Signal* signal = sig_Signal_new(&allocator, context,
+            &sig_dsp_Delay_spec, NULL);
+
+        sig_Signal_prepare(signal, context, &status);
+
+        TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
+        signal->generate(signal);
+        sig_Signal_destroy(&allocator, signal);
+        TEST_ASSERT_EQUAL_size_t(countingAllocator_numAllocations,
+            countingAllocator_numFrees);
+    }
+}
+
+void test_sig_Signal_prepare_rejectsInvalidMaxDelayTime(void) {
+    const float maxDelayTimes[3] = {-0.1f, NAN, INFINITY};
+
+    for (size_t i = 0; i < 3; i++) {
+        struct sig_Status status;
+        sig_Status_init(&status);
+        struct sig_dsp_Delay* delay = sig_dsp_Delay_new(&allocator, context,
+            NULL);
+        delay->parameters.maxDelayTime = maxDelayTimes[i];
+
+        sig_Signal_prepare(delay, context, &status);
+
+        TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+    }
+}
+
+void test_sig_prepareSignals_preparesEverySignal(void) {
+    void* storage[3];
+    struct sig_List signals;
+    sig_List_init(&signals, storage, 3);
+    struct sig_dsp_Comb* comb = newComb(0.0f, 0.0f);
+    struct sig_dsp_Allpass* allpass = newAllpass(0.5f);
+    sig_List_append(&signals, comb, NULL);
+    sig_List_append(&signals, sig_dsp_Mul_new(&allocator, context, NULL),
+        NULL);
+    sig_List_append(&signals, allpass, NULL);
+    connectValueAndAssertSuccess(20.0f / audioSettings->sampleRate, comb,
+        "delayTime");
+    comb->parameters.maxDelayTime = 20.0f / audioSettings->sampleRate;
+    connectValueAndAssertSuccess(20.0f / audioSettings->sampleRate, allpass,
+        "delayTime");
+    allpass->parameters.maxDelayTime = 20.0f / audioSettings->sampleRate;
+    struct sig_Status status;
+    sig_Status_init(&status);
+
+    sig_prepareSignals(&signals, context, &status);
+
+    TEST_ASSERT_EQUAL(SIG_RESULT_SUCCESS, status.result);
+    const float expected[25] = {[20] = 1.0f};
+    generateAndAssertCombImpulseResponse(comb, expected);
+    allpass->inputs.source = comb->inputs.source;
+    allpass->signal.generate(allpass);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.75f,
+        FLOAT_ARRAY(allpass->outputs.main)[20]);
+}
+
+void test_sig_prepareSignals_reportsMissingSignal(void) {
+    void* storage[1] = {NULL};
+    struct sig_List signals;
+    sig_List_init(&signals, storage, 1);
+    sig_List_append(&signals, NULL, NULL);
+    struct sig_Status status;
+    sig_Status_init(&status);
+
+    sig_prepareSignals(&signals, context, &status);
+
+    TEST_ASSERT_EQUAL(SIG_ERROR_INVALID_ARGUMENT, status.result);
+}
+
+struct MemoryHost {
+    struct sig_MemoryRequest lastRequest;
+    const void* placedSignal;
+    struct sig_Allocator* placedAllocator;
+};
+
+// Places one Signal's memory with its own allocator.
+struct sig_Allocator* placeSignal(void* hostData,
+    const struct sig_MemoryRequest* request) {
+    struct MemoryHost* host = (struct MemoryHost*) hostData;
+    host->lastRequest = *request;
+
+    return (const void*) request->signal == host->placedSignal ?
+        host->placedAllocator : &allocator;
+}
+
+void useMemoryHost(struct MemoryHost* host) {
+    context->chooseAllocator = placeSignal;
+    context->hostData = host;
+}
+
+void test_sig_Signal_prepare_describesMemoryRequest(void) {
+    for (size_t i = 0; i < NUM_DELAY_SPECS; i++) {
+        const char* name = delaySpecs[i]->name;
+        void* signal = sig_Signal_new(&allocator, context, delaySpecs[i],
+            NULL);
+        struct MemoryHost host = {
+            .placedSignal = signal,
+            .placedAllocator = &countingAllocator
+        };
+        useMemoryHost(&host);
+        countingAllocator_reset(0);
+
+        sig_Signal_prepare(signal, context, NULL);
+
+        TEST_ASSERT_EQUAL_PTR_MESSAGE(signal, host.lastRequest.signal, name);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("delayLine", host.lastRequest.name,
+            name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(NUM_DELAY_LINE_ALLOCATIONS,
+            countingAllocator_numAllocations, name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(countingAllocator_numBytes,
+            host.lastRequest.size, name);
+    }
+}
+
+void test_sig_Signal_prepare_usesChosenAllocator(void) {
+    struct sig_dsp_Delay* placed = sig_dsp_Delay_new(&allocator, context,
+        NULL);
+    struct sig_dsp_Delay* other = sig_dsp_Delay_new(&allocator, context,
+        NULL);
+    struct MemoryHost host = {
+        .placedSignal = placed,
+        .placedAllocator = &countingAllocator
+    };
+    useMemoryHost(&host);
+    countingAllocator_reset(0);
+
+    sig_Signal_prepare(other, context, NULL);
+    TEST_ASSERT_EQUAL_size_t(0, countingAllocator_numAllocations);
+
+    sig_Signal_prepare(placed, context, NULL);
+    TEST_ASSERT_EQUAL_size_t(NUM_DELAY_LINE_ALLOCATIONS,
+        countingAllocator_numAllocations);
+}
+
+void test_sig_Signal_prepare_freesWithPreviousAllocator(void) {
+    struct sig_dsp_Delay* delay = sig_dsp_Delay_new(&allocator, context,
+        NULL);
+    struct MemoryHost host = {
+        .placedSignal = delay,
+        .placedAllocator = &countingAllocator
+    };
+    useMemoryHost(&host);
+    countingAllocator_reset(0);
+    sig_Signal_prepare(delay, context, NULL);
+
+    host.placedAllocator = &allocator;
+    sig_Signal_prepare(delay, context, NULL);
+
+    TEST_ASSERT_EQUAL_size_t(NUM_DELAY_LINE_ALLOCATIONS,
+        countingAllocator_numAllocations);
+    TEST_ASSERT_EQUAL_size_t(NUM_DELAY_LINE_ALLOCATIONS,
+        countingAllocator_numFrees);
+}
+
+void test_sig_Signal_prepare_reportsRefusedRequest(void) {
+    struct sig_Status status;
+    sig_Status_init(&status);
+    struct sig_dsp_Delay* delay = sig_dsp_Delay_new(&allocator, context,
+        NULL);
+    struct MemoryHost host = {.placedSignal = delay};
+    useMemoryHost(&host);
+
+    sig_Signal_prepare(delay, context, &status);
+
+    TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
+    delay->signal.generate(delay);
+}
+
+void test_sig_SignalContext_newOversampled_sharesMemoryPlacement(void) {
+    struct sig_SignalContext* oversampled;
+    context->allocator = &countingAllocator;
+    oversampled = sig_SignalContext_newOversampled(&allocator, context, 2,
+        NULL);
+    TEST_ASSERT_EQUAL_PTR(&countingAllocator, oversampled->allocator);
+
+    struct sig_dsp_Delay* delay = sig_dsp_Delay_new(&allocator, context,
+        NULL);
+    struct MemoryHost host = {.placedAllocator = &countingAllocator};
+    useMemoryHost(&host);
+    oversampled = sig_SignalContext_newOversampled(&allocator, context, 2,
+        NULL);
+    sig_Signal_prepare(delay, oversampled, NULL);
+    TEST_ASSERT_EQUAL_PTR(delay, host.lastRequest.signal);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -11872,6 +12121,17 @@ int main(void) {
     RUN_TEST(test_constructors_acceptEmptyObjects);
     RUN_TEST(test_sig_BufferView_new_rejectsInvalidRange);
     RUN_TEST(test_sig_Status_reportResult_keepsFirstError);
+    RUN_TEST(test_sig_Signal_prepare_usesContextAllocator);
+    RUN_TEST(test_sig_Signal_prepare_describesMemoryRequest);
+    RUN_TEST(test_sig_Signal_prepare_usesChosenAllocator);
+    RUN_TEST(test_sig_Signal_prepare_freesWithPreviousAllocator);
+    RUN_TEST(test_sig_Signal_prepare_reportsRefusedRequest);
+    RUN_TEST(test_sig_Signal_prepare_replacesDelayLine);
+    RUN_TEST(test_sig_Signal_prepare_reportsFailedAllocations);
+    RUN_TEST(test_sig_Signal_prepare_rejectsInvalidMaxDelayTime);
+    RUN_TEST(test_sig_prepareSignals_preparesEverySignal);
+    RUN_TEST(test_sig_prepareSignals_reportsMissingSignal);
+    RUN_TEST(test_sig_SignalContext_newOversampled_sharesMemoryPlacement);
 
     return UNITY_END();
 }

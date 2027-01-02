@@ -91,6 +91,7 @@ int main(void) {
     host.Init(&audioSettings, (struct sig_SignalEvaluator*) evaluator);
 
     buildGraph(context, &status);
+    sig_prepareSignals(&signals, context, &status);
     sig::libdaisy::HaltOnError(&status);
 
     host.Start();
