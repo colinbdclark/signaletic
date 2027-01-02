@@ -13,31 +13,19 @@ jobs:
 
         steps:
             - uses: actions/checkout@v2
-            - uses: actions/setup-python@v5
-              with:
-                  python-version: "3.12"
-            - uses: BSFishy/pip-action@v1
-              with:
-                  packages: |
-                      meson
-                      ninja
-
-            - name: Prepare MSVC (Windows-only)
-              if: runner.os == 'Windows'
-              uses: bus1/cabuild/action/msdevshell@v1
 
             # Build libsignaletic for the native architecture
             - name: Native build
               run: |
                   cd libsignaletic
-                  meson setup build/native
-                  meson compile -C build/native
+                  cmake -S . -B build/native
+                  cmake --build build/native --parallel
 
             # Tests
             - name: Run native unit tests
               run: |
                   cd libsignaletic
-                  meson test -C build/native -v
+                  ctest --test-dir build/native -C Debug --verbose
 
             - name: Run Daisy host unit tests
               if: runner.os != 'Windows'
@@ -50,14 +38,6 @@ jobs:
 
         steps:
             - uses: actions/checkout@v2
-            - uses: actions/setup-python@v5
-              with:
-                  python-version: "3.12"
-            - uses: BSFishy/pip-action@v1
-              with:
-                  packages: |
-                      meson
-                      ninja
             - uses: mymindstorm/setup-emsdk@v11
               with:
                   version: 7.0.5

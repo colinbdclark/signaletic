@@ -5,9 +5,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="$SCRIPT_DIR/build"
 
 # Build the reverbs' unit tests natively and run them.
-if [ ! -d "$BUILD_DIR" ]; then
-    meson setup "$BUILD_DIR" "$SCRIPT_DIR"
-fi
-
-meson compile -C "$BUILD_DIR"
-meson test -C "$BUILD_DIR" -v
+cmake -S "$SCRIPT_DIR" -B "$BUILD_DIR"
+cmake --build "$BUILD_DIR" --parallel
+ctest --test-dir "$BUILD_DIR" --verbose

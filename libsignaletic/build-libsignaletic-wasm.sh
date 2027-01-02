@@ -1,15 +1,12 @@
 #!/bin/sh
 set -e
 
-echo "\nGenerating Web Assembly Bindings"
-mkdir -p build/bindings
-$EMSDK/upstream/emscripten/tools/webidl_binder wasm/bindings/libsignaletic-web-bindings.idl build/bindings/libsignaletic-web-bindings
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+BUILD_DIR="$SCRIPT_DIR/build/wasm"
 
-echo "\nCompiling Web Assembly"
-if [ -d "build/wasm" ]; then
-    meson setup --reconfigure build/wasm --cross-file=wasm-cross-compile.txt --buildtype=release
-else
-    meson setup build/wasm --cross-file=wasm-cross-compile.txt --buildtype=release
-fi
-
-meson compile -C build/wasm
+# CMake's default release flags disable assertions, so these replace them.
+emcmake cmake -S "$SCRIPT_DIR" -B "$BUILD_DIR" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS_RELEASE=-O3 \
+    -DCMAKE_CXX_FLAGS_RELEASE=-O3
+cmake --build "$BUILD_DIR" --parallel

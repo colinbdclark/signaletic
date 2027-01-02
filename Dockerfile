@@ -1,8 +1,5 @@
 FROM emscripten/emsdk:7.0.5
 
-# Ubuntu 24.04 marks its Python installation as externally managed.
-RUN pip3 install --break-system-packages meson ninja
-
 WORKDIR /gcc-arm
 ARG TARGETARCH
 RUN if [ "$TARGETARCH" = "amd64" ]; \

@@ -38,8 +38,8 @@ The design of this project is still in flux, and will more fully emerge as I bec
 ### macOS
 
 #### libsignaletic
-[Meson](https://mesonbuild.com/) and the XCode command line tools are required to build the Signaletic library:
-1. ```brew install meson```
+[CMake](https://cmake.org/) 3.21 or later and the XCode command line tools are required to build the Signaletic library:
+1. ```brew install cmake```
 2. ```xcode-select --install```
 
 #### libsignaletic Web Assembly
@@ -52,21 +52,21 @@ Docker is also used to cross-compile the Signaletic examples for embedded platfo
 2. Follow the [Daisy Toolchain](https://github.com/electro-smith/DaisyWiki/wiki/1.-Setting-Up-Your-Development-Environment#1-install-the-toolchain) installation instructions.
 
 ### Windows
-1. Install Meson using the [Meson Installer](https://github.com/mesonbuild/meson/releases)
+1. Install [Visual Studio](https://visualstudio.microsoft.com/) with its C++ tools, which include CMake.
 2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ## Building Signaletic
 
 ### macOS, Linux, and Windows
 
-On Windows, use a VS Command Prompt or set the appropriate environment variables so that MSVC is the default compiler.
+On Windows, run these commands in a Visual Studio Developer Command Prompt.
 
 #### libsignaletic Native
 1. ```cd libsignaletic```
-2. ```meson setup build/native```
-3. ```meson compile -C build/native```
+2. ```cmake -S . -B build/native```
+3. ```cmake --build build/native```
 
-To remove all previous build artifacts and rebuild, run ```rm -r build/native && meson setup build/native``` or run ```meson setup build/native --wipe```.
+To remove all previous build artifacts and rebuild, run ```cmake --build build/native --clean-first```.
 
 #### libsignaletic for Web Assembly
 At the root of the Signaletic repository:
@@ -75,7 +75,7 @@ At the root of the Signaletic repository:
 
 #### Running the Unit Tests
 
-1. Native: ```meson test -C build/native -v```
+1. Native: ```ctest --test-dir build/native --verbose```. On Windows, add ```-C Debug```.
 2. Node.js wasm: ```sh libsignaletic/run-wasm-tests.sh```
 3. Browser wasm: Open ```libsignaletic/tests/test-libsignaletic.html``` using VS Code's Live Server plugin or other web server.
 4. Daisy host and example Signals (run natively, without hardware):

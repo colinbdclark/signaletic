@@ -2,7 +2,7 @@
     "tasks": [
         {
             "label": "Build libsignaletic",
-            "command": "meson compile -C build/native",
+            "command": "sh compile.sh",
             "options": {
                 "cwd": "${workspaceFolder}/libsignaletic"
             },
@@ -17,7 +17,7 @@
         },
         {
             "label": "Test libsignaletic",
-            "command": "meson test -C build/native -v",
+            "command": "sh run-tests.sh",
             "options": {
                 "cwd": "${workspaceFolder}/libsignaletic"
             },
@@ -32,7 +32,7 @@
         },
         {
             "label": "Build libsignaletic Web Assembly",
-            "command": "meson compile -C build/wasm",
+            "command": "cd .. && sh docker-build-wasm.sh",
             "options": {
                 "cwd": "${workspaceFolder}/libsignaletic"
             },
@@ -44,7 +44,7 @@
         },
         {
             "label": "Clean build libsignaletic",
-            "command": "meson compile -C build/native --clean; meson compile -C build/native",
+            "command": "cmake --build build/native --clean-first",
             "options": {
                 "cwd": "${workspaceFolder}/libsignaletic"
             },
@@ -56,7 +56,7 @@
         },
         {
             "label": "Clean build libsignaletic Web Assembly",
-            "command": "meson compile -C build/wasm --clean; meson compile -C build/wasm",
+            "command": "rm -rf build/wasm && cd .. && sh docker-build-wasm.sh",
             "options": {
                 "cwd": "${workspaceFolder}/libsignaletic"
             },
