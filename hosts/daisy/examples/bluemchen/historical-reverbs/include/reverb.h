@@ -148,10 +148,11 @@ extern const struct sig_spec_Signal sig_dsp_Reverb_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new reverb, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a reverb.
@@ -208,9 +209,9 @@ const struct sig_spec_Signal sig_dsp_Reverb_spec = {
 };
 
 struct sig_dsp_Reverb* sig_dsp_Reverb_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context) {
+    struct sig_SignalContext* context, struct sig_Status* status) {
     struct sig_dsp_Reverb* self = (struct sig_dsp_Reverb*) sig_Signal_new(
-        allocator, context, &sig_dsp_Reverb_spec, NULL);
+        allocator, context, &sig_dsp_Reverb_spec, status);
     if (self == NULL) {
         return NULL;
     }
@@ -573,7 +574,7 @@ float_array_ptr sig_ReverbBuilder_addDecayingComb(
 void sig_ReverbBuilder_init(struct sig_ReverbBuilder* self,
     struct sig_Allocator* allocator, struct sig_Allocator* delayLineAllocator,
     struct sig_SignalContext* context, struct sig_Status* status) {
-    self->reverb = sig_dsp_Reverb_new(allocator, context);
+    self->reverb = sig_dsp_Reverb_new(allocator, context, status);
     self->allocator = allocator;
     self->delayLineAllocator = delayLineAllocator;
     self->context = context;
@@ -607,7 +608,7 @@ void* sig_ReverbBuilder_addSignal(struct sig_ReverbBuilder* self,
     const struct sig_spec_Signal* spec,
     const struct sig_ReverbBinding* bindings, size_t numBindings) {
     void* signal = sig_Signal_new(self->allocator, self->context, spec,
-        NULL);
+        self->status);
     for (size_t i = 0; i < numBindings; i++) {
         sig_ReverbBuilder_bind(self, signal, &bindings[i]);
     }
@@ -629,7 +630,7 @@ float_array_ptr sig_ReverbBuilder_addConstant(struct sig_ReverbBuilder* self,
     float value) {
     // The value never changes, so it isn't in the list of Signals to evaluate.
     return sig_dsp_ConstantValue_new(self->allocator, self->context,
-        value)->outputs.main;
+        value, self->status)->outputs.main;
 }
 
 float_array_ptr sig_ReverbBuilder_addBinaryOp(struct sig_ReverbBuilder* self,

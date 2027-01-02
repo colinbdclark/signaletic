@@ -48,7 +48,7 @@ void generateAndAssertLastSample(float expected, size_t numBlocks,
 
 void test_sig_dsp_DynamicScaleOffset(void) {
     struct sig_dsp_DynamicScaleOffset* signal =
-        sig_dsp_DynamicScaleOffset_new(&allocator, context);
+        sig_dsp_DynamicScaleOffset_new(&allocator, context, NULL);
     signal->inputs.source = newBlock(0.5f);
     generateAndAssertLastSample(0.5f, 1, signal, signal->outputs.main);
 
@@ -59,7 +59,7 @@ void test_sig_dsp_DynamicScaleOffset(void) {
 
 void test_sig_dsp_ScaledClockFrequency(void) {
     struct sig_dsp_ScaledClockFrequency* clock =
-        sig_dsp_ScaledClockFrequency_new(&allocator, context);
+        sig_dsp_ScaledClockFrequency_new(&allocator, context, NULL);
     clock->inputs.clock = newBlock(0.0f);
     FLOAT_ARRAY(clock->inputs.clock)[0] = 1.0f;
 
@@ -76,7 +76,7 @@ void test_sig_dsp_MultiTapDelay(void) {
     struct sig_Buffer tapTimes = {.length = 2, .samples = times};
     struct sig_Buffer tapGains = {.length = 2, .samples = gains};
     struct sig_dsp_MultiTapDelay* delay = sig_dsp_MultiTapDelay_new(&allocator,
-        context);
+        context, NULL);
     delay->delayLine = sig_DelayLine_new(&allocator, 256, NULL);
     delay->tapTimes = &tapTimes;
     delay->tapGains = &tapGains;
@@ -92,7 +92,7 @@ void test_sig_dsp_MultiTapDelay(void) {
 }
 
 void test_sig_dsp_Bob_passesLowFrequencies(void) {
-    struct sig_dsp_Bob* filter = sig_dsp_Bob_new(&allocator, context);
+    struct sig_dsp_Bob* filter = sig_dsp_Bob_new(&allocator, context, NULL);
     filter->inputs.source = newBlock(0.1f);
     filter->inputs.frequency = newBlock(1000.0f);
     generateAndAssertLastSample(0.1f, 100, filter, filter->outputs.main);
@@ -102,7 +102,7 @@ void test_sig_dsp_Bob_passesLowFrequencies(void) {
 
 void test_sig_dsp_BifocalsLadder_passesLowFrequencies(void) {
     struct sig_dsp_BifocalsLadder* filter = sig_dsp_BifocalsLadder_new(
-        &allocator, context);
+        &allocator, context, NULL);
     filter->inputs.source = newBlock(0.01f);
     filter->inputs.frequency = newBlock(1000.0f);
     filter->inputs.wavefolderGain = newBlock(1.0f);
@@ -111,7 +111,8 @@ void test_sig_dsp_BifocalsLadder_passesLowFrequencies(void) {
 
 void test_sig_dsp_Looper_repeatsRecording(void) {
     struct sig_Buffer* buffer = sig_Buffer_new(&allocator, 1024, NULL);
-    struct sig_dsp_Looper* looper = sig_dsp_Looper_new(&allocator, context);
+    struct sig_dsp_Looper* looper = sig_dsp_Looper_new(&allocator, context,
+        NULL);
     sig_dsp_Looper_setBuffer(looper, buffer);
     looper->inputs.source = newBlock(0.5f);
     looper->inputs.record = newBlock(1.0f);
@@ -141,7 +142,7 @@ void test_sig_host_SummedCVIn(void) {
         .adcChannels = adcChannels
     };
     struct sig_host_SummedCVIn* cvIn = sig_host_SummedCVIn_new(&allocator,
-        context);
+        context, NULL);
     generateAndAssertLastSample(0.0f, 1, cvIn, cvIn->outputs.main);
 
     cvIn->hardware = &hardware;
@@ -155,7 +156,7 @@ void test_sig_host_SummedCVIn(void) {
 
 void test_sig_dsp_ScaledClockFrequency_scalesBPM(void) {
     struct sig_dsp_ScaledClockFrequency* clock =
-        sig_dsp_ScaledClockFrequency_new(&allocator, context);
+        sig_dsp_ScaledClockFrequency_new(&allocator, context, NULL);
     clock->inputs.clock = newBlock(0.0f);
     FLOAT_ARRAY(clock->inputs.clock)[0] = 1.0f;
     clock->inputs.scale = newBlock(0.001f);
@@ -163,7 +164,8 @@ void test_sig_dsp_ScaledClockFrequency_scalesBPM(void) {
 }
 
 void test_sig_dsp_Looper_outputsSourceWithoutBuffer(void) {
-    struct sig_dsp_Looper* looper = sig_dsp_Looper_new(&allocator, context);
+    struct sig_dsp_Looper* looper = sig_dsp_Looper_new(&allocator, context,
+        NULL);
     looper->inputs.source = newBlock(0.5f);
     looper->inputs.record = newBlock(1.0f);
     generateAndAssertLastSample(0.5f, 2, looper, looper->outputs.main);
@@ -175,7 +177,7 @@ void test_sig_dsp_Looper_outputsSourceWithoutBuffer(void) {
 
 void test_sig_dsp_BifocalsLadder_new_doesNotFold(void) {
     struct sig_dsp_BifocalsLadder* filter = sig_dsp_BifocalsLadder_new(
-        &allocator, context);
+        &allocator, context, NULL);
     filter->inputs.source = newBlock(0.01f);
     generateAndAssertLastSample(0.01f, 100, filter, filter->outputs.main);
 }

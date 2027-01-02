@@ -32,35 +32,35 @@ struct sig_host_AudioOut* rightOut;
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    freqCV = sig_host_CVIn_new(&allocator, context);
+    freqCV = sig_host_CVIn_new(&allocator, context, status);
     freqCV->hardware = &host.device.hardware;
     sig_List_append(&signals, freqCV, status);
     freqCV->parameters.control = sig_host_CV_IN_1;
     freqCV->parameters.scale = 1760.0f;
 
-    osc = sig_dsp_SineOscillator_new(&allocator, context);
+    osc = sig_dsp_SineOscillator_new(&allocator, context, status);
     sig_List_append(&signals, osc, status);
     osc->inputs.frequency = freqCV->outputs.main;
 
-    gain = sig_host_CVIn_new(&allocator, context);
+    gain = sig_host_CVIn_new(&allocator, context, status);
     gain->hardware = &host.device.hardware;
     sig_List_append(&signals, gain, status);
     gain->parameters.control = sig_host_CV_IN_2;
     gain->parameters.scale = 0.5f;
     gain->parameters.offset = 0.5f;
 
-    vca = sig_dsp_Mul_new(&allocator, context);
+    vca = sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, vca, status);
     vca->inputs.left = osc->outputs.main;
     vca->inputs.right = gain->outputs.main;
 
-    leftOut = sig_host_AudioOut_new(&allocator, context);
+    leftOut = sig_host_AudioOut_new(&allocator, context, status);
     leftOut->hardware = &host.device.hardware;
     sig_List_append(&signals, leftOut, status);
     leftOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftOut->inputs.source = vca->outputs.main;
 
-    rightOut = sig_host_AudioOut_new(&allocator, context);
+    rightOut = sig_host_AudioOut_new(&allocator, context, status);
     rightOut->hardware = &host.device.hardware;
     sig_List_append(&signals, rightOut, status);
     rightOut->parameters.channel = sig_host_AUDIO_OUT_2;

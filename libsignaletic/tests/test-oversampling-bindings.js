@@ -348,7 +348,7 @@ test("only an oversampled SoftClip has an oversampler", () => {
 
     const oversampled = sig.dsp.SoftClip_newOversampled(allocator, context,
         getDesign("fir60"), 4, status);
-    const plain = sig.dsp.SoftClip_new(allocator, context);
+    const plain = sig.dsp.SoftClip_new(allocator, context, null);
 
     assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
     assert.notEqual(Module.getPointer(oversampled.oversampler), 0);
@@ -389,7 +389,7 @@ for (const name of DESIGN_NAMES) {
             design, status);
         assert.equal(status.result, Module.SIG_RESULT_SUCCESS);
         sig.Status_reset(status);
-        const softClip = sig.dsp.SoftClip_new(allocator, region);
+        const softClip = sig.dsp.SoftClip_new(allocator, region, null);
         const downsample = sig.dsp.Downsample_new(allocator, context, region,
             design, status);
         assert.equal(status.result, Module.SIG_RESULT_SUCCESS);

@@ -61,7 +61,7 @@ void UpdateOled() {
 void buildSignalGraph(struct sig_SignalContext* context,
      struct sig_Status* status) {
     /** Frequency controls **/
-    coarseFreqKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    coarseFreqKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     coarseFreqKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, coarseFreqKnob, status);
     coarseFreqKnob->parameters.control = sig_host_KNOB_1;
@@ -69,7 +69,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     coarseFreqKnob->parameters.offset = -11.0f; // 0.1 Hz
     coarseFreqKnob->parameters.time = 0.01f;
 
-    fineFreqKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    fineFreqKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     fineFreqKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, fineFreqKnob, status);
     fineFreqKnob->parameters.control = sig_host_KNOB_2;
@@ -78,27 +78,27 @@ void buildSignalGraph(struct sig_SignalContext* context,
     fineFreqKnob->parameters.offset = -(1.0f/12.0f);
     fineFreqKnob->parameters.time = 0.01f;
 
-    vOctCVIn = sig_host_CVIn_new(&allocator, context);
+    vOctCVIn = sig_host_CVIn_new(&allocator, context, status);
     vOctCVIn->hardware = &host.device.hardware;
     sig_List_append(&signals, vOctCVIn, status);
     vOctCVIn->parameters.control = sig_host_CV_IN_1;
     vOctCVIn->parameters.scale = 5.0f;
 
-    coarsePlusVOct = sig_dsp_Add_new(&allocator, context);
+    coarsePlusVOct = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, coarsePlusVOct, status);
     coarsePlusVOct->inputs.left = coarseFreqKnob->outputs.main;
     coarsePlusVOct->inputs.right = vOctCVIn->outputs.main;
 
-    coarseVOctPlusFine = sig_dsp_Add_new(&allocator, context);
+    coarseVOctPlusFine = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, coarseVOctPlusFine, status);
     coarseVOctPlusFine->inputs.left = coarsePlusVOct->outputs.main;
     coarseVOctPlusFine->inputs.right = fineFreqKnob->outputs.main;
 
-    frequency = sig_dsp_LinearToFreq_new(&allocator, context);
+    frequency = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, frequency, status);
     frequency->inputs.source = coarseVOctPlusFine->outputs.main;
 
-    osc = sig_dsp_SineOscillator_new(&allocator, context);
+    osc = sig_dsp_SineOscillator_new(&allocator, context, status);
     sig_List_append(&signals, osc, status);
     osc->inputs.frequency = frequency->outputs.main;
 
@@ -109,21 +109,21 @@ void buildSignalGraph(struct sig_SignalContext* context,
     // gain is required. 0.70f seems safe.
     // I haven't noticed an issue like this with modules based
     // on the Patch SM board.
-    gainLevel = sig_dsp_ConstantValue_new(&allocator, context, 0.70f);
+    gainLevel = sig_dsp_ConstantValue_new(&allocator, context, 0.70f, status);
 
-    gain = sig_dsp_Mul_new(&allocator, context);
+    gain = sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, gain, status);
     gain->inputs.left = osc->outputs.main;
     gain->inputs.right = gainLevel->outputs.main;
     sig_List_append(&signals, gain, status);
 
-    leftOut = sig_host_AudioOut_new(&allocator, context);
+    leftOut = sig_host_AudioOut_new(&allocator, context, status);
     leftOut->hardware = &host.device.hardware;
     leftOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftOut->inputs.source = gain->outputs.main;
     sig_List_append(&signals, leftOut, status);
 
-    rightOut = sig_host_AudioOut_new(&allocator, context);
+    rightOut = sig_host_AudioOut_new(&allocator, context, status);
     rightOut->hardware = &host.device.hardware;
     rightOut->parameters.channel = sig_host_AUDIO_OUT_2;
     rightOut->inputs.source = gain->outputs.main;

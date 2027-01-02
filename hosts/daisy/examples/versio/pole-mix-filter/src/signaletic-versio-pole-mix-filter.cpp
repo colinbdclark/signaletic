@@ -101,62 +101,62 @@ struct sig_host_AudioOut* rightOut;
 
 void buildSignalGraph(struct sig_SignalContext* context,
      struct sig_Status* status) {
-    frequencyCV = sig_host_FilteredCVIn_new(&allocator, context);
+    frequencyCV = sig_host_FilteredCVIn_new(&allocator, context, status);
     frequencyCV->hardware = &host.device.hardware;
     sig_List_append(&signals, frequencyCV, status);
     frequencyCV->parameters.control = sig_host_CV_IN_1;
     frequencyCV->parameters.scale = 5.0f;
     frequencyCV->parameters.time = 0.1f;
 
-    frequencySkewCV = sig_host_FilteredCVIn_new(&allocator, context);
+    frequencySkewCV = sig_host_FilteredCVIn_new(&allocator, context, status);
     frequencySkewCV->hardware = &host.device.hardware;
     sig_List_append(&signals, frequencySkewCV, status);
     frequencySkewCV->parameters.control = sig_host_CV_IN_7;
     frequencySkewCV->parameters.scale = 2.5f;
     frequencySkewCV->parameters.time = 0.1f;
 
-    rectifiedSkew = sig_dsp_Abs_new(&allocator, context);
+    rectifiedSkew = sig_dsp_Abs_new(&allocator, context, status);
     sig_List_append(&signals, rectifiedSkew, status);
     rectifiedSkew->inputs.source = frequencySkewCV->outputs.main;
 
-    frequencyCVSkewAdder = sig_dsp_Add_new(&allocator, context);
+    frequencyCVSkewAdder = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, frequencyCVSkewAdder, status);
     frequencyCVSkewAdder->inputs.left = frequencyCV->outputs.main;
     frequencyCVSkewAdder->inputs.right = rectifiedSkew->outputs.main;
 
-    leftFrequencyCVSkewed = sig_dsp_Branch_new(&allocator, context);
+    leftFrequencyCVSkewed = sig_dsp_Branch_new(&allocator, context, status);
     sig_List_append(&signals, leftFrequencyCVSkewed, status);
     leftFrequencyCVSkewed->inputs.condition = frequencySkewCV->outputs.main;
     leftFrequencyCVSkewed->inputs.on = frequencyCV->outputs.main;
     leftFrequencyCVSkewed->inputs.off = frequencyCVSkewAdder->outputs.main;
 
-    leftFrequency = sig_dsp_LinearToFreq_new(&allocator, context);
+    leftFrequency = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, leftFrequency, status);
     leftFrequency->inputs.source = leftFrequencyCVSkewed->outputs.main;
 
-    rightFrequencyCVSkewed = sig_dsp_Branch_new(&allocator, context);
+    rightFrequencyCVSkewed = sig_dsp_Branch_new(&allocator, context, status);
     sig_List_append(&signals, rightFrequencyCVSkewed, status);
     rightFrequencyCVSkewed->inputs.condition = frequencySkewCV->outputs.main;
     rightFrequencyCVSkewed->inputs.on = frequencyCVSkewAdder->outputs.main;
     rightFrequencyCVSkewed->inputs.off = frequencyCV->outputs.main;
 
-    rightFrequency = sig_dsp_LinearToFreq_new(&allocator, context);
+    rightFrequency = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, rightFrequency, status);
     rightFrequency->inputs.source = rightFrequencyCVSkewed->outputs.main;
 
-    resonance = sig_host_FilteredCVIn_new(&allocator, context);
+    resonance = sig_host_FilteredCVIn_new(&allocator, context, status);
     resonance->hardware = &host.device.hardware;
     sig_List_append(&signals, resonance, status);
     resonance->parameters.control = sig_host_CV_IN_5;
     resonance->parameters.scale = 0.9f;
     resonance->parameters.offset = 0.9f;
 
-    a = sig_host_TriSwitchIn_new(&allocator, context);
+    a = sig_host_TriSwitchIn_new(&allocator, context, status);
     a->hardware = &host.device.hardware;
     sig_List_append(&signals, a, status);
     a->parameters.control = sig_host_TRISWITCH_1;
 
-    b = sig_host_FilteredCVIn_new(&allocator, context);
+    b = sig_host_FilteredCVIn_new(&allocator, context, status);
     b->hardware = &host.device.hardware;
     sig_List_append(&signals, b, status);
     b->parameters.control = sig_host_CV_IN_2;
@@ -164,7 +164,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     b->parameters.offset = -4.0f;
     b->parameters.time = 0.1f;
 
-    c = sig_host_FilteredCVIn_new(&allocator, context);
+    c = sig_host_FilteredCVIn_new(&allocator, context, status);
     c->hardware = &host.device.hardware;
     sig_List_append(&signals, c, status);
     c->parameters.control = sig_host_CV_IN_3;
@@ -172,7 +172,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     c->parameters.offset = 12.0f;
     c->parameters.time = 0.1f;
 
-    d = sig_host_FilteredCVIn_new(&allocator, context);
+    d = sig_host_FilteredCVIn_new(&allocator, context, status);
     d->hardware = &host.device.hardware;
     sig_List_append(&signals, d, status);
     d->parameters.control = sig_host_CV_IN_6;
@@ -180,7 +180,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     d->parameters.offset = -16.0f;
     d->parameters.time = 0.1f;
 
-    e = sig_host_FilteredCVIn_new(&allocator, context);
+    e = sig_host_FilteredCVIn_new(&allocator, context, status);
     e->hardware = &host.device.hardware;
     sig_List_append(&signals, e, status);
     e->parameters.control = sig_host_CV_IN_4;
@@ -188,19 +188,19 @@ void buildSignalGraph(struct sig_SignalContext* context,
     e->parameters.offset = 8.0f;
     e->parameters.time = 0.1f;
 
-    leftIn = sig_host_AudioIn_new(&allocator, context);
+    leftIn = sig_host_AudioIn_new(&allocator, context, status);
     leftIn->hardware = &host.device.hardware;
     sig_List_append(&signals, leftIn, status);
     leftIn->parameters.channel = sig_host_AUDIO_IN_1;
 
-    preGain = sig_dsp_ConstantValue_new(&allocator, context, 1.1f);
+    preGain = sig_dsp_ConstantValue_new(&allocator, context, 1.1f, status);
 
-    leftVCA = sig_dsp_Mul_new(&allocator, context);
+    leftVCA = sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, leftVCA, status);
     leftVCA->inputs.left = leftIn->outputs.main;
     leftVCA->inputs.right = preGain->outputs.main;
 
-    leftFilter = sig_dsp_Ladder_new(&allocator, context);
+    leftFilter = sig_dsp_Ladder_new(&allocator, context, status);
     sig_List_append(&signals, leftFilter, status);
     leftFilter->parameters.passbandGain = 0.5f;
     leftFilter->inputs.source = leftVCA->outputs.main;
@@ -212,27 +212,27 @@ void buildSignalGraph(struct sig_SignalContext* context,
     leftFilter->inputs.pole3Gain = d->outputs.main;
     leftFilter->inputs.pole4Gain = e->outputs.main;
 
-    leftSaturation = sig_dsp_Tanh_new(&allocator, context);
+    leftSaturation = sig_dsp_Tanh_new(&allocator, context, status);
     sig_List_append(&signals, leftSaturation, status);
     leftSaturation->inputs.source = leftFilter->outputs.main;
 
-    leftOut = sig_host_AudioOut_new(&allocator, context);
+    leftOut = sig_host_AudioOut_new(&allocator, context, status);
     leftOut->hardware = &host.device.hardware;
     sig_List_append(&signals, leftOut, status);
     leftOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftOut->inputs.source = leftSaturation->outputs.main;
 
-    rightIn = sig_host_AudioIn_new(&allocator, context);
+    rightIn = sig_host_AudioIn_new(&allocator, context, status);
     rightIn->hardware = &host.device.hardware;
     sig_List_append(&signals, rightIn, status);
     rightIn->parameters.channel = sig_host_AUDIO_IN_2;
 
-    rightVCA = sig_dsp_Mul_new(&allocator, context);
+    rightVCA = sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, rightVCA, status);
     rightVCA->inputs.left = rightIn->outputs.main;
     rightVCA->inputs.right = preGain->outputs.main;
 
-    rightFilter = sig_dsp_Ladder_new(&allocator, context);
+    rightFilter = sig_dsp_Ladder_new(&allocator, context, status);
     sig_List_append(&signals, rightFilter, status);
     leftFilter->parameters.passbandGain = 0.5f;
     rightFilter->inputs.source = rightVCA->outputs.main;
@@ -244,11 +244,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
     rightFilter->inputs.pole3Gain = d->outputs.main;
     rightFilter->inputs.pole4Gain = e->outputs.main;
 
-    rightSaturation = sig_dsp_Tanh_new(&allocator, context);
+    rightSaturation = sig_dsp_Tanh_new(&allocator, context, status);
     sig_List_append(&signals, rightSaturation, status);
     rightSaturation->inputs.source = rightFilter->outputs.main;
 
-    rightOut = sig_host_AudioOut_new(&allocator, context);
+    rightOut = sig_host_AudioOut_new(&allocator, context, status);
     rightOut->hardware = &host.device.hardware;
     sig_List_append(&signals, rightOut, status);
     rightOut->parameters.channel = sig_host_AUDIO_OUT_2;

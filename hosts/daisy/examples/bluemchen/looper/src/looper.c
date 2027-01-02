@@ -48,9 +48,10 @@ void sig_dsp_Looper_reset(void* signal, struct sig_SignalContext* context) {
 }
 
 struct sig_dsp_Looper* sig_dsp_Looper_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_dsp_Looper*) sig_Signal_new(allocator, context,
-        &sig_dsp_Looper_spec, NULL);
+        &sig_dsp_Looper_spec, status);
 }
 
 // TODO: Should buffers just be required at initialization? (Probably, yes.)

@@ -155,58 +155,58 @@ struct sig_host_AudioOut* rightOut;
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    shapeKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    shapeKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     shapeKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, shapeKnob, status);
     shapeKnob->parameters.control = sig_host_KNOB_4;
 
-    shapeCVIn = sig_host_FilteredCVIn_new(&allocator, context);
+    shapeCVIn = sig_host_FilteredCVIn_new(&allocator, context, status);
     shapeCVIn->hardware = &host.device.hardware;
     sig_List_append(&signals, shapeCVIn, status);
     shapeCVIn->parameters.control = sig_host_CV_IN_1;
     shapeCVIn->parameters.scale = 2.0f;
 
-    shape = sig_dsp_Add_new(&allocator, context);
+    shape = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, shape, status);
     shape->inputs.left = shapeKnob->outputs.main;
     shape->inputs.right = shapeCVIn->outputs.main;
 
-    aList = sig_dsp_List_new(&allocator, context);
+    aList = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, aList, status);
     aList->list = &aCoefficientBuffer;
     aList->parameters.wrap = 0.0f;
     aList->parameters.interpolate = 1.0f;
     aList->inputs.index = shape->outputs.main;
 
-    bList = sig_dsp_List_new(&allocator, context);
+    bList = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, bList, status);
     bList->list = &bCoefficientBuffer;
     bList->parameters.wrap = 0.0f;
     bList->parameters.interpolate = 1.0f;
     bList->inputs.index = shape->outputs.main;
 
-    cList = sig_dsp_List_new(&allocator, context);
+    cList = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, cList, status);
     cList->list = &cCoefficientBuffer;
     cList->parameters.wrap = 0.0f;
     cList->parameters.interpolate = 1.0f;
     cList->inputs.index = shape->outputs.main;
 
-    dList = sig_dsp_List_new(&allocator, context);
+    dList = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, dList, status);
     dList->list = &dCoefficientBuffer;
     dList->parameters.wrap = 0.0f;
     dList->parameters.interpolate = 1.0f;
     dList->inputs.index = shape->outputs.main;
 
-    eList = sig_dsp_List_new(&allocator, context);
+    eList = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, eList, status);
     eList->list = &eCoefficientBuffer;
     eList->parameters.wrap = 0.0f;
     eList->parameters.interpolate = 1.0f;
     eList->inputs.index = shape->outputs.main;
 
-    frequencyKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    frequencyKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     frequencyKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, frequencyKnob, status);
     frequencyKnob->parameters.control = sig_host_KNOB_1;
@@ -214,18 +214,18 @@ void buildSignalGraph(struct sig_SignalContext* context,
     frequencyKnob->parameters.offset = -5.0f;
     frequencyKnob->parameters.time = 0.1f;
 
-    vOctCVIn = sig_host_CVIn_new(&allocator, context);
+    vOctCVIn = sig_host_CVIn_new(&allocator, context, status);
     vOctCVIn->hardware = &host.device.hardware;
     sig_List_append(&signals, vOctCVIn, status);
     vOctCVIn->parameters.control = sig_host_CV_IN_2;
     vOctCVIn->parameters.scale = 5.0f;
 
-    frequency = sig_dsp_Add_new(&allocator, context);
+    frequency = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, frequency, status);
     frequency->inputs.left = frequencyKnob->outputs.main;
     frequency->inputs.right = vOctCVIn->outputs.main;
 
-    skewKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    skewKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     skewKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, skewKnob, status);
     skewKnob->parameters.control = sig_host_KNOB_3;
@@ -233,97 +233,97 @@ void buildSignalGraph(struct sig_SignalContext* context,
     skewKnob->parameters.offset = -2.5f;
     skewKnob->parameters.time = 0.1f;
 
-    skewCV = sig_host_FilteredCVIn_new(&allocator, context);
+    skewCV = sig_host_FilteredCVIn_new(&allocator, context, status);
     skewCV->hardware = &host.device.hardware;
     sig_List_append(&signals, skewCV, status);
     skewCV->parameters.control = sig_host_CV_IN_5;
     skewCV->parameters.scale = 2.5f;
     skewCV->parameters.time = 0.1f;
 
-    skew = sig_dsp_Add_new(&allocator, context);
+    skew = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, skew, status);
     skew->inputs.left = skewKnob->outputs.main;
     skew->inputs.right = skewCV->outputs.main;
 
-    rectifiedSkew = sig_dsp_Abs_new(&allocator, context);
+    rectifiedSkew = sig_dsp_Abs_new(&allocator, context, status);
     sig_List_append(&signals, rectifiedSkew, status);
     rectifiedSkew->inputs.source = skew->outputs.main;
 
-    skewedFrequency = sig_dsp_Add_new(&allocator, context);
+    skewedFrequency = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, skewedFrequency, status);
     skewedFrequency->inputs.left = frequency->outputs.main;
     skewedFrequency->inputs.right = rectifiedSkew->outputs.main;
 
-    leftSkewedFrequency = sig_dsp_Branch_new(&allocator, context);
+    leftSkewedFrequency = sig_dsp_Branch_new(&allocator, context, status);
     sig_List_append(&signals, leftSkewedFrequency, status);
     leftSkewedFrequency->inputs.condition = skew->outputs.main;
     leftSkewedFrequency->inputs.on = frequency->outputs.main;
     leftSkewedFrequency->inputs.off = skewedFrequency->outputs.main;
 
-    leftFrequency = sig_dsp_LinearToFreq_new(&allocator, context);
+    leftFrequency = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, leftFrequency, status);
     leftFrequency->inputs.source = leftSkewedFrequency->outputs.main;
 
-    rightSkewedFrequency = sig_dsp_Branch_new(&allocator, context);
+    rightSkewedFrequency = sig_dsp_Branch_new(&allocator, context, status);
     sig_List_append(&signals, rightSkewedFrequency, status);
     rightSkewedFrequency->inputs.condition = skew->outputs.main;
     rightSkewedFrequency->inputs.on = skewedFrequency->outputs.main;
     rightSkewedFrequency->inputs.off = frequency->outputs.main;
 
-    rightFrequency = sig_dsp_LinearToFreq_new(&allocator, context);
+    rightFrequency = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, rightFrequency, status);
     rightFrequency->inputs.source = rightSkewedFrequency->outputs.main;
 
-    resonanceKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    resonanceKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     resonanceKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, resonanceKnob, status);
     resonanceKnob->parameters.control = sig_host_KNOB_5;
     resonanceKnob->parameters.scale = 1.6f; // 4.0f for Bob
 
-    resonanceCV = sig_host_FilteredCVIn_new(&allocator, context);
+    resonanceCV = sig_host_FilteredCVIn_new(&allocator, context, status);
     resonanceCV->hardware = &host.device.hardware;
     sig_List_append(&signals, resonanceCV, status);
     resonanceCV->parameters.control = sig_host_CV_IN_3;
     resonanceCV->parameters.scale = 0.8f; // 4.0f for Bob
 
-    resonance = sig_dsp_Add_new(&allocator, context);
+    resonance = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, resonance, status);
     resonance->inputs.left = resonanceKnob->outputs.main;
     resonance->inputs.right = resonanceCV->outputs.main;
 
-    gainKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    gainKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     gainKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, gainKnob, status);
     gainKnob->parameters.control = sig_host_KNOB_2;
 
-    scaledGainKnob = sig_dsp_ScaleOffset_new(&allocator, context);
+    scaledGainKnob = sig_dsp_ScaleOffset_new(&allocator, context, status);
     sig_List_append(&signals, scaledGainKnob, status);
     scaledGainKnob->inputs.source = gainKnob->outputs.main;
     scaledGainKnob->parameters.scale = 2.0f;
     scaledGainKnob->parameters.offset = 0.0f;
 
-    gainCV = sig_host_FilteredCVIn_new(&allocator, context);
+    gainCV = sig_host_FilteredCVIn_new(&allocator, context, status);
     gainCV->hardware = &host.device.hardware;
     sig_List_append(&signals, gainCV, status);
     gainCV->parameters.control = sig_host_CV_IN_4;
     gainCV->parameters.scale = 2.0f;
 
-    gain = sig_dsp_Add_new(&allocator, context);
+    gain = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, gain, status);
     gain->inputs.left = scaledGainKnob->outputs.main;
     gain->inputs.right = gainCV->outputs.main;
 
-    leftIn = sig_host_AudioIn_new(&allocator, context);
+    leftIn = sig_host_AudioIn_new(&allocator, context, status);
     leftIn->hardware = &host.device.hardware;
     sig_List_append(&signals, leftIn, status);
     leftIn->parameters.channel = sig_host_AUDIO_IN_1;
 
-    leftVCA = sig_dsp_Mul_new(&allocator, context);
+    leftVCA = sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, leftVCA, status);
     leftVCA->inputs.left = leftIn->outputs.main;
     leftVCA->inputs.right = gain->outputs.main;
 
-    wavefolderFactor = sig_dsp_LinearMap_new(&allocator, context);
+    wavefolderFactor = sig_dsp_LinearMap_new(&allocator, context, status);
     sig_List_append(&signals, wavefolderFactor, status);
     wavefolderFactor->inputs.source = gainKnob->outputs.main;
     wavefolderFactor->parameters.fromMin = 1.0/3.0f;
@@ -331,7 +331,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
     wavefolderFactor->parameters.toMin = 0.0f;
     wavefolderFactor->parameters.toMax = 6.0f;
 
-    wavefolderGain = sig_dsp_LinearMap_new(&allocator, context);
+    wavefolderGain = sig_dsp_LinearMap_new(&allocator, context, status);
     sig_List_append(&signals, wavefolderGain, status);
     wavefolderGain->inputs.source = gainKnob->outputs.main;
     wavefolderGain->parameters.fromMin = 0.75f;
@@ -339,23 +339,24 @@ void buildSignalGraph(struct sig_SignalContext* context,
     wavefolderGain->parameters.toMin = 1.0f;
     wavefolderGain->parameters.toMax = 2.0f;
 
-    wavefolderPositionButton = sig_host_SwitchIn_new(&allocator, context);
+    wavefolderPositionButton = sig_host_SwitchIn_new(&allocator, context,
+        status);
     wavefolderPositionButton->hardware = &host.device.hardware;
     sig_List_append(&signals, wavefolderPositionButton, status);
     wavefolderPositionButton->parameters.control = sig_host_TOGGLE_1;
 
-    wavefolderPosition = sig_dsp_ToggleGate_new(&allocator, context);
+    wavefolderPosition = sig_dsp_ToggleGate_new(&allocator, context, status);
     sig_List_append(&signals, wavefolderPosition, status);
     wavefolderPosition->inputs.trigger = wavefolderPositionButton->outputs.main;
 
-    led = sig_host_CVOut_new(&allocator, context);
+    led = sig_host_CVOut_new(&allocator, context, status);
     led->hardware = &host.device.hardware;
     sig_List_append(&signals, led, status);
     led->parameters.control = sig_host_CV_OUT_1;
     led->inputs.source = wavefolderPosition->outputs.main;
     led->parameters.scale = 0.51f;
 
-    leftFilter = sig_dsp_BifocalsLadder_new(&allocator, context);
+    leftFilter = sig_dsp_BifocalsLadder_new(&allocator, context, status);
     sig_List_append(&signals, leftFilter, status);
     leftFilter->parameters.passbandGain = 0.5f;
     leftFilter->inputs.source = leftVCA->outputs.main;
@@ -370,28 +371,28 @@ void buildSignalGraph(struct sig_SignalContext* context,
     leftFilter->inputs.wavefolderFactor = wavefolderFactor->outputs.main;
     leftFilter->inputs.wavefolderPosition = wavefolderPosition->outputs.main;
 
-    leftDCBlocker = sig_dsp_DCBlock_new(&allocator, context);
+    leftDCBlocker = sig_dsp_DCBlock_new(&allocator, context, status);
     sig_List_append(&signals, leftDCBlocker, status);
     leftDCBlocker->inputs.source = leftFilter->outputs.main;
     leftDCBlocker->parameters.frequency = 5.0f;
 
-    leftOut = sig_host_AudioOut_new(&allocator, context);
+    leftOut = sig_host_AudioOut_new(&allocator, context, status);
     leftOut->hardware = &host.device.hardware;
     sig_List_append(&signals, leftOut, status);
     leftOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftOut->inputs.source = leftDCBlocker->outputs.main;
 
-    rightIn = sig_host_AudioIn_new(&allocator, context);
+    rightIn = sig_host_AudioIn_new(&allocator, context, status);
     rightIn->hardware = &host.device.hardware;
     sig_List_append(&signals, rightIn, status);
     rightIn->parameters.channel = sig_host_AUDIO_IN_2;
 
-    rightVCA = sig_dsp_Mul_new(&allocator, context);
+    rightVCA = sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, rightVCA, status);
     rightVCA->inputs.left = rightIn->outputs.main;
     rightVCA->inputs.right = gain->outputs.main;
 
-    rightFilter = sig_dsp_BifocalsLadder_new(&allocator, context);
+    rightFilter = sig_dsp_BifocalsLadder_new(&allocator, context, status);
     sig_List_append(&signals, rightFilter, status);
     rightFilter->parameters.passbandGain = 0.5f;
     rightFilter->inputs.source = rightVCA->outputs.main;
@@ -407,11 +408,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
     rightFilter->inputs.wavefolderPosition = wavefolderPosition->outputs.main;
 
 
-    rightDCBlocker = sig_dsp_DCBlock_new(&allocator, context);
+    rightDCBlocker = sig_dsp_DCBlock_new(&allocator, context, status);
     sig_List_append(&signals, rightDCBlocker, status);
     rightDCBlocker->inputs.source = rightFilter->outputs.main;
 
-    rightOut = sig_host_AudioOut_new(&allocator, context);
+    rightOut = sig_host_AudioOut_new(&allocator, context, status);
     rightOut->hardware = &host.device.hardware;
     sig_List_append(&signals, rightOut, status);
     rightOut->parameters.channel = sig_host_AUDIO_OUT_2;

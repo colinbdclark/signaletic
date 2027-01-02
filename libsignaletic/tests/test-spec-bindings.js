@@ -607,6 +607,43 @@ test("Signal_destroy frees the Signal's memory", () => {
     sig.TLSFAllocator_destroy(smallAllocator);
 });
 
+// ConstantValue and the oversampled Signals have constructors with additional
+// arguments.
+function simpleConstructorNames() {
+    const names = Object.getOwnPropertyNames(Module.Signals.prototype)
+        .filter((name) => name.endsWith("_new") && sig.dsp[name].length === 3);
+    assert.notEqual(names.length, 0);
+
+    return names;
+}
+
+test("constructors create Signals with their own specifications", () => {
+    for (const name of simpleConstructorNames()) {
+        const signal = sig.dsp[name](allocator, context, status);
+
+        assert.equal(status.result, Module.SIG_RESULT_SUCCESS, name);
+        // The specification is the third pointer in a Signal.
+        const spec = new Uint32Array(Module.HEAPF32.buffer,
+            Module.getPointer(signal), 3)[2];
+        const expected = sig.dsp[name.replace("_new", "_spec")]();
+        assert.equal(spec, Module.getPointer(expected), name);
+        sig.Signal_destroy(allocator, signal);
+    }
+});
+
+test("constructors report failed allocations", () => {
+    const fullAllocator = sig.TLSFAllocator_new(0);
+
+    for (const name of simpleConstructorNames()) {
+        status = sig.Status_new(allocator);
+
+        const signal = sig.dsp[name](fullAllocator, context, status);
+
+        assert.equal(Module.getPointer(signal), 0, name);
+        assert.equal(status.result, Module.SIG_ERROR_OUT_OF_MEMORY, name);
+    }
+});
+
 function vocabularySpecs() {
     const words = new Uint32Array(Module.HEAPF32.buffer);
     const wordAt = (address) => words[address / Uint32Array.BYTES_PER_ELEMENT];

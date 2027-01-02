@@ -55,9 +55,10 @@ const struct sig_spec_Signal sig_host_GateIn_spec = {
 };
 
 struct sig_host_GateIn* sig_host_GateIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_GateIn*) sig_Signal_new(allocator, context,
-        &sig_host_GateIn_spec, NULL);
+        &sig_host_GateIn_spec, status);
 }
 
 void sig_host_GateIn_reset(void* signal,
@@ -120,9 +121,10 @@ const struct sig_spec_Signal sig_host_GateOut_spec = {
 };
 
 struct sig_host_GateOut* sig_host_GateOut_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_GateOut*) sig_Signal_new(allocator, context,
-        &sig_host_GateOut_spec, NULL);
+        &sig_host_GateOut_spec, status);
 }
 
 void sig_host_GateOut_reset(void* signal,
@@ -179,9 +181,10 @@ const struct sig_spec_Signal sig_host_CVIn_spec = {
 };
 
 struct sig_host_CVIn* sig_host_CVIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_CVIn*) sig_Signal_new(allocator, context,
-        &sig_host_CVIn_spec, NULL);
+        &sig_host_CVIn_spec, status);
 }
 
 void sig_host_CVIn_reset(void* signal,
@@ -231,9 +234,10 @@ const struct sig_spec_Signal sig_host_FilteredCVIn_spec = {
 };
 
 struct sig_host_FilteredCVIn* sig_host_FilteredCVIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_FilteredCVIn*) sig_Signal_new(allocator, context,
-        &sig_host_FilteredCVIn_spec, NULL);
+        &sig_host_FilteredCVIn_spec, status);
 }
 
 void sig_host_FilteredCVIn_reset(void* signal,
@@ -302,9 +306,10 @@ const struct sig_spec_Signal sig_host_VOctCVIn_spec = {
 };
 
 struct sig_host_VOctCVIn* sig_host_VOctCVIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_VOctCVIn*) sig_Signal_new(allocator, context,
-        &sig_host_VOctCVIn_spec, NULL);
+        &sig_host_VOctCVIn_spec, status);
 }
 
 void sig_host_VOctCVIn_reset(void* signal,
@@ -356,9 +361,10 @@ const struct sig_spec_Signal sig_host_CVOut_spec = {
 };
 
 struct sig_host_CVOut* sig_host_CVOut_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_CVOut*) sig_Signal_new(allocator, context,
-        &sig_host_CVOut_spec, NULL);
+        &sig_host_CVOut_spec, status);
 }
 
 void sig_host_CVOut_reset(void* signal,
@@ -415,9 +421,10 @@ const struct sig_spec_Signal sig_host_AudioOut_spec = {
 };
 
 struct sig_host_AudioOut* sig_host_AudioOut_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_AudioOut*) sig_Signal_new(allocator, context,
-        &sig_host_AudioOut_spec, NULL);
+        &sig_host_AudioOut_spec, status);
 }
 
 void sig_host_AudioOut_reset(void* signal,
@@ -480,9 +487,10 @@ const struct sig_spec_Signal sig_host_AudioIn_spec = {
 };
 
 struct sig_host_AudioIn* sig_host_AudioIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_AudioIn*) sig_Signal_new(allocator, context,
-        &sig_host_AudioIn_spec, NULL);
+        &sig_host_AudioIn_spec, status);
 }
 
 void sig_host_AudioIn_reset(void* signal,
@@ -542,9 +550,10 @@ const struct sig_spec_Signal sig_host_SwitchIn_spec = {
 };
 
 struct sig_host_SwitchIn* sig_host_SwitchIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_SwitchIn*) sig_Signal_new(allocator, context,
-        &sig_host_SwitchIn_spec, NULL);
+        &sig_host_SwitchIn_spec, status);
 }
 
 void sig_host_SwitchIn_reset(void* signal,
@@ -593,9 +602,10 @@ const struct sig_spec_Signal sig_host_TriSwitchIn_spec = {
 };
 
 struct sig_host_TriSwitchIn* sig_host_TriSwitchIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_TriSwitchIn*) sig_Signal_new(allocator, context,
-        &sig_host_TriSwitchIn_spec, NULL);
+        &sig_host_TriSwitchIn_spec, status);
 }
 
 void sig_host_TriSwitchIn_reset(void* signal,
@@ -647,9 +657,10 @@ const struct sig_spec_Signal sig_host_EncoderIn_spec = {
 };
 
 struct sig_host_EncoderIn* sig_host_EncoderIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_host_EncoderIn*) sig_Signal_new(allocator, context,
-        &sig_host_EncoderIn_spec, NULL);
+        &sig_host_EncoderIn_spec, status);
 }
 
 void sig_host_EncoderIn_reset(void* signal,

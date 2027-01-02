@@ -143,7 +143,7 @@ void UpdateOled() {
 struct sig_host_FilteredCVIn* addCVIn(struct sig_SignalContext* context,
     struct sig_Status* status, int control, float scale, float offset) {
     struct sig_host_FilteredCVIn* cvIn = sig_host_FilteredCVIn_new(&allocator,
-        context);
+        context, status);
     cvIn->hardware = &host.device.hardware;
     cvIn->parameters.control = control;
     cvIn->parameters.scale = scale;
@@ -158,24 +158,26 @@ struct sig_host_FilteredCVIn* addCVIn(struct sig_SignalContext* context,
 struct sig_dsp_Clamp* addScale(struct sig_SignalContext* context,
     struct sig_Status* status, struct sig_host_FilteredCVIn* knob,
     struct sig_host_FilteredCVIn* cv, float min, float max) {
-    struct sig_dsp_BinaryOp* octaves = sig_dsp_Add_new(&allocator, context);
+    struct sig_dsp_BinaryOp* octaves = sig_dsp_Add_new(&allocator, context,
+        status);
     octaves->inputs.left = knob->outputs.main;
     octaves->inputs.right = cv->outputs.main;
     sig_List_append(&signals, octaves, status);
 
     struct sig_dsp_BinaryOp* scaledOctaves = sig_dsp_Mul_new(&allocator,
-        context);
+        context, status);
     scaledOctaves->inputs.left = octaves->outputs.main;
     scaledOctaves->inputs.right = controlDepth->outputs.main;
     sig_List_append(&signals, scaledOctaves, status);
 
     struct sig_dsp_LinearToFreq* scale = sig_dsp_LinearToFreq_new(&allocator,
-        context);
+        context, status);
     scale->inputs.source = scaledOctaves->outputs.main;
     scale->parameters.middleFreq = 1.0f;
     sig_List_append(&signals, scale, status);
 
-    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context);
+    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context,
+        status);
     clamp->inputs.source = scale->outputs.main;
     clamp->parameters.min = min;
     clamp->parameters.max = max;
@@ -187,7 +189,7 @@ struct sig_dsp_Clamp* addScale(struct sig_SignalContext* context,
 struct sig_dsp_LinearXFade* addMix(struct sig_SignalContext* context,
     struct sig_Status* status, float_array_ptr reverbOutput) {
     struct sig_dsp_LinearXFade* mix = sig_dsp_LinearXFade_new(&allocator,
-        context);
+        context, status);
     mix->inputs.left = audioIn->outputs.main;
     mix->inputs.right = reverbOutput;
     mix->inputs.mix = smoothedMix->outputs.main;
@@ -198,7 +200,8 @@ struct sig_dsp_LinearXFade* addMix(struct sig_SignalContext* context,
 
 struct sig_host_AudioOut* addAudioOut(struct sig_SignalContext* context,
     struct sig_Status* status, int channel, float_array_ptr source) {
-    struct sig_host_AudioOut* out = sig_host_AudioOut_new(&allocator, context);
+    struct sig_host_AudioOut* out = sig_host_AudioOut_new(&allocator, context,
+        status);
     out->hardware = &host.device.hardware;
     out->parameters.channel = channel;
     out->inputs.source = source;
@@ -209,24 +212,24 @@ struct sig_host_AudioOut* addAudioOut(struct sig_SignalContext* context,
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    audioIn = sig_host_AudioIn_new(&allocator, context);
+    audioIn = sig_host_AudioIn_new(&allocator, context, status);
     audioIn->hardware = &host.device.hardware;
     audioIn->parameters.channel = sig_host_AUDIO_IN_1;
     sig_List_append(&signals, audioIn, status);
 
-    encoder = sig_host_EncoderIn_new(&allocator, context);
+    encoder = sig_host_EncoderIn_new(&allocator, context, status);
     encoder->hardware = &host.device.hardware;
     encoder->parameters.turnControl = sig_host_ENCODER_1;
     encoder->parameters.buttonControl = sig_host_BUTTON_1;
     sig_List_append(&signals, encoder, status);
 
-    controls = sig_dsp_ReverbControls_new(&allocator, context);
+    controls = sig_dsp_ReverbControls_new(&allocator, context, status);
     controls->inputs.increment = encoder->outputs.increment;
     controls->inputs.button = encoder->outputs.button;
     controls->parameters.numReverbs = NUM_REVERBS;
     sig_List_append(&signals, controls, status);
 
-    controlDepth = sig_dsp_ScaleOffset_new(&allocator, context);
+    controlDepth = sig_dsp_ScaleOffset_new(&allocator, context, status);
     controlDepth->inputs.source = controls->outputs.smoothedOriginal;
     controlDepth->parameters.scale = -1.0f;
     controlDepth->parameters.offset = 1.0f;
@@ -258,18 +261,18 @@ void buildSignalGraph(struct sig_SignalContext* context,
     }
 
     selector = sig_dsp_ReverbSelector_new(&allocator, context, reverbs,
-        NUM_REVERBS);
+        NUM_REVERBS, status);
     selector->inputs.source = audioIn->outputs.main;
     selector->inputs.selection = controls->outputs.selection;
     sig_List_append(&signals, selector, status);
 
-    mixPosition = sig_dsp_ScaleOffset_new(&allocator, context);
+    mixPosition = sig_dsp_ScaleOffset_new(&allocator, context, status);
     mixPosition->inputs.source = controls->outputs.mix;
     mixPosition->parameters.scale = 2.0f;
     mixPosition->parameters.offset = -1.0f;
     sig_List_append(&signals, mixPosition, status);
 
-    smoothedMix = sig_dsp_Smooth_new(&allocator, context);
+    smoothedMix = sig_dsp_Smooth_new(&allocator, context, status);
     smoothedMix->inputs.source = mixPosition->outputs.main;
     smoothedMix->parameters.time = 0.05f;
     sig_List_append(&signals, smoothedMix, status);

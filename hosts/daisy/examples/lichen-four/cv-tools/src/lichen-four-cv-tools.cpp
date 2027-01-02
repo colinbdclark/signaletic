@@ -45,11 +45,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
         .postGainSliderControl = sig_host_KNOB_1
     };
 
-    control1 = ScaleOffsetScaleControl_new(&allocator, context);
+    control1 = ScaleOffsetScaleControl_new(&allocator, context, status);
     ScaleOffsetScaleControl_init(control1, &host, control1Config, &signals,
         status);
 
-    out1 = sig_host_AudioOut_new(&allocator, context);
+    out1 = sig_host_AudioOut_new(&allocator, context, status);
     out1->hardware = &host.device.hardware;
     sig_List_append(&signals, out1, status);
     out1->parameters.channel = sig_host_AUDIO_OUT_1;
@@ -62,11 +62,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
         .postGainSliderControl = sig_host_KNOB_2
     };
 
-    control2 = ScaleOffsetScaleControl_new(&allocator, context);
+    control2 = ScaleOffsetScaleControl_new(&allocator, context, status);
     ScaleOffsetScaleControl_init(control2, &host, control2Config, &signals,
         status);
 
-    out2 = sig_host_CVOut_new(&allocator, context);
+    out2 = sig_host_CVOut_new(&allocator, context, status);
     out2->hardware = &host.device.hardware;
     sig_List_append(&signals, out2, status);
     out2->parameters.control = sig_host_CV_OUT_1;
@@ -79,11 +79,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
         .postGainSliderControl = sig_host_KNOB_3
     };
 
-    control3 = ScaleOffsetScaleControl_new(&allocator, context);
+    control3 = ScaleOffsetScaleControl_new(&allocator, context, status);
     ScaleOffsetScaleControl_init(control3, &host, control3Config, &signals,
         status);
 
-    out3 = sig_host_CVOut_new(&allocator, context);
+    out3 = sig_host_CVOut_new(&allocator, context, status);
     out3->hardware = &host.device.hardware;
     sig_List_append(&signals, out3, status);
     out3->parameters.control = sig_host_CV_OUT_2;
@@ -96,11 +96,11 @@ void buildSignalGraph(struct sig_SignalContext* context,
         .postGainSliderControl = sig_host_KNOB_4
     };
 
-    control4 = ScaleOffsetScaleControl_new(&allocator, context);
+    control4 = ScaleOffsetScaleControl_new(&allocator, context, status);
     ScaleOffsetScaleControl_init(control4, &host, control4Config, &signals,
         status);
 
-    out4 = sig_host_AudioOut_new(&allocator, context);
+    out4 = sig_host_AudioOut_new(&allocator, context, status);
     out4->hardware = &host.device.hardware;
     sig_List_append(&signals, out4, status);
     out4->parameters.channel = sig_host_AUDIO_OUT_2;

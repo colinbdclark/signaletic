@@ -68,57 +68,60 @@ void buildSignalGraph(struct sig_SignalContext* context,
     // White chorus
     // See Dattoro Part 2 pp. 775-6.
     blend = sig_dsp_ConstantValue_new(&allocator, context,
-        0.7071f);
+        0.7071f, status);
     feedforward = sig_dsp_ConstantValue_new(&allocator, context,
-        1.0f); // Dattoro Part 2 p. 775
+        1.0f, status); // Dattoro Part 2 p. 775
     feedback = sig_dsp_ConstantValue_new(&allocator, context,
-        0.7071f); // Dattoro Part 2 p. 775
+        0.7071f, status); // Dattoro Part 2 p. 775
     delayTime = sig_dsp_ConstantValue_new(&allocator, context,
-        0.00907029478458f); // ~9ms. Dattoro Part 2 p. 776.
-    modulationSpeed = sig_dsp_ConstantValue_new(&allocator, context, 0.15f);
+        0.00907029478458f, status); // ~9ms. Dattoro Part 2 p. 776.
+    modulationSpeed = sig_dsp_ConstantValue_new(&allocator, context, 0.15f,
+        status);
     modulationWidth = sig_dsp_ConstantValue_new(&allocator, context,
-        0.007936507936508f); // ~8ms. Dattoro Part 2 p776.
+        0.007936507936508f, status); // ~8ms. Dattoro Part 2 p776.
 
-    blendKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    blendKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     blendKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, blendKnob, status);
     blendKnob->parameters.control = sig_host_KNOB_1;
 
-    delayTimeKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    delayTimeKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     delayTimeKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, delayTimeKnob, status);
     delayTimeKnob->parameters.control = sig_host_KNOB_2;
 
-    feedForwardKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    feedForwardKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     feedForwardKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, feedForwardKnob, status);
     feedForwardKnob->parameters.control = sig_host_KNOB_3;
 
-    feedbackKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    feedbackKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     feedbackKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, feedbackKnob, status);
     feedbackKnob->parameters.control = sig_host_KNOB_4;
     feedbackKnob->parameters.scale = 2.0f;
     feedbackKnob->parameters.offset = -1.0f;
 
-    modulationSpeedKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    modulationSpeedKnob = sig_host_FilteredCVIn_new(&allocator, context,
+        status);
     modulationSpeedKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, modulationSpeedKnob, status);
     modulationSpeedKnob->parameters.control = sig_host_KNOB_5;
     modulationSpeedKnob->parameters.scale = 2.0f;
 
-    modulationWidthKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    modulationWidthKnob = sig_host_FilteredCVIn_new(&allocator, context,
+        status);
     modulationWidthKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, modulationWidthKnob, status);
     modulationWidthKnob->parameters.control = sig_host_KNOB_6;
     modulationWidthKnob->parameters.scale = 0.001f;
 
-    leftIn = sig_host_AudioIn_new(&allocator, context);
+    leftIn = sig_host_AudioIn_new(&allocator, context, status);
     leftIn->hardware = &host.device.hardware;
     sig_List_append(&signals, leftIn, status);
     leftIn->parameters.channel = sig_host_AUDIO_IN_1;
 
-    leftChorus = sig_dsp_Chorus_new(&allocator, context);
+    leftChorus = sig_dsp_Chorus_new(&allocator, context, status);
     sig_List_append(&signals, leftChorus, status);
     sig_DelayLine_init(&leftDelayLine);
     leftChorus->delayLine = &leftDelayLine;
@@ -130,12 +133,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
     leftChorus->inputs.speed = modulationSpeedKnob->outputs.main;
     leftChorus->inputs.width = modulationWidthKnob->outputs.main;
 
-    rightIn = sig_host_AudioIn_new(&allocator, context);
+    rightIn = sig_host_AudioIn_new(&allocator, context, status);
     rightIn->hardware = &host.device.hardware;
     sig_List_append(&signals, rightIn, status);
     rightIn->parameters.channel = sig_host_AUDIO_IN_2;
 
-    rightChorus = sig_dsp_Chorus_new(&allocator, context);
+    rightChorus = sig_dsp_Chorus_new(&allocator, context, status);
     sig_List_append(&signals, rightChorus, status);
     sig_DelayLine_init(&rightDelayLine);
     rightChorus->delayLine = &rightDelayLine;
@@ -147,19 +150,19 @@ void buildSignalGraph(struct sig_SignalContext* context,
     rightChorus->inputs.speed = modulationSpeedKnob->outputs.main;
     rightChorus->inputs.width = modulationWidthKnob->outputs.main;
 
-    leftOut = sig_host_AudioOut_new(&allocator, context);
+    leftOut = sig_host_AudioOut_new(&allocator, context, status);
     leftOut->hardware = &host.device.hardware;
     sig_List_append(&signals, leftOut, status);
     leftOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftOut->inputs.source = leftChorus->outputs.main;
 
-    rightOut = sig_host_AudioOut_new(&allocator, context);
+    rightOut = sig_host_AudioOut_new(&allocator, context, status);
     rightOut->hardware = &host.device.hardware;
     sig_List_append(&signals, rightOut, status);
     rightOut->parameters.channel = sig_host_AUDIO_OUT_2;
     rightOut->inputs.source = rightChorus->outputs.main;
 
-    modulatorLEDOut = sig_host_CVOut_new(&allocator, context);
+    modulatorLEDOut = sig_host_CVOut_new(&allocator, context, status);
     modulatorLEDOut->hardware = &host.device.hardware;
     sig_List_append(&signals, modulatorLEDOut, status);
     modulatorLEDOut->parameters.control = sig_host_CV_OUT_1;

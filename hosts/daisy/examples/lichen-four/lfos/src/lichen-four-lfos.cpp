@@ -186,7 +186,7 @@ struct sig_host_SummedCVIn* buildSummedCVIn(
     struct sig_SignalContext* context, struct sig_Status* status,
     int knob, int cv, float scale) {
     struct sig_host_SummedCVIn* summedCVIn = sig_host_SummedCVIn_new(
-        &allocator, context);
+        &allocator, context, status);
     summedCVIn->hardware = &host.device.hardware;
     sig_List_append(&signals, summedCVIn, status);
     summedCVIn->parameters.leftControl = knob;
@@ -209,20 +209,20 @@ struct sig_dsp_Smooth* buildWaveformCV(
         knob, cv, lastTable);
 
     struct sig_dsp_Detent* snappedTables = sig_dsp_Detent_new(
-        &allocator, context);
+        &allocator, context, status);
     sig_List_append(&signals, snappedTables, status);
     snappedTables->inputs.source = tables->outputs.main;
     snappedTables->parameters.tolerance = WAVEFORM_SNAP_TOLERANCE;
 
     struct sig_dsp_ScaleOffset* tableIndex = sig_dsp_ScaleOffset_new(
-        &allocator, context);
+        &allocator, context, status);
     sig_List_append(&signals, tableIndex, status);
     tableIndex->inputs.source = snappedTables->outputs.main;
     tableIndex->parameters.scale = sig_osc_WavetableBank_tableIndex(1,
         numTables);
 
     struct sig_dsp_Smooth* smoothedTableIndex = sig_dsp_Smooth_new(
-        &allocator, context);
+        &allocator, context, status);
     sig_List_append(&signals, smoothedTableIndex, status);
     smoothedTableIndex->inputs.source = tableIndex->outputs.main;
     smoothedTableIndex->parameters.time = WAVEFORM_SMOOTHING_TIME;
@@ -239,20 +239,22 @@ struct sig_dsp_RatioPhasor* buildRatioPhasor(
     float_array_ptr index) {
     // The lists step between ratios without interpolating,
     // because only whole-number ratios can lock to the clock.
-    struct sig_dsp_List* numerator = sig_dsp_List_new(&allocator, context);
+    struct sig_dsp_List* numerator = sig_dsp_List_new(&allocator, context,
+        status);
     sig_List_append(&signals, numerator, status);
     numerator->list = numerators;
     numerator->parameters.wrap = 0.0f;
     numerator->inputs.index = index;
 
-    struct sig_dsp_List* denominator = sig_dsp_List_new(&allocator, context);
+    struct sig_dsp_List* denominator = sig_dsp_List_new(&allocator, context,
+        status);
     sig_List_append(&signals, denominator, status);
     denominator->list = denominators;
     denominator->parameters.wrap = 0.0f;
     denominator->inputs.index = index;
 
     struct sig_dsp_RatioPhasor* phase = sig_dsp_RatioPhasor_new(&allocator,
-        context);
+        context, status);
     sig_List_append(&signals, phase, status);
     phase->inputs.reference = clockPhase->outputs.main;
     phase->inputs.numerator = numerator->outputs.main;
@@ -284,7 +286,7 @@ struct sig_dsp_RatioPhasor* buildTransposableLFOPhase(
     struct sig_Buffer* numerators, struct sig_Buffer* denominators,
     int knob, int cv) {
     struct sig_host_FilteredCVIn* ratioKnob = sig_host_FilteredCVIn_new(
-        &allocator, context);
+        &allocator, context, status);
     ratioKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, ratioKnob, status);
     ratioKnob->parameters.control = knob;
@@ -292,14 +294,15 @@ struct sig_dsp_RatioPhasor* buildTransposableLFOPhase(
     struct sig_dsp_RatioPhasor* phase = buildRatioPhasor(context, status,
         numerators, denominators, ratioKnob->outputs.main);
 
-    struct sig_host_CVIn* vOctCV = sig_host_CVIn_new(&allocator, context);
+    struct sig_host_CVIn* vOctCV = sig_host_CVIn_new(&allocator, context,
+        status);
     vOctCV->hardware = &host.device.hardware;
     sig_List_append(&signals, vOctCV, status);
     vOctCV->parameters.control = cv;
     vOctCV->parameters.scale = 5.0f;
 
     struct sig_dsp_Detent* octaves = sig_dsp_Detent_new(
-        &allocator, context);
+        &allocator, context, status);
     sig_List_append(&signals, octaves, status);
     octaves->inputs.source = vOctCV->outputs.main;
     octaves->parameters.tolerance = OCTAVE_SNAP_TOLERANCE;
@@ -320,7 +323,7 @@ struct sig_dsp_WavetableBankReader* buildLFO(
         waveformKnob, waveformCV, sig_StandardWaveform_COUNT);
 
     struct sig_dsp_WavetableBankReader* lfo =
-        sig_dsp_WavetableBankReader_new(&allocator, context);
+        sig_dsp_WavetableBankReader_new(&allocator, context, status);
     sig_List_append(&signals, lfo, status);
     lfo->wavetables = lfoWavetables;
     lfo->inputs.phase = phase->outputs.main;
@@ -339,7 +342,7 @@ struct sig_dsp_AdditiveWavetableBankReader* buildBandlimitedLFO(
         waveformKnob, waveformCV, sig_StandardWaveform_COUNT);
 
     struct sig_dsp_AdditiveWavetableBankReader* lfo =
-        sig_dsp_AdditiveWavetableBankReader_new(&allocator, context);
+        sig_dsp_AdditiveWavetableBankReader_new(&allocator, context, status);
     sig_List_append(&signals, lfo, status);
     lfo->wavetables = bandlimitedWavetables;
     lfo->inputs.phase = phase->outputs.main;
@@ -350,24 +353,24 @@ struct sig_dsp_AdditiveWavetableBankReader* buildBandlimitedLFO(
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    clockIn = sig_host_GateIn_new(&allocator, context);
+    clockIn = sig_host_GateIn_new(&allocator, context, status);
     clockIn->hardware = &host.device.hardware;
     sig_List_append(&signals, clockIn, status);
     clockIn->parameters.control = sig_host_GATE_IN_1;
 
-    tapTempoButton = sig_host_SwitchIn_new(&allocator, context);
+    tapTempoButton = sig_host_SwitchIn_new(&allocator, context, status);
     tapTempoButton->hardware = &host.device.hardware;
     sig_List_append(&signals, tapTempoButton, status);
     tapTempoButton->parameters.control = sig_host_TOGGLE_1;
 
-    clock = sig_dsp_ClockSource_new(&allocator, context);
+    clock = sig_dsp_ClockSource_new(&allocator, context, status);
     sig_List_append(&signals, clock, status);
     clock->inputs.pulse = clockIn->outputs.main;
     clock->inputs.tap = tapTempoButton->outputs.main;
 
     // The clock phase does not have a downbeat. It locks each LFO to the
     // clock's pulses, but not to any particular pulse.
-    clockPhase = sig_dsp_ClockPhasor_new(&allocator, context);
+    clockPhase = sig_dsp_ClockPhasor_new(&allocator, context, status);
     sig_List_append(&signals, clockPhase, status);
     clockPhase->inputs.pulse = clock->outputs.main;
 
@@ -377,7 +380,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
         &multiplicationNumeratorList, &multiplicationDenominatorList,
         sig_host_KNOB_1, sig_host_CV_IN_8, sig_host_KNOB_5, sig_host_CV_IN_1);
 
-    out1 = sig_host_AudioOut_new(&allocator, context);
+    out1 = sig_host_AudioOut_new(&allocator, context, status);
     out1->hardware = &host.device.hardware;
     sig_List_append(&signals, out1, status);
     out1->parameters.channel = sig_host_AUDIO_OUT_1;
@@ -387,7 +390,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
         &divisionNumeratorList, &divisionDenominatorList,
         sig_host_KNOB_2, sig_host_CV_IN_7, sig_host_KNOB_6, sig_host_CV_IN_2);
 
-    out2 = sig_host_CVOut_new(&allocator, context);
+    out2 = sig_host_CVOut_new(&allocator, context, status);
     out2->hardware = &host.device.hardware;
     sig_List_append(&signals, out2, status);
     out2->parameters.control = sig_host_CV_OUT_1;
@@ -397,7 +400,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
         &divisionNumeratorList, &divisionDenominatorList,
         sig_host_KNOB_3, sig_host_CV_IN_5, sig_host_KNOB_7, sig_host_CV_IN_3);
 
-    out3 = sig_host_CVOut_new(&allocator, context);
+    out3 = sig_host_CVOut_new(&allocator, context, status);
     out3->hardware = &host.device.hardware;
     sig_List_append(&signals, out3, status);
     out3->parameters.control = sig_host_CV_OUT_2;
@@ -407,19 +410,19 @@ void buildSignalGraph(struct sig_SignalContext* context,
         &multiplicationNumeratorList, &multiplicationDenominatorList,
         sig_host_KNOB_4, sig_host_CV_IN_6, sig_host_KNOB_8, sig_host_CV_IN_4);
 
-    out4 = sig_host_AudioOut_new(&allocator, context);
+    out4 = sig_host_AudioOut_new(&allocator, context, status);
     out4->hardware = &host.device.hardware;
     sig_List_append(&signals, out4, status);
     out4->parameters.channel = sig_host_AUDIO_OUT_2;
     out4->inputs.source = lfo4->outputs.main;
 
-    clockOut = sig_host_GateOut_new(&allocator, context);
+    clockOut = sig_host_GateOut_new(&allocator, context, status);
     clockOut->hardware = &host.device.hardware;
     sig_List_append(&signals, clockOut, status);
     clockOut->parameters.control = sig_host_GATE_OUT_1;
     clockOut->inputs.source = clock->outputs.main;
 
-    led = sig_host_GateOut_new(&allocator, context);
+    led = sig_host_GateOut_new(&allocator, context, status);
     led->hardware = &host.device.hardware;
     sig_List_append(&signals, led, status);
     led->parameters.control = sig_host_GATE_OUT_2;

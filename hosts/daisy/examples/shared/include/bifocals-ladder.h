@@ -65,10 +65,12 @@ extern const struct sig_spec_Signal sig_dsp_BifocalsLadder_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a BifocalsLadder filter.
@@ -129,9 +131,10 @@ const struct sig_spec_Signal sig_dsp_BifocalsLadder_spec = {
 };
 
 struct sig_dsp_BifocalsLadder* sig_dsp_BifocalsLadder_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_dsp_BifocalsLadder*) sig_Signal_new(allocator, context,
-        &sig_dsp_BifocalsLadder_spec, NULL);
+        &sig_dsp_BifocalsLadder_spec, status);
 }
 
 void sig_dsp_BifocalsLadder_reset(void* signal,

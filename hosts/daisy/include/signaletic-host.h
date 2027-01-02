@@ -163,11 +163,12 @@ extern const struct sig_spec_Signal sig_host_GateIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_GateIn* sig_host_GateIn_new(
     struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_GateIn.
@@ -246,11 +247,12 @@ extern const struct sig_spec_Signal sig_host_GateOut_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_GateOut* sig_host_GateOut_new(
     struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_GateOut.
@@ -312,10 +314,11 @@ extern const struct sig_spec_Signal sig_host_CVIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_CVIn* sig_host_CVIn_new(struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_CVIn.
@@ -419,10 +422,12 @@ extern const struct sig_spec_Signal sig_host_FilteredCVIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_FilteredCVIn* sig_host_FilteredCVIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_FilteredCVIn.
@@ -513,10 +518,12 @@ extern const struct sig_spec_Signal sig_host_VOctCVIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_VOctCVIn* sig_host_VOctCVIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_VOctCVIn.
@@ -598,11 +605,12 @@ extern const struct sig_spec_Signal sig_host_CVOut_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_CVOut* sig_host_CVOut_new(
     struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_CVOut.
@@ -696,11 +704,12 @@ extern const struct sig_spec_Signal sig_host_AudioOut_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_AudioOut* sig_host_AudioOut_new(
     struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_AudioOut.
@@ -762,11 +771,12 @@ extern const struct sig_spec_Signal sig_host_AudioIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_AudioIn* sig_host_AudioIn_new(
     struct sig_Allocator* allocator,
-    struct sig_SignalContext* context);
+    struct sig_SignalContext* context, struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_AudioIn.
@@ -832,10 +842,12 @@ extern const struct sig_spec_Signal sig_host_SwitchIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_SwitchIn* sig_host_SwitchIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_SwitchIn.
@@ -897,10 +909,12 @@ extern const struct sig_spec_Signal sig_host_TriSwitchIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_TriSwitchIn* sig_host_TriSwitchIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_TriSwitchIn.
@@ -1018,10 +1032,12 @@ extern const struct sig_spec_Signal sig_host_EncoderIn_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_host_EncoderIn* sig_host_EncoderIn_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a sig_host_EncoderIn.

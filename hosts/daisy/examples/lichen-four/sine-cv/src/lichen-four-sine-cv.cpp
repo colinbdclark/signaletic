@@ -33,29 +33,30 @@ struct sig_host_CVOut* out3;
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    lfo2Frequency = sig_host_FilteredCVIn_new(&allocator, context);
+    lfo2Frequency = sig_host_FilteredCVIn_new(&allocator, context, status);
     lfo2Frequency->hardware = &host.device.hardware;
     sig_List_append(&signals, lfo2Frequency, status);
     lfo2Frequency->parameters.control = sig_host_KNOB_2;
     lfo2Frequency->parameters.scale = 10.0f;
 
-    lfo3Frequency = sig_dsp_ConstantValue_new(&allocator, context, 2.0f);
+    lfo3Frequency = sig_dsp_ConstantValue_new(&allocator, context, 2.0f,
+        status);
 
-    lfo2 = sig_dsp_FastLFSineOscillator_new(&allocator, context);
+    lfo2 = sig_dsp_FastLFSineOscillator_new(&allocator, context, status);
     sig_List_append(&signals, lfo2, status);
     lfo2->inputs.frequency = lfo2Frequency->outputs.main;
 
-    out2 = sig_host_CVOut_new(&allocator, context);
+    out2 = sig_host_CVOut_new(&allocator, context, status);
     out2->hardware = &host.device.hardware;
     sig_List_append(&signals, out2, status);
     out2->parameters.control = sig_host_CV_OUT_1;
     out2->inputs.source = lfo2->outputs.main;
 
-    lfo3 = sig_dsp_FastLFSineOscillator_new(&allocator, context);
+    lfo3 = sig_dsp_FastLFSineOscillator_new(&allocator, context, status);
     sig_List_append(&signals, lfo3, status);
     lfo3->inputs.frequency = lfo3Frequency->outputs.main;
 
-    out3 = sig_host_CVOut_new(&allocator, context);
+    out3 = sig_host_CVOut_new(&allocator, context, status);
     out3->hardware = &host.device.hardware;
     sig_List_append(&signals, out3, status);
     out3->parameters.control = sig_host_CV_OUT_2;

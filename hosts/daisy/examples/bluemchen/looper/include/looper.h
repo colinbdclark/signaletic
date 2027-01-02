@@ -44,10 +44,12 @@ extern const struct sig_spec_Signal sig_dsp_Looper_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_dsp_Looper* sig_dsp_Looper_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a Looper.

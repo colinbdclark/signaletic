@@ -36,32 +36,33 @@ float cv2Value;
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    frequency = sig_host_CVIn_new(&allocator, context);
+    frequency = sig_host_CVIn_new(&allocator, context, status);
     frequency->hardware = &host.device.hardware;
     sig_List_append(&signals, frequency, status);
     frequency->parameters.control = sig_host_CV_IN_1;
     frequency->parameters.scale = 110.0f;
 
-    triangle = sig_dsp_LFTriangle_new(&allocator, context);
+    triangle = sig_dsp_LFTriangle_new(&allocator, context, status);
     sig_List_append(&signals, triangle, status);
     triangle->inputs.frequency = frequency->outputs.main;
 
-    triangleGain =sig_host_CVIn_new(&allocator, context);        triangleGain->hardware = &host.device.hardware;
+    triangleGain = sig_host_CVIn_new(&allocator, context, status);
+    triangleGain->hardware = &host.device.hardware;
     sig_List_append(&signals, triangleGain, status);
     triangleGain->parameters.control = sig_host_CV_IN_2;
 
-    scaledTriangle= sig_dsp_Mul_new(&allocator, context);
+    scaledTriangle= sig_dsp_Mul_new(&allocator, context, status);
     sig_List_append(&signals, scaledTriangle, status);
     scaledTriangle->inputs.left = triangle->outputs.main;
     scaledTriangle->inputs.right = triangleGain->outputs.main;
 
-    cv1Out = sig_host_CVOut_new(&allocator, context);
+    cv1Out = sig_host_CVOut_new(&allocator, context, status);
     cv1Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv1Out, status);
     cv1Out->inputs.source = scaledTriangle->outputs.main;
     cv1Out->parameters.control = sig_host_CV_OUT_1;
 
-    cv3Out = sig_host_CVOut_new(&allocator, context);
+    cv3Out = sig_host_CVOut_new(&allocator, context, status);
     cv3Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv3Out, status);
     cv3Out->inputs.source = scaledTriangle->outputs.main;

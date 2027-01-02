@@ -28,10 +28,12 @@ extern const struct sig_spec_Signal sig_dsp_DynamicScaleOffset_spec;
  *
  * @param allocator the allocator to use
  * @param context the signal context
- * @return the new Signal, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_dsp_DynamicScaleOffset* sig_dsp_DynamicScaleOffset_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 /**
  * @brief Generates a block of output.
@@ -70,9 +72,10 @@ const struct sig_spec_Signal sig_dsp_DynamicScaleOffset_spec = {
 };
 
 struct sig_dsp_DynamicScaleOffset* sig_dsp_DynamicScaleOffset_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_dsp_DynamicScaleOffset*) sig_Signal_new(allocator,
-        context, &sig_dsp_DynamicScaleOffset_spec, NULL);
+        context, &sig_dsp_DynamicScaleOffset_spec, status);
 }
 
 void sig_dsp_DynamicScaleOffset_generate(void* signal) {

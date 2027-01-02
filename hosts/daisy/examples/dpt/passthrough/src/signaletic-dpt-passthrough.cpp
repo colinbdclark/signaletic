@@ -48,112 +48,112 @@ struct sig_host_AudioOut* rightAudioOut;
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    cv1In = sig_host_CVIn_new(&allocator, context);
+    cv1In = sig_host_CVIn_new(&allocator, context, status);
     cv1In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv1In, status);
     cv1In->parameters.control = sig_host_CV_IN_1;
 
-    cv2In = sig_host_CVIn_new(&allocator, context);
+    cv2In = sig_host_CVIn_new(&allocator, context, status);
     cv2In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv2In, status);
     cv2In->parameters.control = sig_host_CV_IN_2;
 
-    cv3In = sig_host_CVIn_new(&allocator, context);
+    cv3In = sig_host_CVIn_new(&allocator, context, status);
     cv3In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv3In, status);
     cv3In->parameters.control = sig_host_CV_IN_3;
 
-    cv4In = sig_host_CVIn_new(&allocator, context);
+    cv4In = sig_host_CVIn_new(&allocator, context, status);
     cv4In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv4In, status);
     cv4In->parameters.control = sig_host_CV_IN_4;
 
-    cv5In = sig_host_CVIn_new(&allocator, context);
+    cv5In = sig_host_CVIn_new(&allocator, context, status);
     cv5In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv5In, status);
     cv5In->parameters.control = sig_host_CV_IN_5;
 
-    cv6In = sig_host_CVIn_new(&allocator, context);
+    cv6In = sig_host_CVIn_new(&allocator, context, status);
     cv6In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv6In, status);
     cv6In->parameters.control = sig_host_CV_IN_6;
 
-    cv1Out = sig_host_CVOut_new(&allocator, context);
+    cv1Out = sig_host_CVOut_new(&allocator, context, status);
     cv1Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv1Out, status);
     cv1Out->inputs.source = cv1In->outputs.main;
     cv1Out->parameters.control = sig_host_CV_OUT_1;
 
-    cv2Out = sig_host_CVOut_new(&allocator, context);
+    cv2Out = sig_host_CVOut_new(&allocator, context, status);
     cv2Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv2Out, status);
     cv2Out->inputs.source = cv2In->outputs.main;
     cv2Out->parameters.control = sig_host_CV_OUT_2;
 
-    cv3Out = sig_host_CVOut_new(&allocator, context);
+    cv3Out = sig_host_CVOut_new(&allocator, context, status);
     cv3Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv3Out, status);
     cv3Out->inputs.source = cv3In->outputs.main;
     cv3Out->parameters.control = sig_host_CV_OUT_3;
 
-    cv4Out = sig_host_CVOut_new(&allocator, context);
+    cv4Out = sig_host_CVOut_new(&allocator, context, status);
     cv4Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv4Out, status);
     cv4Out->inputs.source = cv4In->outputs.main;
     cv4Out->parameters.control = sig_host_CV_OUT_4;
 
-    cv5Out = sig_host_CVOut_new(&allocator, context);
+    cv5Out = sig_host_CVOut_new(&allocator, context, status);
     cv5Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv5Out, status);
     cv5Out->inputs.source = cv5In->outputs.main;
     cv5Out->parameters.control = sig_host_CV_OUT_5;
 
-    cv6Out = sig_host_CVOut_new(&allocator, context);
+    cv6Out = sig_host_CVOut_new(&allocator, context, status);
     cv6Out->hardware = &host.device.hardware;
     sig_List_append(&signals, cv6Out, status);
     cv6Out->inputs.source = cv6In->outputs.main;
     cv6Out->parameters.control = sig_host_CV_OUT_6;
 
-    gate1In = sig_host_GateIn_new(&allocator, context);
+    gate1In = sig_host_GateIn_new(&allocator, context, status);
     gate1In->hardware = &host.device.hardware;
     sig_List_append(&signals, gate1In, status);
     gate1In->parameters.control = sig_host_GATE_IN_1;
 
-    gate2In = sig_host_GateIn_new(&allocator, context);
+    gate2In = sig_host_GateIn_new(&allocator, context, status);
     gate2In->hardware = &host.device.hardware;
     sig_List_append(&signals, gate2In, status);
     gate2In->parameters.control = sig_host_GATE_IN_2;
 
-    gate1Out = sig_host_GateOut_new(&allocator, context);
+    gate1Out = sig_host_GateOut_new(&allocator, context, status);
     gate1Out->hardware = &host.device.hardware;
     sig_List_append(&signals, gate1Out, status);
     gate1Out->parameters.control = sig_host_GATE_OUT_1;
     gate1Out->inputs.source = gate1In->outputs.main;
 
-    gate2Out = sig_host_GateOut_new(&allocator, context);
+    gate2Out = sig_host_GateOut_new(&allocator, context, status);
     gate2Out->hardware = &host.device.hardware;
     sig_List_append(&signals, gate2Out, status);
     gate2Out->parameters.control = sig_host_GATE_OUT_2;
     gate2Out->inputs.source = gate2In->outputs.main;
 
-    leftAudioIn = sig_host_AudioIn_new(&allocator, context);
+    leftAudioIn = sig_host_AudioIn_new(&allocator, context, status);
     leftAudioIn->hardware = &host.device.hardware;
     sig_List_append(&signals, leftAudioIn, status);
     leftAudioIn->parameters.channel = sig_host_AUDIO_IN_1;
 
-    rightAudioIn = sig_host_AudioIn_new(&allocator, context);
+    rightAudioIn = sig_host_AudioIn_new(&allocator, context, status);
     rightAudioIn->hardware = &host.device.hardware;
     sig_List_append(&signals, rightAudioIn, status);
     rightAudioIn->parameters.channel = sig_host_AUDIO_IN_2;
 
-    leftAudioOut = sig_host_AudioOut_new(&allocator, context);
+    leftAudioOut = sig_host_AudioOut_new(&allocator, context, status);
     leftAudioOut->hardware = &host.device.hardware;
     sig_List_append(&signals, leftAudioOut, status);
     leftAudioOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftAudioOut->inputs.source = leftAudioIn->outputs.main;
 
 
-    rightAudioOut = sig_host_AudioOut_new(&allocator, context);
+    rightAudioOut = sig_host_AudioOut_new(&allocator, context, status);
     rightAudioOut->hardware = &host.device.hardware;
     sig_List_append(&signals, rightAudioOut, status);
     rightAudioOut->parameters.channel = sig_host_AUDIO_IN_2;

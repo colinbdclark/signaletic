@@ -41,7 +41,8 @@ struct sig_host_GateOut* gate1Out;
 
 struct sig_host_CVIn* makeCVInput(struct sig_SignalContext* context,
     struct sig_Status* status, uint8_t control, float scale, float offset) {
-    struct sig_host_CVIn* cvInput = sig_host_CVIn_new(&allocator, context);
+    struct sig_host_CVIn* cvInput = sig_host_CVIn_new(&allocator, context,
+        status);
     cvInput->hardware = &host.device.hardware;
     sig_List_append(&signals, cvInput, status);
     cvInput->parameters.control = control;
@@ -63,13 +64,13 @@ struct sig_dsp_Oscillator* makeLFO(struct sig_SignalContext* context,
     struct sig_host_CVIn* frequencyInput,
     struct sig_host_CVIn* scaleInput) {
     struct sig_dsp_ScaledClockFrequency* frequency =
-        sig_dsp_ScaledClockFrequency_new(&allocator, context);
+        sig_dsp_ScaledClockFrequency_new(&allocator, context, status);
     sig_List_append(&signals, frequency, status);
     frequency->inputs.clock = clockIn->outputs.main;
     frequency->inputs.scale = frequencyInput->outputs.main;
 
     struct sig_dsp_Oscillator* lfo = sig_dsp_LFTriangle_new(&allocator,
-        context);
+        context, status);
     sig_List_append(&signals, lfo, status);
     lfo->inputs.frequency = frequency->outputs.main;
     lfo->inputs.mul = scaleInput->outputs.main;
@@ -89,7 +90,8 @@ void makeLFOs(struct sig_SignalContext* context,
 struct sig_host_CVOut* makeCVOutput(struct sig_SignalContext* context,
     struct sig_Status* status, uint8_t control,
     struct sig_dsp_Oscillator* lfo) {
-    struct sig_host_CVOut* output = sig_host_CVOut_new(&allocator, context);
+    struct sig_host_CVOut* output = sig_host_CVOut_new(&allocator, context,
+        status);
     output->hardware = &host.device.hardware;
     sig_List_append(&signals, output, status);
     output->parameters.control = control;
@@ -109,7 +111,7 @@ void makeCVOutputs(struct sig_SignalContext* context,
 
 void buildSignalGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    clockIn = sig_host_GateIn_new(&allocator, context);
+    clockIn = sig_host_GateIn_new(&allocator, context, status);
     sig_List_append(&signals, clockIn, status);
     clockIn->hardware = &host.device.hardware;
     clockIn->parameters.control = sig_host_GATE_IN_1;
@@ -130,12 +132,12 @@ void buildSignalGraph(struct sig_SignalContext* context,
         NUM_LFOS, 1.0f, 0.0f);
     makeLFOs(context, status, lfo, lfoFrequency, lfoScale, NUM_LFOS);
 
-    lfo1PlusLFO3 = sig_dsp_Add_new(&allocator, context);
+    lfo1PlusLFO3 = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, lfo1PlusLFO3, status);
     lfo1PlusLFO3->inputs.left = lfo[0]->outputs.main;
     lfo1PlusLFO3->inputs.right = lfo[2]->outputs.main;
 
-    lfo2PlusLFO4 = sig_dsp_Add_new(&allocator, context);
+    lfo2PlusLFO4 = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, lfo2PlusLFO4, status);
     lfo2PlusLFO4->inputs.left = lfo[1]->outputs.main;
     lfo2PlusLFO4->inputs.right = lfo[3]->outputs.main;
@@ -146,21 +148,21 @@ void buildSignalGraph(struct sig_SignalContext* context,
     };
     makeCVOutputs(context, status, out, lfo, outputControls, NUM_LFOS);
 
-    lfo1And3Out = sig_host_CVOut_new(&allocator, context);
+    lfo1And3Out = sig_host_CVOut_new(&allocator, context, status);
     lfo1And3Out->hardware = &host.device.hardware;
     sig_List_append(&signals, lfo1And3Out, status);
     lfo1And3Out->inputs.source = lfo1PlusLFO3->outputs.main;
     lfo1And3Out->parameters.control = sig_host_CV_OUT_5;
     lfo1And3Out->parameters.scale = 0.5f; // TODO: Replace with a wavefolder.
 
-    lfo2And4Out = sig_host_CVOut_new(&allocator, context);
+    lfo2And4Out = sig_host_CVOut_new(&allocator, context, status);
     lfo2And4Out->hardware = &host.device.hardware;
     sig_List_append(&signals, lfo2And4Out, status);
     lfo2And4Out->inputs.source = lfo2PlusLFO4->outputs.main;
     lfo2And4Out->parameters.control = sig_host_CV_OUT_6;
     lfo2And4Out->parameters.scale = 0.5f;
 
-    gate1Out = sig_host_GateOut_new(&allocator, context);
+    gate1Out = sig_host_GateOut_new(&allocator, context, status);
     gate1Out->hardware = &host.device.hardware;
     gate1Out->parameters.control = sig_host_GATE_OUT_1;
     gate1Out->inputs.source = clockIn->outputs.main;

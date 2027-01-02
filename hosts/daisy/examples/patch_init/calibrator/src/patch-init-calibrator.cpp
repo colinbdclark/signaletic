@@ -32,40 +32,40 @@ struct sig_host_AudioOut* audio2Out;
 
 
 void buildGraph(struct sig_SignalContext* context, struct sig_Status* status) {
-    button = sig_host_SwitchIn_new(&allocator, context);
+    button = sig_host_SwitchIn_new(&allocator, context, status);
     button->hardware = &host.device.hardware;
     sig_List_append(&signals, button, status);
     button->parameters.control = sig_host_TOGGLE_1;
 
-    cv1In = sig_host_CVIn_new(&allocator, context);
+    cv1In = sig_host_CVIn_new(&allocator, context, status);
     cv1In->hardware = &host.device.hardware;
     sig_List_append(&signals, cv1In, status);
     cv1In->parameters.control = sig_host_CV_IN_1;
     cv1In->parameters.scale = 5.0f;
 
-    cv1Calibrator = sig_dsp_Calibrator_new(&allocator, context);
+    cv1Calibrator = sig_dsp_Calibrator_new(&allocator, context, status);
     sig_List_append(&signals, cv1Calibrator, status);
     cv1Calibrator->inputs.source = cv1In->outputs.main;
     cv1Calibrator->inputs.gate = button->outputs.main;
 
-    ampScale = sig_dsp_ConstantValue_new(&allocator, context, 0.5f);
+    ampScale = sig_dsp_ConstantValue_new(&allocator, context, 0.5f, status);
 
-    sine1Voct = sig_dsp_LinearToFreq_new(&allocator, context);
+    sine1Voct = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, sine1Voct, status);
     sine1Voct->inputs.source = cv1Calibrator->outputs.main;
 
-    sine1 = sig_dsp_SineOscillator_new(&allocator, context);
+    sine1 = sig_dsp_SineOscillator_new(&allocator, context, status);
     sig_List_append(&signals, sine1, status);
     sine1->inputs.frequency = sine1Voct->outputs.main;
     sine1->inputs.mul = ampScale->outputs.main;
 
-    audio1Out = sig_host_AudioOut_new(&allocator, context);
+    audio1Out = sig_host_AudioOut_new(&allocator, context, status);
     audio1Out->hardware = &host.device.hardware;
     sig_List_append(&signals, audio1Out, status);
     audio1Out->parameters.channel = sig_host_AUDIO_OUT_1;
     audio1Out->inputs.source = sine1->outputs.main;
 
-    audio2Out = sig_host_AudioOut_new(&allocator, context);
+    audio2Out = sig_host_AudioOut_new(&allocator, context, status);
     audio2Out->hardware = &host.device.hardware;
     sig_List_append(&signals, audio2Out, status);
     audio2Out->parameters.channel = sig_host_AUDIO_OUT_2;

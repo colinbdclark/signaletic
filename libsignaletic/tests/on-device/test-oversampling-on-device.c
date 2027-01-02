@@ -237,7 +237,7 @@ static void newLadderRegion(struct ladderChain* chain,
     chain->downsample = sig_dsp_Downsample_new(&allocator, chain->context,
         chain->region, design, &status);
     TEST_ASSERT_NOT_NULL(chain->downsample);
-    chain->ladder = sig_dsp_Ladder_new(&allocator, chain->region);
+    chain->ladder = sig_dsp_Ladder_new(&allocator, chain->region, NULL);
     sig_filter_Ladder_init(&chain->ladder->state, 1);
 
     chain->upsample->inputs.source = chain->source;
@@ -258,7 +258,7 @@ static void newLadderChain(struct ladderChain* chain,
     chain->region = NULL;
 
     if (design == NULL) {
-        chain->ladder = sig_dsp_Ladder_new(&allocator, chain->context);
+        chain->ladder = sig_dsp_Ladder_new(&allocator, chain->context, NULL);
         chain->ladder->inputs.source = chain->source;
         chain->out = chain->ladder->outputs.main;
     } else {

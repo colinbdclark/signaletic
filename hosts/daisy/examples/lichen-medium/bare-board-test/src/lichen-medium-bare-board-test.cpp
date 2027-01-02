@@ -39,48 +39,48 @@ void buildSignalGraph(struct sig_Allocator* allocator,
     struct sig_AudioSettings* audioSettings,
     struct sig_Status* status) {
 
-    freq = sig_dsp_Value_new(allocator, context);
+    freq = sig_dsp_Value_new(allocator, context, status);
     freq->parameters.value = 220.0f;
     sig_List_append(signals, freq, status);
 
-    buttonValue = sig_dsp_Value_new(allocator, context);
+    buttonValue = sig_dsp_Value_new(allocator, context, status);
     sig_List_append(signals, buttonValue, status);
     buttonValue->parameters.value = 0.0f;
 
-    switchValue = sig_dsp_Value_new(allocator, context);
+    switchValue = sig_dsp_Value_new(allocator, context, status);
     sig_List_append(signals, switchValue, status);
     switchValue->parameters.value = 0.0f;
 
-    switchValueScale = sig_dsp_ScaleOffset_new(allocator, context);
+    switchValueScale = sig_dsp_ScaleOffset_new(allocator, context, status);
     sig_List_append(signals, switchValueScale, status);
     switchValueScale->inputs.source = switchValue->outputs.main;
     switchValueScale->parameters.scale = 1.25f;
     switchValueScale->parameters.offset = 0.75f;
 
-    harmonizerFreqScale = sig_dsp_Mul_new(allocator, context);
+    harmonizerFreqScale = sig_dsp_Mul_new(allocator, context, status);
     sig_List_append(signals, harmonizerFreqScale, status);
     harmonizerFreqScale->inputs.left = freq->outputs.main;
     harmonizerFreqScale->inputs.right = switchValueScale->outputs.main;
 
-    harmonizer = sig_dsp_LFTriangle_new(allocator, context);
+    harmonizer = sig_dsp_LFTriangle_new(allocator, context, status);
     sig_List_append(signals, harmonizer, status);
     harmonizer->inputs.frequency = harmonizerFreqScale->outputs.main;
     harmonizer->inputs.mul = buttonValue->outputs.main;
 
-    sine = sig_dsp_SineOscillator_new(allocator, context);
+    sine = sig_dsp_SineOscillator_new(allocator, context, status);
     sig_List_append(signals, sine, status);
     sine->inputs.frequency = freq->outputs.main;
 
-    mixer = sig_dsp_Add_new(allocator, context);
+    mixer = sig_dsp_Add_new(allocator, context, status);
     sig_List_append(signals, mixer, status);
     mixer->inputs.left = sine->outputs.main;
     mixer->inputs.right = harmonizer->outputs.main;
 
-    gain = sig_dsp_Value_new(allocator, context);
+    gain = sig_dsp_Value_new(allocator, context, status);
     gain->parameters.value = 0.5f;
     sig_List_append(signals, gain, status);
 
-    attenuator = sig_dsp_Mul_new(allocator, context);
+    attenuator = sig_dsp_Mul_new(allocator, context, status);
     sig_List_append(signals, attenuator, status);
     attenuator->inputs.left = mixer->outputs.main;
     attenuator->inputs.right = gain->outputs.main;

@@ -17,8 +17,8 @@ public:
 
     struct sig_dsp_Value* Value_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Value_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Value_new(allocator, context, status);
     }
 
     void Value_reset(struct sig_dsp_Value* self,
@@ -42,8 +42,8 @@ public:
     struct sig_dsp_ConstantValue* ConstantValue_new(
         struct sig_Allocator* allocator,
         struct sig_SignalContext* context,
-        float value) {
-        return sig_dsp_ConstantValue_new(allocator, context, value);
+        float value, struct sig_Status* status) {
+        return sig_dsp_ConstantValue_new(allocator, context, value, status);
     }
 
     void ConstantValue_generate(void* signal) {
@@ -61,8 +61,8 @@ public:
 
     struct sig_dsp_Abs* Abs_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Abs_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Abs_new(allocator, context, status);
     }
 
     void Abs_generate(void* signal) {
@@ -80,8 +80,8 @@ public:
 
     struct sig_dsp_Clamp* Clamp_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Clamp_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Clamp_new(allocator, context, status);
     }
 
     void Clamp_generate(void* signal) {
@@ -98,8 +98,9 @@ public:
     }
 
     struct sig_dsp_Detent* Detent_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_Detent_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_Detent_new(allocator, context, status);
     }
 
     void Detent_generate(void* signal) {
@@ -117,8 +118,8 @@ public:
 
     struct sig_dsp_ScaleOffset* ScaleOffset_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_ScaleOffset_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_ScaleOffset_new(allocator, context, status);
     }
 
     void ScaleOffset_generate(void* signal) {
@@ -137,8 +138,8 @@ public:
 
     struct sig_dsp_Sine* Sine_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Sine_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Sine_new(allocator, context, status);
     }
 
     void Sine_generate(void* signal) {
@@ -157,8 +158,8 @@ public:
 
     struct sig_dsp_BinaryOp* Add_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Add_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Add_new(allocator, context, status);
     }
 
     void Add_generate(void* signal) {
@@ -176,8 +177,8 @@ public:
 
     struct sig_dsp_BinaryOp* Sub_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Sub_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Sub_new(allocator, context, status);
     }
 
     void Sub_generate(void* signal) {
@@ -195,8 +196,8 @@ public:
 
     struct sig_dsp_BinaryOp* Mul_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Mul_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Mul_new(allocator, context, status);
     }
 
     void Mul_generate(void* signal) {
@@ -214,8 +215,8 @@ public:
 
     struct sig_dsp_BinaryOp* Div_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Div_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Div_new(allocator, context, status);
     }
 
     void Div_generate(void* signal) {
@@ -233,8 +234,8 @@ public:
 
     struct sig_dsp_Invert* Invert_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Invert_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Invert_new(allocator, context, status);
     }
 
     void Invert_generate(void* signal) {
@@ -252,8 +253,8 @@ public:
 
     struct sig_dsp_Accumulate* Accumulate_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Accumulate_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Accumulate_new(allocator, context, status);
     }
 
     void Accumulate_reset(struct sig_dsp_Accumulate* self,
@@ -276,8 +277,8 @@ public:
 
     struct sig_dsp_GatedTimer* GatedTimer_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_GatedTimer_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_GatedTimer_new(allocator, context, status);
     }
 
     void GatedTimer_reset(struct sig_dsp_GatedTimer* self,
@@ -300,8 +301,8 @@ public:
 
     struct sig_dsp_TimedTriggerCounter* TimedTriggerCounter_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_TimedTriggerCounter_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_TimedTriggerCounter_new(allocator, context, status);
     }
 
     void TimedTriggerCounter_reset(
@@ -325,8 +326,8 @@ public:
 
     struct sig_dsp_ToggleGate* ToggleGate_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_ToggleGate_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_ToggleGate_new(allocator, context, status);
     }
 
     void ToggleGate_reset(struct sig_dsp_ToggleGate* self,
@@ -354,8 +355,8 @@ public:
 
     struct sig_dsp_Oscillator* SineOscillator_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_SineOscillator_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_SineOscillator_new(allocator, context, status);
     }
 
     void SineOscillator_reset(struct sig_dsp_Oscillator* self,
@@ -377,8 +378,8 @@ public:
     }
 
     struct sig_dsp_Oscillator* LFTriangle_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_LFTriangle_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_LFTriangle_new(allocator, context, status);
     }
 
     void LFTriangle_reset(struct sig_dsp_Oscillator* self,
@@ -399,21 +400,22 @@ public:
         return &sig_dsp_WavetableOscillator_spec;
     }
 
-    void WaveOscillator_reset(struct sig_dsp_WavetableOscillator* self,
+    void WavetableOscillator_reset(struct sig_dsp_WavetableOscillator* self,
         struct sig_SignalContext* context) {
         sig_dsp_WavetableOscillator_reset(self, context);
     }
 
-    struct sig_dsp_WavetableOscillator* WaveOscillator_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_WavetableOscillator_new(allocator, context);
+    struct sig_dsp_WavetableOscillator* WavetableOscillator_new(
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_WavetableOscillator_new(allocator, context, status);
     }
 
-    void WaveOscillator_generate(void* signal) {
+    void WavetableOscillator_generate(void* signal) {
         sig_dsp_WavetableOscillator_generate(signal);
     }
 
-    void WaveOscillator_destroy(struct sig_Allocator* allocator,
+    void WavetableOscillator_destroy(struct sig_Allocator* allocator,
         struct sig_dsp_WavetableOscillator* self) {
         sig_dsp_WavetableOscillator_destroy(allocator, self);
     }
@@ -429,8 +431,9 @@ public:
     }
 
     struct sig_dsp_WavetableBankOscillator* WavetableBankOscillator_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_WavetableBankOscillator_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_WavetableBankOscillator_new(allocator, context, status);
     }
 
     void WavetableBankOscillator_generate(void* signal) {
@@ -454,9 +457,10 @@ public:
 
     struct sig_dsp_AdditiveWavetableBankOscillator*
         AdditiveWavetableBankOscillator_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+            struct sig_Status* status) {
         return sig_dsp_AdditiveWavetableBankOscillator_new(allocator,
-            context);
+            context, status);
     }
 
     void AdditiveWavetableBankOscillator_generate(void* signal) {
@@ -479,8 +483,8 @@ public:
     }
 
     struct sig_dsp_Phasor* Phasor_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Phasor_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Phasor_new(allocator, context, status);
     }
 
     void Phasor_generate(void* signal) {
@@ -502,8 +506,9 @@ public:
     }
 
     struct sig_dsp_RatioPhasor* RatioPhasor_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_RatioPhasor_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_RatioPhasor_new(allocator, context, status);
     }
 
     void RatioPhasor_generate(void* signal) {
@@ -520,8 +525,9 @@ public:
     }
 
     struct sig_dsp_WavetableReader* WavetableReader_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_WavetableReader_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_WavetableReader_new(allocator, context, status);
     }
 
     void WavetableReader_generate(void* signal) {
@@ -538,8 +544,9 @@ public:
     }
 
     struct sig_dsp_WavetableBankReader* WavetableBankReader_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_WavetableBankReader_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_WavetableBankReader_new(allocator, context, status);
     }
 
     void WavetableBankReader_generate(void* signal) {
@@ -563,8 +570,9 @@ public:
 
     struct sig_dsp_AdditiveWavetableBankReader*
         AdditiveWavetableBankReader_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_AdditiveWavetableBankReader_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_AdditiveWavetableBankReader_new(allocator, context,
+            status);
     }
 
     void AdditiveWavetableBankReader_generate(void* signal) {
@@ -587,8 +595,9 @@ public:
     }
 
     struct sig_dsp_FastLFSineOscillator* FastLFSineOscillator_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_FastLFSineOscillator_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_FastLFSineOscillator_new(allocator, context, status);
     }
 
     void FastLFSineOscillator_generate(void* signal) {
@@ -605,8 +614,8 @@ public:
     }
 
     struct sig_dsp_Smooth* Smooth_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Smooth_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Smooth_new(allocator, context, status);
     }
 
     void Smooth_reset(struct sig_dsp_Smooth* self,
@@ -628,8 +637,8 @@ public:
     }
 
     struct sig_dsp_DCBlock* DCBlock_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_DCBlock_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_DCBlock_new(allocator, context, status);
     }
 
     void DCBlock_reset(struct sig_dsp_DCBlock* self,
@@ -651,8 +660,8 @@ public:
     }
 
     struct sig_dsp_EMA* EMA_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_EMA_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_EMA_new(allocator, context, status);
     }
 
     void EMA_reset(struct sig_dsp_EMA* self,
@@ -674,8 +683,8 @@ public:
     }
 
     struct sig_dsp_OnePole* OnePoleLowPass_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_OnePoleLowPass_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_OnePoleLowPass_new(allocator, context, status);
     }
 
     void OnePoleLowPass_reset(struct sig_dsp_OnePole* self,
@@ -697,8 +706,8 @@ public:
     }
 
     struct sig_dsp_OnePole* OnePoleHighPass_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_OnePoleHighPass_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_OnePoleHighPass_new(allocator, context, status);
     }
 
     void OnePoleHighPass_reset(struct sig_dsp_OnePole* self,
@@ -720,8 +729,8 @@ public:
     }
 
     struct sig_dsp_Tanh* Tanh_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Tanh_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Tanh_new(allocator, context, status);
     }
 
     void Tanh_generate(void* signal) {
@@ -738,8 +747,8 @@ public:
     }
 
     struct sig_dsp_SoftClip* SoftClip_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_SoftClip_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_SoftClip_new(allocator, context, status);
     }
 
     struct sig_dsp_SoftClip* SoftClip_newOversampled(
@@ -805,8 +814,8 @@ public:
 
 
     struct sig_dsp_Dust* Dust_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Dust_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Dust_new(allocator, context, status);
     }
 
     const struct sig_spec_Signal* Dust_spec() {
@@ -828,8 +837,8 @@ public:
     }
 
     struct sig_dsp_TimedGate* TimedGate_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_TimedGate_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_TimedGate_new(allocator, context, status);
     }
 
     const struct sig_spec_Signal* TimedGate_spec() {
@@ -855,8 +864,8 @@ public:
     }
 
     struct sig_dsp_DustGate* DustGate_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_DustGate_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_DustGate_new(allocator, context, status);
     }
 
     void DustGate_reset(struct sig_dsp_DustGate* self,
@@ -883,8 +892,9 @@ public:
     }
 
     struct sig_dsp_ClockSource* ClockSource_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_ClockSource_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_ClockSource_new(allocator, context, status);
     }
 
     void ClockSource_generate(void* signal) {
@@ -902,8 +912,8 @@ public:
 
     struct sig_dsp_ClockDetector* ClockDetector_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_ClockDetector_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_ClockDetector_new(allocator, context, status);
     }
 
     void ClockDetector_reset(struct sig_dsp_ClockDetector* self,
@@ -930,8 +940,9 @@ public:
     }
 
     struct sig_dsp_ClockPhasor* ClockPhasor_new(
-        struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-        return sig_dsp_ClockPhasor_new(allocator, context);
+        struct sig_Allocator* allocator, struct sig_SignalContext* context,
+        struct sig_Status* status) {
+        return sig_dsp_ClockPhasor_new(allocator, context, status);
     }
 
     void ClockPhasor_generate(void* signal) {
@@ -949,8 +960,8 @@ public:
 
     struct sig_dsp_LinearToFreq* LinearToFreq_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_LinearToFreq_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_LinearToFreq_new(allocator, context, status);
     }
 
     void LinearToFreq_generate(void* signal) {
@@ -968,8 +979,8 @@ public:
 
     struct sig_dsp_Branch* Branch_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Branch_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Branch_new(allocator, context, status);
     }
 
     void Branch_generate(void* signal) {
@@ -987,8 +998,8 @@ public:
 
     struct sig_dsp_List* List_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_List_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_List_new(allocator, context, status);
     }
 
     float List_constrain(bool shouldWrap, float index,
@@ -1010,8 +1021,8 @@ public:
     }
 
     struct sig_dsp_Sequencer* Sequencer_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Sequencer_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Sequencer_new(allocator, context, status);
     }
 
     void Sequencer_reset(struct sig_dsp_Sequencer* self,
@@ -1038,8 +1049,8 @@ public:
 
     struct sig_dsp_LinearMap* LinearMap_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_LinearMap_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_LinearMap_new(allocator, context, status);
     }
 
     void LinearMap_generate(void* signal) {
@@ -1057,8 +1068,8 @@ public:
 
     struct sig_dsp_TwoOpFM* TwoOpFM_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_TwoOpFM_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_TwoOpFM_new(allocator, context, status);
     }
 
     void TwoOpFM_reset(struct sig_dsp_TwoOpFM* self,
@@ -1081,8 +1092,8 @@ public:
 
     struct sig_dsp_Ladder* Ladder_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Ladder_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Ladder_new(allocator, context, status);
     }
 
     void Ladder_reset(
@@ -1106,8 +1117,8 @@ public:
 
     struct sig_dsp_TiltEQ* TiltEQ_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_TiltEQ_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_TiltEQ_new(allocator, context, status);
     }
 
     void TiltEQ_reset(struct sig_dsp_TiltEQ* self,
@@ -1129,8 +1140,8 @@ public:
     }
 
     struct sig_dsp_SVF* SVF_new(struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_SVF_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_SVF_new(allocator, context, status);
     }
 
     void SVF_reset(struct sig_dsp_SVF* self,
@@ -1153,8 +1164,8 @@ public:
 
     struct sig_dsp_SVFLowPass* SVFLowPass_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_SVFLowPass_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_SVFLowPass_new(allocator, context, status);
     }
 
     void SVFLowPass_reset(struct sig_dsp_SVFLowPass* self,
@@ -1177,8 +1188,8 @@ public:
 
     struct sig_dsp_Delay* Delay_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Delay_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Delay_new(allocator, context, status);
     }
 
     void Delay_reset(struct sig_dsp_Delay* self,
@@ -1206,8 +1217,8 @@ public:
 
     struct sig_dsp_Delay* DelayTap_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_DelayTap_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_DelayTap_new(allocator, context, status);
     }
 
     void DelayTap_reset(struct sig_dsp_Delay* self,
@@ -1230,8 +1241,8 @@ public:
 
     struct sig_dsp_DelayWrite* DelayWrite_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_DelayWrite_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_DelayWrite_new(allocator, context, status);
     }
 
     void DelayWrite_reset(struct sig_dsp_DelayWrite* self,
@@ -1254,8 +1265,8 @@ public:
 
     struct sig_dsp_Comb* Comb_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Comb_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Comb_new(allocator, context, status);
     }
 
     void Comb_reset(struct sig_dsp_Comb* self,
@@ -1278,8 +1289,8 @@ public:
 
     struct sig_dsp_Allpass* Allpass_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Allpass_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Allpass_new(allocator, context, status);
     }
 
     void Allpass_reset(struct sig_dsp_Allpass* self,
@@ -1302,8 +1313,8 @@ public:
 
     struct sig_dsp_Chorus* Chorus_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Chorus_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Chorus_new(allocator, context, status);
     }
 
     void Chorus_reset(struct sig_dsp_Chorus* self,
@@ -1326,8 +1337,8 @@ public:
 
     struct sig_dsp_LinearXFade* LinearXFade_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_LinearXFade_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_LinearXFade_new(allocator, context, status);
     }
 
     void LinearXFade_generate(void* signal) {
@@ -1366,8 +1377,8 @@ public:
 
     struct sig_dsp_Calibrator* Calibrator_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_Calibrator_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_Calibrator_new(allocator, context, status);
     }
 
     void Calibrator_reset(struct sig_dsp_Calibrator* self,
@@ -1390,8 +1401,8 @@ public:
 
     struct sig_dsp_SineWavefolder* SineWavefolder_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_SineWavefolder_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_SineWavefolder_new(allocator, context, status);
     }
 
     void SineWavefolder_generate(void* signal) {
@@ -1410,8 +1421,8 @@ public:
 
     struct sig_dsp_NoiseGate* NoiseGate_new(
         struct sig_Allocator* allocator,
-        struct sig_SignalContext* context) {
-        return sig_dsp_NoiseGate_new(allocator, context);
+        struct sig_SignalContext* context, struct sig_Status* status) {
+        return sig_dsp_NoiseGate_new(allocator, context, status);
     }
 
     void NoiseGate_generate(void* signal) {

@@ -91,7 +91,7 @@ void setAndAssertSuccess(void* signal, const char* name, float value) {
 void connectValueAndAssertSuccess(float value, void* signal,
     const char* name) {
     struct sig_dsp_ScaleOffset* source = sig_dsp_ScaleOffset_new(&allocator,
-        context);
+        context, NULL);
     source->parameters.offset = value;
     source->signal.generate(source);
     sig_Signal_connect(source, "main", signal, name, &status);
@@ -232,13 +232,13 @@ struct sig_dsp_ReverbSelector* newConstantSelector(void) {
     static struct sig_dsp_Reverb* reverbs[3];
     float values[] = {1.0f, 3.0f, 7.0f};
     for (size_t i = 0; i < 3; i++) {
-        reverbs[i] = sig_dsp_Reverb_new(&allocator, context);
+        reverbs[i] = sig_dsp_Reverb_new(&allocator, context, NULL);
         reverbs[i]->left = newBlock(values[i]);
         reverbs[i]->right = newBlock(-values[i]);
     }
 
     struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
-        &allocator, context, reverbs, 3);
+        &allocator, context, reverbs, 3, NULL);
     selector->parameters.fadeTime = 2.0f * BLOCK_SIZE / SAMPLERATE;
 
     return selector;
@@ -744,7 +744,7 @@ void test_sig_dsp_ReverbSelector_clearsPreviousSound(void) {
         sig_dsp_Chowning1972Reverb_new(&allocator, &allocator, context, &status)
     };
     struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
-        &allocator, context, reverbs, 2);
+        &allocator, context, reverbs, 2, NULL);
     selector->inputs.source = newBlock(1.0f);
     selectAndGenerate(selector, 0.0f, 1000);
     selector->inputs.source = newBlock(0.0f);
@@ -782,7 +782,7 @@ void test_sig_dsp_ReverbSelector_evaluatesOnlySelectedReverb(void) {
 
 struct sig_dsp_ReverbControls* newControls(void) {
     struct sig_dsp_ReverbControls* controls = sig_dsp_ReverbControls_new(
-        &allocator, context);
+        &allocator, context, NULL);
     controls->parameters.numReverbs = 3;
     controls->parameters.mixStep = 0.25f;
 
@@ -933,12 +933,12 @@ void test_sig_dsp_ReverbControls_glidesToOriginal(void) {
 
 void test_sig_dsp_ReverbSelector_startsReverbWithoutClick(void) {
     struct sig_dsp_Reverb* reverbs[] = {
-        sig_dsp_Reverb_new(&allocator, context),
+        sig_dsp_Reverb_new(&allocator, context, NULL),
         sig_dsp_Chowning1972Reverb_new(&allocator, &allocator, context, &status)
     };
     reverbs[0]->left = newBlock(0.0f);
     struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
-        &allocator, context, reverbs, 2);
+        &allocator, context, reverbs, 2, NULL);
     selector->inputs.source = newBlock(1.0f);
 
     float previous = 0.0f;
@@ -957,7 +957,7 @@ void test_sig_dsp_ReverbSelector_startsReverbWithoutClick(void) {
 
 void test_sig_dsp_FeedbackGain_spec(void) {
     struct sig_dsp_FeedbackGain* gain = sig_dsp_FeedbackGain_new(&allocator,
-        context);
+        context, NULL);
     connectValueAndAssertSuccess(0.2f, gain, "delayTime");
     connectValueAndAssertSuccess(0.3f, gain, "decayTime");
     setAndAssertSuccess(gain, "maxDelayTime", 0.1f);
@@ -975,7 +975,7 @@ void test_sig_dsp_FeedbackGain_spec(void) {
 
 void test_sig_dsp_EqualLoudness_spec(void) {
     struct sig_dsp_EqualLoudness* loudness = sig_dsp_EqualLoudness_new(
-        &allocator, context);
+        &allocator, context, NULL);
     connectValueAndAssertSuccess(3.0f, loudness, "source");
     connectValueAndAssertSuccess(0.6f, loudness, "gain");
     setAndAssertSuccess(loudness, "originalGain", 0.8f);
@@ -989,7 +989,7 @@ void test_sig_dsp_EqualLoudness_spec(void) {
 
 void test_sig_dsp_Schroeder1962ReverbMixer_spec(void) {
     struct sig_dsp_Schroeder1962ReverbMixer* mixer =
-        sig_dsp_Schroeder1962ReverbMixer_new(&allocator, context);
+        sig_dsp_Schroeder1962ReverbMixer_new(&allocator, context, NULL);
     connectValueAndAssertSuccess(1.0f, mixer, "source");
     connectValueAndAssertSuccess(2.0f, mixer, "loop");
     connectValueAndAssertSuccess(0.6f, mixer, "g");
@@ -1005,7 +1005,8 @@ void test_sig_dsp_Schroeder1962ReverbMixer_spec(void) {
 }
 
 void test_sig_dsp_Reverb_spec(void) {
-    struct sig_dsp_Reverb* reverb = sig_dsp_Reverb_new(&allocator, context);
+    struct sig_dsp_Reverb* reverb = sig_dsp_Reverb_new(&allocator, context,
+        NULL);
     connectValueAndAssertSuccess(2.0f, reverb, "source");
     connectValueAndAssertSuccess(3.0f, reverb, "size");
     connectValueAndAssertSuccess(4.0f, reverb, "decay");
@@ -1041,7 +1042,7 @@ void test_sig_dsp_ReverbSelector_spec(void) {
 
 void test_sig_dsp_ReverbSelector_isSilentWithoutReverbs(void) {
     struct sig_dsp_ReverbSelector* selector = sig_dsp_ReverbSelector_new(
-        &allocator, context, NULL, 0);
+        &allocator, context, NULL, 0, NULL);
     connectValueAndAssertSuccess(1.0f, selector, "source");
 
     selector->signal.generate(selector);
@@ -1053,7 +1054,7 @@ void test_sig_dsp_ReverbSelector_isSilentWithoutReverbs(void) {
 
 void test_sig_dsp_ReverbControls_spec(void) {
     struct sig_dsp_ReverbControls* controls = sig_dsp_ReverbControls_new(
-        &allocator, context);
+        &allocator, context, NULL);
     setAndAssertSuccess(controls, "numReverbs", 3.0f);
     setAndAssertSuccess(controls, "mixStep", 0.25f);
     connectValueAndAssertSuccess(2.0f, controls, "increment");
@@ -1079,6 +1080,22 @@ void test_sig_ReverbBuilder_addDelayLine_reportsFailedAllocation(void) {
         &status);
 
     TEST_ASSERT_NULL(sig_ReverbBuilder_addDelayLine(&builder, 0.1f));
+    TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
+}
+
+void test_sig_ReverbBuilder_addSignal_reportsFailedAllocation(void) {
+    struct sig_AllocatorHeap fullHeap = {.length = 0, .memory = NULL};
+    struct sig_Allocator fullAllocator = {
+        .impl = &sig_TLSFAllocatorImpl,
+        .heap = &fullHeap
+    };
+    struct sig_ReverbBuilder builder;
+    sig_ReverbBuilder_init(&builder, &allocator, &allocator, context,
+        &status);
+    builder.allocator = &fullAllocator;
+
+    TEST_ASSERT_NULL(sig_ReverbBuilder_addSignal(&builder, &sig_dsp_Mul_spec,
+        NULL, 0));
     TEST_ASSERT_EQUAL(SIG_ERROR_OUT_OF_MEMORY, status.result);
 }
 
@@ -1143,6 +1160,7 @@ int main(void) {
     RUN_TEST(test_sig_dsp_ReverbSelector_isSilentWithoutReverbs);
     RUN_TEST(test_sig_dsp_ReverbControls_spec);
     RUN_TEST(test_sig_ReverbBuilder_addDelayLine_reportsFailedAllocation);
+    RUN_TEST(test_sig_ReverbBuilder_addSignal_reportsFailedAllocation);
 
     return UNITY_END();
 }

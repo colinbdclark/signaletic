@@ -37,11 +37,12 @@ int main(int argc, char *argv[]) {
 
     struct sig_SignalContext* context = sig_SignalContext_new(&allocator,
         &audioSettings, NULL);
-    struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator, context);
+    struct sig_dsp_Oscillator* sine = sig_dsp_SineOscillator_new(&allocator,
+        context, NULL);
     struct sig_dsp_ConstantValue* freq = sig_dsp_ConstantValue_new(&allocator,
-        context, 440.0f);
+        context, 440.0f, NULL);
     struct sig_dsp_ConstantValue* amp = sig_dsp_ConstantValue_new(&allocator,
-        context, 1.0f);
+        context, 1.0f, NULL);
     sine->inputs.frequency = freq->outputs.main;
     sine->inputs.mul = amp->outputs.main;
 

@@ -89,7 +89,8 @@ void fillWithRamp(float_array_ptr block) {
 }
 
 #define generateAndAssertReadsControl(T) { \
-    struct sig_host_##T* signal = sig_host_##T##_new(&allocator, context); \
+    struct sig_host_##T* signal = sig_host_##T##_new(&allocator, context, \
+        NULL); \
     signal->hardware = &hardware; \
     signal->parameters.control = 1; \
     signal->parameters.scale = 4.0f; \
@@ -120,7 +121,8 @@ void test_sig_host_GateIn_readsBlocks(void) {
     float* gateInputBlocks[NUM_CONTROLS] = {NULL, gates, NULL};
     fillWithRamp(gates);
     hardware.gateInputBlocks = gateInputBlocks;
-    struct sig_host_GateIn* gateIn = sig_host_GateIn_new(&allocator, context);
+    struct sig_host_GateIn* gateIn = sig_host_GateIn_new(&allocator, context,
+        NULL);
     gateIn->hardware = &hardware;
     gateIn->parameters.control = 1;
     gateIn->parameters.scale = 2.0f;
@@ -133,7 +135,7 @@ void test_sig_host_GateIn_readsBlocks(void) {
 
 void test_sig_host_FilteredCVIn(void) {
     struct sig_host_FilteredCVIn* cvIn = sig_host_FilteredCVIn_new(&allocator,
-        context);
+        context, NULL);
     cvIn->hardware = &hardware;
     cvIn->parameters.control = 1;
     cvIn->parameters.scale = 2.0f;
@@ -150,7 +152,7 @@ void test_sig_host_FilteredCVIn(void) {
 
 void test_sig_host_VOctCVIn(void) {
     struct sig_host_VOctCVIn* cvIn = sig_host_VOctCVIn_new(&allocator,
-        context);
+        context, NULL);
     cvIn->hardware = &hardware;
     cvIn->parameters.control = 1;
     cvIn->parameters.scale = 4.0f;
@@ -166,7 +168,8 @@ void test_sig_host_VOctCVIn(void) {
 #define generateAndAssertWritesControl(T, values) { \
     float ramp[BLOCK_SIZE]; \
     fillWithRamp(ramp); \
-    struct sig_host_##T* signal = sig_host_##T##_new(&allocator, context); \
+    struct sig_host_##T* signal = sig_host_##T##_new(&allocator, context, \
+        NULL); \
     signal->hardware = &hardware; \
     signal->inputs.source = ramp; \
     signal->parameters.control = 2; \
@@ -188,7 +191,7 @@ void test_sig_host_GateOut(void) {
 
 void test_sig_host_AudioIn(void) {
     struct sig_host_AudioIn* audioIn = sig_host_AudioIn_new(&allocator,
-        context);
+        context, NULL);
     fillWithRamp(audioInputs[1]);
     audioIn->hardware = &hardware;
     audioIn->parameters.channel = 1;
@@ -203,7 +206,7 @@ void test_sig_host_AudioOut(void) {
     float ramp[BLOCK_SIZE];
     fillWithRamp(ramp);
     struct sig_host_AudioOut* audioOut = sig_host_AudioOut_new(&allocator,
-        context);
+        context, NULL);
     audioOut->hardware = &hardware;
     audioOut->inputs.source = ramp;
     audioOut->parameters.channel = 1;
@@ -217,7 +220,7 @@ void test_sig_host_AudioOut(void) {
 
 void test_sig_host_EncoderIn(void) {
     struct sig_host_EncoderIn* encoderIn = sig_host_EncoderIn_new(&allocator,
-        context);
+        context, NULL);
     encoders[1] = 1.0f;
     encoderIn->hardware = &hardware;
     encoderIn->parameters.turnControl = 1;
@@ -260,7 +263,7 @@ void test_sig_host_vocabulary_namesAreUnique(void) {
 }
 
 void test_sig_host_CVIn_setsParametersByName(void) {
-    struct sig_host_CVIn* cvIn = sig_host_CVIn_new(&allocator, context);
+    struct sig_host_CVIn* cvIn = sig_host_CVIn_new(&allocator, context, NULL);
     cvIn->hardware = &hardware;
 
     sig_Signal_set(cvIn, "control", 1.0f, &status);
@@ -273,7 +276,8 @@ void test_sig_host_CVIn_setsParametersByName(void) {
 }
 
 #define generateAndAssertIgnoresMissingControl(T) { \
-    struct sig_host_##T* signal = sig_host_##T##_new(&allocator, context); \
+    struct sig_host_##T* signal = sig_host_##T##_new(&allocator, context, \
+        NULL); \
     signal->hardware = &hardware; \
     signal->parameters.control = 1.0f; \
     signal->parameters.offset = 1.0f; \
@@ -309,12 +313,13 @@ void test_sig_host_outputsSkipMissingControls(void) {
     hardware.numGPIOOutputs = 1;
     float_array_ptr source = sig_AudioBlock_newWithValue(&allocator,
         &audioSettings, 2.0f, NULL);
-    struct sig_host_CVOut* cvOut = sig_host_CVOut_new(&allocator, context);
+    struct sig_host_CVOut* cvOut = sig_host_CVOut_new(&allocator, context,
+        NULL);
     cvOut->hardware = &hardware;
     cvOut->parameters.control = 1.0f;
     cvOut->inputs.source = source;
     struct sig_host_GateOut* gateOut = sig_host_GateOut_new(&allocator,
-        context);
+        context, NULL);
     gateOut->hardware = &hardware;
     gateOut->parameters.control = 1.0f;
     gateOut->inputs.source = source;
@@ -334,7 +339,8 @@ void test_sig_host_GateIn_ignoresMissingBlocks(void) {
     fillWithRamp(gates);
     hardware.gateInputBlocks = gateInputBlocks;
     hardware.numGateInputs = 1;
-    struct sig_host_GateIn* gateIn = sig_host_GateIn_new(&allocator, context);
+    struct sig_host_GateIn* gateIn = sig_host_GateIn_new(&allocator, context,
+        NULL);
     gateIn->hardware = &hardware;
     gateIn->parameters.control = 1.0f;
 
@@ -346,7 +352,7 @@ void test_sig_host_GateIn_ignoresMissingBlocks(void) {
 void test_sig_host_AudioIn_becomesSilentWhenChannelIsMissing(void) {
     sig_fillWithValue(audioInputs[1], BLOCK_SIZE, 0.25f);
     struct sig_host_AudioIn* audioIn = sig_host_AudioIn_new(&allocator,
-        context);
+        context, NULL);
     audioIn->hardware = &hardware;
     audioIn->parameters.channel = 1.0f;
     audioIn->signal.generate(audioIn);
@@ -360,7 +366,7 @@ void test_sig_host_AudioIn_becomesSilentWhenChannelIsMissing(void) {
 
 void test_sig_host_AudioOut_passesThroughSource(void) {
     struct sig_host_AudioOut* audioOut = sig_host_AudioOut_new(&allocator,
-        context);
+        context, NULL);
     audioOut->hardware = &hardware;
     audioOut->parameters.scale = 0.5f;
     audioOut->inputs.source = sig_AudioBlock_newWithValue(&allocator,

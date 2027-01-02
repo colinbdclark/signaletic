@@ -92,7 +92,8 @@ Inputs and outputs are blocks of samples, and parameters are single values. For 
 extern const struct sig_spec_Signal sig_dsp_SampleHold_spec;
 
 struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status);
 
 void sig_dsp_SampleHold_reset(void* signal, struct sig_SignalContext* context);
 
@@ -137,8 +138,9 @@ The array of inputs contains both the Signal's inputs and its parameters, along 
 
 ```c
 struct sig_dsp_SampleHold* sig_dsp_SampleHold_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
-    return sig_Signal_new(allocator, context, &sig_dsp_SampleHold_spec, NULL);
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
+    return sig_Signal_new(allocator, context, &sig_dsp_SampleHold_spec, status);
 }
 ```
 
@@ -205,7 +207,7 @@ Call `sig_Signal_connect` and `sig_Signal_set` to refer to inputs, outputs, and 
 
 ```c
 struct sig_dsp_SampleHold* sampleHold = sig_dsp_SampleHold_new(&allocator,
-    context);
+    context, &status);
 sig_Signal_connect(oscillator, "main", sampleHold, "source", &status);
 sig_Signal_connect(clock, "main", sampleHold, "trigger", &status);
 sig_Signal_set(sampleHold, "gain", 0.5f, &status);

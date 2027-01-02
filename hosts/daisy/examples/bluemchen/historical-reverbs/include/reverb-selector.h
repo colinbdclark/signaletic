@@ -98,11 +98,13 @@ extern const struct sig_spec_Signal sig_dsp_ReverbSelector_spec;
  * @param context the signal context
  * @param reverbs the reverbs to select from
  * @param numReverbs the number of reverbs
- * @return the new selector, or NULL if an allocation fails
+ * @param status the result. SIG_ERROR_OUT_OF_MEMORY if an allocation fails.
+ * @return the new Signal, or NULL if it could not be created
  */
 struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
-    struct sig_dsp_Reverb** reverbs, size_t numReverbs);
+    struct sig_dsp_Reverb** reverbs, size_t numReverbs,
+    struct sig_Status* status);
 
 /**
  * @brief Resets the state of a Reverb selector.
@@ -184,9 +186,11 @@ const struct sig_spec_Signal sig_dsp_ReverbSelector_spec = {
 
 struct sig_dsp_ReverbSelector* sig_dsp_ReverbSelector_new(
     struct sig_Allocator* allocator, struct sig_SignalContext* context,
-    struct sig_dsp_Reverb** reverbs, size_t numReverbs) {
+    struct sig_dsp_Reverb** reverbs, size_t numReverbs,
+    struct sig_Status* status) {
     struct sig_dsp_ReverbSelector* self = (struct sig_dsp_ReverbSelector*)
-        sig_Signal_new(allocator, context, &sig_dsp_ReverbSelector_spec, NULL);
+        sig_Signal_new(allocator, context, &sig_dsp_ReverbSelector_spec,
+            status);
     if (self != NULL) {
         sig_dsp_ReverbSelector_setReverbs(self, reverbs, numReverbs);
     }

@@ -22,17 +22,24 @@ struct ScaleOffsetScaleControl_Config {
 };
 
 struct ScaleOffsetScaleControl* ScaleOffsetScaleControl_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     struct ScaleOffsetScaleControl* self = sig_MALLOC(allocator,
         struct ScaleOffsetScaleControl);
+    if (self == NULL) {
+        sig_Status_reportResult(status, SIG_ERROR_OUT_OF_MEMORY);
+        return NULL;
+    }
 
-    self->in = sig_host_CVIn_new(allocator, context);
-    self->scaleCV = sig_host_CVIn_new(allocator, context);
-    self->offsetKnob = sig_host_FilteredCVIn_new(allocator, context);
-    self->postGainSlider = sig_host_FilteredCVIn_new(allocator, context);
-    self->scaleOffset = sig_dsp_DynamicScaleOffset_new(allocator, context);
-    self->postGain = sig_dsp_Mul_new(allocator, context);
-    self->saturator = sig_dsp_Tanh_new(allocator, context);
+    self->in = sig_host_CVIn_new(allocator, context, status);
+    self->scaleCV = sig_host_CVIn_new(allocator, context, status);
+    self->offsetKnob = sig_host_FilteredCVIn_new(allocator, context, status);
+    self->postGainSlider = sig_host_FilteredCVIn_new(allocator, context,
+        status);
+    self->scaleOffset = sig_dsp_DynamicScaleOffset_new(allocator, context,
+        status);
+    self->postGain = sig_dsp_Mul_new(allocator, context, status);
+    self->saturator = sig_dsp_Tanh_new(allocator, context, status);
 
     return self;
 }

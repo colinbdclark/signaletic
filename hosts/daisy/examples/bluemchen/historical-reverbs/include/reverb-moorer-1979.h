@@ -73,7 +73,7 @@ struct sig_dsp_Reverb* sig_dsp_Moorer1979Reverb_new(
         size);
 
     struct sig_dsp_MultiTapDelay* echoes = sig_dsp_MultiTapDelay_new(allocator,
-        context);
+        context, status);
     echoes->delayLine = sig_ReverbBuilder_addDelayLine(&builder,
         0.0797f * sig_dsp_Reverb_MAX_SIZE);
     echoes->tapTimes = &sig_dsp_Moorer1979Reverb_earlyEchoTimes;

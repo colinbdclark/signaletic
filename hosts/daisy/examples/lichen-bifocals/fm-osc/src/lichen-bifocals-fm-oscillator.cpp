@@ -258,7 +258,8 @@ void buildWavetables(struct sig_Status* status) {
 struct sig_dsp_Clamp* buildClamp(struct sig_SignalContext* context,
     struct sig_Status* status, float_array_ptr source, float min,
     float max) {
-    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context);
+    struct sig_dsp_Clamp* clamp = sig_dsp_Clamp_new(&allocator, context,
+        status);
     sig_List_append(&signals, clamp, status);
     clamp->inputs.source = source;
     clamp->parameters.min = min;
@@ -269,20 +270,20 @@ struct sig_dsp_Clamp* buildClamp(struct sig_SignalContext* context,
 
 void buildFrequencyGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    frequencyKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    frequencyKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     frequencyKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, frequencyKnob, status);
     frequencyKnob->parameters.control = FREQUENCY_KNOB;
     frequencyKnob->parameters.scale = FUNDAMENTAL_HALF_RANGE * 2.0f;
     frequencyKnob->parameters.offset = -FUNDAMENTAL_HALF_RANGE;
 
-    vOctCV = sig_host_CVIn_new(&allocator, context);
+    vOctCV = sig_host_CVIn_new(&allocator, context, status);
     vOctCV->hardware = &host.device.hardware;
     sig_List_append(&signals, vOctCV, status);
     vOctCV->parameters.control = V_OCT_CV;
     vOctCV->parameters.scale = 5.0f;
 
-    pitch = sig_dsp_Add_new(&allocator, context);
+    pitch = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, pitch, status);
     pitch->inputs.left = frequencyKnob->outputs.main;
     pitch->inputs.right = vOctCV->outputs.main;
@@ -290,7 +291,7 @@ void buildFrequencyGraph(struct sig_SignalContext* context,
     clampedPitch = buildClamp(context, status, pitch->outputs.main,
         -FUNDAMENTAL_CV_HALF_RANGE, FUNDAMENTAL_CV_HALF_RANGE);
 
-    fundamental = sig_dsp_LinearToFreq_new(&allocator, context);
+    fundamental = sig_dsp_LinearToFreq_new(&allocator, context, status);
     sig_List_append(&signals, fundamental, status);
     fundamental->inputs.source = clampedPitch->outputs.main;
     fundamental->parameters.middleFreq = FUNDAMENTAL_CENTRE_FREQUENCY;
@@ -298,7 +299,7 @@ void buildFrequencyGraph(struct sig_SignalContext* context,
 
 void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    ratioKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    ratioKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     ratioKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, ratioKnob, status);
     ratioKnob->parameters.control = RATIO_KNOB;
@@ -307,13 +308,13 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     // CV at +/-5V spans half of the ratio list in either direction.
     // The summed knob and CV value is clamped to the start and end of
     // the ratio list.
-    ratioCV = sig_host_FilteredCVIn_new(&allocator, context);
+    ratioCV = sig_host_FilteredCVIn_new(&allocator, context, status);
     ratioCV->hardware = &host.device.hardware;
     sig_List_append(&signals, ratioCV, status);
     ratioCV->parameters.control = RATIO_CV;
     ratioCV->parameters.scale = 0.5f;
 
-    combinedRatio = sig_dsp_Add_new(&allocator, context);
+    combinedRatio = sig_dsp_Add_new(&allocator, context, status);
     sig_List_append(&signals, combinedRatio, status);
     combinedRatio->inputs.left = ratioKnob->outputs.main;
     combinedRatio->inputs.right = ratioCV->outputs.main;
@@ -331,59 +332,61 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
     clampedRatio = buildClamp(context, status, combinedRatio->outputs.main,
         0.0f, 1.0f);
 
-    ratioNumerator = sig_dsp_List_new(&allocator, context);
+    ratioNumerator = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, ratioNumerator, status);
     ratioNumerator->list = &numeratorList;
     ratioNumerator->inputs.index = clampedRatio->outputs.main;
 
-    ratioDenominator = sig_dsp_List_new(&allocator, context);
+    ratioDenominator = sig_dsp_List_new(&allocator, context, status);
     sig_List_append(&signals, ratioDenominator, status);
     ratioDenominator->list = &denominatorList;
     ratioDenominator->inputs.index = clampedRatio->outputs.main;
 
-    freeModulatorPitch = sig_dsp_ScaleOffset_new(&allocator, context);
+    freeModulatorPitch = sig_dsp_ScaleOffset_new(&allocator, context, status);
     sig_List_append(&signals, freeModulatorPitch, status);
     freeModulatorPitch->inputs.source = clampedRatio->outputs.main;
     freeModulatorPitch->parameters.scale = FREE_MODULATOR_RANGE;
     freeModulatorPitch->parameters.offset = -FREE_MODULATOR_RANGE / 2.0f;
 
-    freeModulatorFrequency = sig_dsp_LinearToFreq_new(&allocator, context);
+    freeModulatorFrequency = sig_dsp_LinearToFreq_new(&allocator, context,
+        status);
     sig_List_append(&signals, freeModulatorFrequency, status);
     freeModulatorFrequency->inputs.source = freeModulatorPitch->outputs.main;
     freeModulatorFrequency->parameters.middleFreq = FUNDAMENTAL_CENTRE_FREQUENCY;
 
     // The modulator phase follows the carrier in free mode but is not
     // locked to it because the phasor can only lock to a whole ratio.
-    freeNumerator = sig_dsp_Div_new(&allocator, context);
+    freeNumerator = sig_dsp_Div_new(&allocator, context, status);
     sig_List_append(&signals, freeNumerator, status);
     freeNumerator->inputs.left = freeModulatorFrequency->outputs.main;
     freeNumerator->inputs.right = fundamental->outputs.main;
 
-    freeDenominator = sig_dsp_ConstantValue_new(&allocator, context, 1.0f);
+    freeDenominator = sig_dsp_ConstantValue_new(&allocator, context, 1.0f,
+        status);
 
-    modeButton = sig_host_SwitchIn_new(&allocator, context);
+    modeButton = sig_host_SwitchIn_new(&allocator, context, status);
     modeButton->hardware = &host.device.hardware;
     sig_List_append(&signals, modeButton, status);
     modeButton->parameters.control = sig_host_TOGGLE_1;
 
-    freeMode = sig_dsp_ToggleGate_new(&allocator, context);
+    freeMode = sig_dsp_ToggleGate_new(&allocator, context, status);
     sig_List_append(&signals, freeMode, status);
     freeMode->inputs.trigger = modeButton->outputs.main;
 
-    led = sig_host_CVOut_new(&allocator, context);
+    led = sig_host_CVOut_new(&allocator, context, status);
     led->hardware = &host.device.hardware;
     sig_List_append(&signals, led, status);
     led->parameters.control = sig_host_CV_OUT_1;
     led->parameters.scale = 0.51f;
     led->inputs.source = freeMode->outputs.main;
 
-    numerator = sig_dsp_Branch_new(&allocator, context);
+    numerator = sig_dsp_Branch_new(&allocator, context, status);
     sig_List_append(&signals, numerator, status);
     numerator->inputs.condition = freeMode->outputs.main;
     numerator->inputs.on = freeNumerator->outputs.main;
     numerator->inputs.off = ratioNumerator->outputs.main;
 
-    denominator = sig_dsp_Branch_new(&allocator, context);
+    denominator = sig_dsp_Branch_new(&allocator, context, status);
     sig_List_append(&signals, denominator, status);
     denominator->inputs.condition = freeMode->outputs.main;
     denominator->inputs.on = freeDenominator->outputs.main;
@@ -392,14 +395,14 @@ void buildModulatorFrequencyGraph(struct sig_SignalContext* context,
 
 void buildPhaseGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    carrierPhase = sig_dsp_Phasor_new(&allocator, context);
+    carrierPhase = sig_dsp_Phasor_new(&allocator, context, status);
     sig_List_append(&signals, carrierPhase, status);
     carrierPhase->inputs.frequency = fundamental->outputs.main;
 
     // The phase of the modulator is locked to the carrier's phase.
     // This ensures that, at whole number ratios, phase modulation
     // won't produce a DC offset.
-    modulatorPhase = sig_dsp_RatioPhasor_new(&allocator, context);
+    modulatorPhase = sig_dsp_RatioPhasor_new(&allocator, context, status);
     sig_List_append(&signals, modulatorPhase, status);
     modulatorPhase->inputs.reference = carrierPhase->outputs.main;
     modulatorPhase->inputs.numerator = numerator->outputs.main;
@@ -411,14 +414,14 @@ struct sig_dsp_BinaryOp* buildExternalPhaseModulation(
     struct sig_SignalContext* context, struct sig_Status* status,
     int channel) {
     struct sig_host_AudioIn* audioIn = sig_host_AudioIn_new(&allocator,
-        context);
+        context, status);
     audioIn->hardware = &host.device.hardware;
     sig_List_append(&signals, audioIn, status);
     audioIn->parameters.channel = channel;
 
     // Low pass filter the external audio input.
     struct sig_dsp_SVFLowPass* lowPass = sig_dsp_SVFLowPass_new(&allocator,
-        context);
+        context, status);
     sig_List_append(&signals, lowPass, status);
     lowPass->inputs.source = audioIn->outputs.main;
     lowPass->inputs.frequency = audioInLowPassFrequency->outputs.main;
@@ -426,7 +429,7 @@ struct sig_dsp_BinaryOp* buildExternalPhaseModulation(
 
     // Scale it by the external phase modulation amount.
     struct sig_dsp_BinaryOp* phaseModulation = sig_dsp_Mul_new(&allocator,
-        context);
+        context, status);
     sig_List_append(&signals, phaseModulation, status);
     phaseModulation->inputs.left = lowPass->outputs.main;
     phaseModulation->inputs.right = phaseModulationAmount->outputs.main;
@@ -436,7 +439,7 @@ struct sig_dsp_BinaryOp* buildExternalPhaseModulation(
 
 void buildModulationGraph(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    indexIn = sig_host_SummedCVIn_new(&allocator, context);
+    indexIn = sig_host_SummedCVIn_new(&allocator, context, status);
     indexIn->hardware = &host.device.hardware;
     sig_List_append(&signals, indexIn, status);
     indexIn->parameters.leftControl = INDEX_KNOB;
@@ -450,17 +453,18 @@ void buildModulationGraph(struct sig_SignalContext* context,
 
     // Discontinuities in the amplitude of a phase modulator
     // are really noticeable, so lots of smoothing is important.
-    modulationIndex = sig_dsp_Smooth_new(&allocator, context);
+    modulationIndex = sig_dsp_Smooth_new(&allocator, context, status);
     sig_List_append(&signals, modulationIndex, status);
     modulationIndex->inputs.source = clampedIndex->outputs.main;
     modulationIndex->parameters.time = 0.02f;
 
     audioInLowPassFrequency = sig_dsp_ConstantValue_new(&allocator, context,
-        EXT_PHASE_MODULATION_LOW_PASS_FREQUENCY);
+        EXT_PHASE_MODULATION_LOW_PASS_FREQUENCY, status);
     audioInLowPassResonance = sig_dsp_ConstantValue_new(&allocator, context,
-        LOW_PASS_RESONANCE);
+        LOW_PASS_RESONANCE, status);
 
-    phaseModulationAmountIn = sig_host_SummedCVIn_new(&allocator, context);
+    phaseModulationAmountIn = sig_host_SummedCVIn_new(&allocator, context,
+        status);
     phaseModulationAmountIn->hardware = &host.device.hardware;
     sig_List_append(&signals, phaseModulationAmountIn, status);
     phaseModulationAmountIn->parameters.leftControl =
@@ -471,7 +475,7 @@ void buildModulationGraph(struct sig_SignalContext* context,
     clampedPhaseModulationAmount = buildClamp(context, status,
         phaseModulationAmountIn->outputs.main, 0.0f, MAX_MODULATION_AMOUNT);
 
-    phaseModulationAmount = sig_dsp_Smooth_new(&allocator, context);
+    phaseModulationAmount = sig_dsp_Smooth_new(&allocator, context, status);
     sig_List_append(&signals, phaseModulationAmount, status);
     phaseModulationAmount->inputs.source =
         clampedPhaseModulationAmount->outputs.main;
@@ -489,7 +493,7 @@ void buildModulationGraph(struct sig_SignalContext* context,
     float lastWaveform = sig_osc_WavetableBank_tableIndex(
         sig_StandardWaveform_COUNT - 1, sig_StandardWaveform_COUNT);
 
-    waveformIn = sig_host_SummedCVIn_new(&allocator, context);
+    waveformIn = sig_host_SummedCVIn_new(&allocator, context, status);
     waveformIn->hardware = &host.device.hardware;
     sig_List_append(&signals, waveformIn, status);
     waveformIn->parameters.leftControl = WAVEFORM_KNOB;
@@ -498,7 +502,7 @@ void buildModulationGraph(struct sig_SignalContext* context,
     waveformIn->parameters.rightScale = lastWaveform;
 
     // Smooth out steps and ADC noise that cause zipper noise when crossfading the waveform.
-    waveform = sig_dsp_Smooth_new(&allocator, context);
+    waveform = sig_dsp_Smooth_new(&allocator, context, status);
     sig_List_append(&signals, waveform, status);
     waveform->inputs.source = waveformIn->outputs.main;
     waveform->parameters.time = 0.02f;
@@ -507,7 +511,7 @@ void buildModulationGraph(struct sig_SignalContext* context,
 // First output: carrier is the selected waveform, modulator is a sine.
 void buildWaveformCarrierVoice(struct sig_SignalContext* context,
     struct sig_Status* status) {
-    sineModulator = sig_dsp_WavetableReader_new(&allocator, context);
+    sineModulator = sig_dsp_WavetableReader_new(&allocator, context, status);
     sig_List_append(&signals, sineModulator, status);
     sineModulator->wavetable = sineTable;
     sineModulator->inputs.phase = modulatorPhase->outputs.main;
@@ -516,7 +520,7 @@ void buildWaveformCarrierVoice(struct sig_SignalContext* context,
     sineModulator->inputs.mul = modulationIndex->outputs.main;
 
     waveformCarrier = sig_dsp_AdditiveWavetableBankReader_new(
-        &allocator, context);
+        &allocator, context, status);
     sig_List_append(&signals, waveformCarrier, status);
     waveformCarrier->wavetables = wavetables;
     waveformCarrier->parameters.peakRelease = PEAK_RELEASE;
@@ -529,7 +533,7 @@ void buildWaveformCarrierVoice(struct sig_SignalContext* context,
 void buildWaveformModulatorVoice(struct sig_SignalContext* context,
     struct sig_Status* status) {
     waveformModulator = sig_dsp_AdditiveWavetableBankReader_new(
-        &allocator, context);
+        &allocator, context, status);
     sig_List_append(&signals, waveformModulator, status);
     waveformModulator->wavetables = wavetables;
     waveformModulator->parameters.peakRelease = PEAK_RELEASE;
@@ -539,7 +543,7 @@ void buildWaveformModulatorVoice(struct sig_SignalContext* context,
     waveformModulator->inputs.tableIndex = waveform->outputs.main;
     waveformModulator->inputs.mul = modulationIndex->outputs.main;
 
-    sineCarrier = sig_dsp_WavetableReader_new(&allocator, context);
+    sineCarrier = sig_dsp_WavetableReader_new(&allocator, context, status);
     sig_List_append(&signals, sineCarrier, status);
     sineCarrier->wavetable = sineTable;
     sineCarrier->inputs.phase = carrierPhase->outputs.main;
@@ -549,7 +553,7 @@ void buildWaveformModulatorVoice(struct sig_SignalContext* context,
 struct sig_dsp_SVFLowPass* buildLowPass(struct sig_SignalContext* context,
     struct sig_Status* status, float_array_ptr source) {
     struct sig_dsp_SVFLowPass* lowPass = sig_dsp_SVFLowPass_new(&allocator,
-        context);
+        context, status);
     sig_List_append(&signals, lowPass, status);
     lowPass->inputs.source = source;
     lowPass->inputs.frequency = lowPassFrequency->outputs.main;
@@ -561,7 +565,7 @@ struct sig_dsp_SVFLowPass* buildLowPass(struct sig_SignalContext* context,
 struct sig_host_AudioOut* buildOutput(struct sig_SignalContext* context,
     struct sig_Status* status, float_array_ptr source,
     struct sig_dsp_DCBlock** dcBlocker, int channel) {
-    *dcBlocker = sig_dsp_DCBlock_new(&allocator, context);
+    *dcBlocker = sig_dsp_DCBlock_new(&allocator, context, status);
     sig_List_append(&signals, *dcBlocker, status);
     (*dcBlocker)->inputs.source = source;
     (*dcBlocker)->parameters.frequency = DC_BLOCK_FREQUENCY;
@@ -569,13 +573,13 @@ struct sig_host_AudioOut* buildOutput(struct sig_SignalContext* context,
     // Removing a DC offset shifts the waveform, which raises its peaks.
     // The soft clipper limits those peaks without distorting quieter signals.
     struct sig_dsp_SoftClip* softClip = sig_dsp_SoftClip_new(&allocator,
-        context);
+        context, status);
     sig_List_append(&signals, softClip, status);
     softClip->parameters.threshold = SOFT_CLIP_THRESHOLD;
     softClip->inputs.source = (*dcBlocker)->outputs.main;
 
     struct sig_host_AudioOut* out = sig_host_AudioOut_new(&allocator,
-        context);
+        context, status);
     out->hardware = &host.device.hardware;
     sig_List_append(&signals, out, status);
     out->parameters.channel = channel;
@@ -594,9 +598,9 @@ void buildSignalGraph(struct sig_SignalContext* context,
     buildWaveformModulatorVoice(context, status);
 
     lowPassFrequency = sig_dsp_ConstantValue_new(&allocator, context,
-        LOW_PASS_FREQUENCY);
+        LOW_PASS_FREQUENCY, status);
     lowPassResonance = sig_dsp_ConstantValue_new(&allocator, context,
-        LOW_PASS_RESONANCE);
+        LOW_PASS_RESONANCE, status);
     leftLowPass = buildLowPass(context, status,
         waveformCarrier->outputs.main);
     rightLowPass = buildLowPass(context, status, sineCarrier->outputs.main);

@@ -76,7 +76,7 @@ void UpdateOled() {
 
 void buildSignalGraph(struct sig_SignalContext* context,
      struct sig_Status* status) {
-    mixKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    mixKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     mixKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, mixKnob, status);
     mixKnob->parameters.control = sig_host_KNOB_1;
@@ -86,7 +86,7 @@ void buildSignalGraph(struct sig_SignalContext* context,
 
     // Juno-60 Chorus
     // https://github.com/pendragon-andyh/Juno60/blob/master/Chorus/README.md
-    lfoSpeedKnob = sig_host_FilteredCVIn_new(&allocator, context);
+    lfoSpeedKnob = sig_host_FilteredCVIn_new(&allocator, context, status);
     lfoSpeedKnob->hardware = &host.device.hardware;
     sig_List_append(&signals, lfoSpeedKnob, status);
     lfoSpeedKnob->parameters.control = sig_host_KNOB_2;
@@ -98,62 +98,65 @@ void buildSignalGraph(struct sig_SignalContext* context,
     lfoSpeedKnob->parameters.scale = 9.75f;
     lfoSpeedKnob->parameters.time = 0.1f;
 
-    lfoDepth = sig_dsp_ConstantValue_new(&allocator, context, 0.001845f);
-    lfoOffset = sig_dsp_ConstantValue_new(&allocator, context, 0.003505f);
+    lfoDepth = sig_dsp_ConstantValue_new(&allocator, context, 0.001845f,
+        status);
+    lfoOffset = sig_dsp_ConstantValue_new(&allocator, context, 0.003505f,
+        status);
 
-    leftIn = sig_host_AudioIn_new(&allocator, context);
+    leftIn = sig_host_AudioIn_new(&allocator, context, status);
     leftIn->hardware = &host.device.hardware;
     sig_List_append(&signals, leftIn, status);
     leftIn->parameters.channel = sig_host_AUDIO_IN_1;
 
-    leftLFO = sig_dsp_LFTriangle_new(&allocator, context);
+    leftLFO = sig_dsp_LFTriangle_new(&allocator, context, status);
     sig_List_append(&signals, leftLFO, status);
     leftLFO->inputs.frequency = lfoSpeedKnob->outputs.main;
     leftLFO->inputs.mul = lfoDepth->outputs.main;
     leftLFO->inputs.add = lfoOffset->outputs.main;
 
-    leftDelay = sig_dsp_Delay_new(&allocator, context);
+    leftDelay = sig_dsp_Delay_new(&allocator, context, status);
     sig_List_append(&signals, leftDelay, status);
     leftDelay->delayLine = sig_DelayLine_newWithTransferredBuffer(&allocator,
         &leftDelayLineBuffer, status);
     leftDelay->inputs.source = leftIn->outputs.main;
     leftDelay->inputs.delayTime = leftLFO->outputs.main;
 
-    leftWetDryMixer = sig_dsp_LinearXFade_new(&allocator, context);
+    leftWetDryMixer = sig_dsp_LinearXFade_new(&allocator, context, status);
     sig_List_append(&signals, leftWetDryMixer, status);
     leftWetDryMixer->inputs.left = leftIn->outputs.main;
     leftWetDryMixer->inputs.right = leftDelay->outputs.main;
     leftWetDryMixer->inputs.mix = mixKnob->outputs.main;
 
-    leftOut = sig_host_AudioOut_new(&allocator, context);
+    leftOut = sig_host_AudioOut_new(&allocator, context, status);
     leftOut->hardware = &host.device.hardware;
     sig_List_append(&signals, leftOut, status);
     leftOut->parameters.channel = sig_host_AUDIO_OUT_1;
     leftOut->inputs.source = leftWetDryMixer->outputs.main;
 
     // The phase of the right LFO is 180 degrees from the left.
-    lfoPhaseOffset = sig_dsp_ConstantValue_new(&allocator, context, 0.5f);
-    rightLFO = sig_dsp_LFTriangle_new(&allocator, context);
+    lfoPhaseOffset = sig_dsp_ConstantValue_new(&allocator, context, 0.5f,
+        status);
+    rightLFO = sig_dsp_LFTriangle_new(&allocator, context, status);
     sig_List_append(&signals, rightLFO, status);
     rightLFO->inputs.frequency = lfoSpeedKnob->outputs.main;
     rightLFO->inputs.phaseOffset = lfoPhaseOffset->outputs.main;
     rightLFO->inputs.mul = lfoDepth->outputs.main;
     rightLFO->inputs.add = lfoOffset->outputs.main;
 
-    rightDelay = sig_dsp_Delay_new(&allocator, context);
+    rightDelay = sig_dsp_Delay_new(&allocator, context, status);
     sig_List_append(&signals, rightDelay, status);
     rightDelay->delayLine = sig_DelayLine_newWithTransferredBuffer(&allocator,
         &rightDelayLineBuffer, status);
     rightDelay->inputs.source = leftIn->outputs.main;
     rightDelay->inputs.delayTime = rightLFO->outputs.main;
 
-    rightWetDryMixer = sig_dsp_LinearXFade_new(&allocator, context);
+    rightWetDryMixer = sig_dsp_LinearXFade_new(&allocator, context, status);
     sig_List_append(&signals, rightWetDryMixer, status);
     rightWetDryMixer->inputs.left = leftIn->outputs.main;
     rightWetDryMixer->inputs.right = rightDelay->outputs.main;
     rightWetDryMixer->inputs.mix = mixKnob->outputs.main;
 
-    rightOut = sig_host_AudioOut_new(&allocator, context);
+    rightOut = sig_host_AudioOut_new(&allocator, context, status);
     rightOut->hardware = &host.device.hardware;
     sig_List_append(&signals, rightOut, status);
     rightOut->parameters.channel = sig_host_AUDIO_OUT_2;

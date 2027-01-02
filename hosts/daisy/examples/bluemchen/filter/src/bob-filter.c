@@ -29,9 +29,10 @@ const struct sig_spec_Signal sig_dsp_Bob_spec = {
 };
 
 struct sig_dsp_Bob* sig_dsp_Bob_new(
-    struct sig_Allocator* allocator, struct sig_SignalContext* context) {
+    struct sig_Allocator* allocator, struct sig_SignalContext* context,
+    struct sig_Status* status) {
     return (struct sig_dsp_Bob*) sig_Signal_new(allocator, context,
-        &sig_dsp_Bob_spec, NULL);
+        &sig_dsp_Bob_spec, status);
 }
 
 void sig_dsp_Bob_reset(void* signal, struct sig_SignalContext* context) {

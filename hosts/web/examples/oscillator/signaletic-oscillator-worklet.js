@@ -36,22 +36,26 @@ class SignaleticOscillator extends AudioWorkletProcessor {
             this.audioSettings, status);
 
         /** Modulators **/
-        this.freqMod = sig.dsp.Value_new(this.allocator, this.signalContext);
+        this.freqMod = sig.dsp.Value_new(this.allocator,
+            this.signalContext, status);
         this.freqMod.parameters.value = 440.0;
-        this.ampMod = sig.dsp.Value_new(this.allocator, this.signalContext);
+        this.ampMod = sig.dsp.Value_new(this.allocator,
+            this.signalContext, status);
         this.ampMod.parameters.value = 1.0;
 
         /** Carrier **/
-        this.carrier = sig.dsp.SineOscillator_new(this.allocator, this.signalContext);
+        this.carrier = sig.dsp.SineOscillator_new(this.allocator,
+            this.signalContext, status);
         this.carrier.inputs.frequency = this.freqMod.outputs.main;
         this.carrier.inputs.mul = this.ampMod.outputs.main;
 
         /** Gain **/
         this.gainValue = sig.dsp.Value_new(this.allocator,
-            this.signalContext);
+            this.signalContext, status);
         this.gainValue.parameters.value = 0.85;
 
-        this.gain = sig.dsp.Mul_new(this.allocator, this.signalContext);
+        this.gain = sig.dsp.Mul_new(this.allocator,
+            this.signalContext, status);
         this.gain.inputs.left = this.carrier.outputs.main;
         this.gain.inputs.right = this.gainValue.outputs.main;
 
