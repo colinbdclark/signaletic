@@ -56,14 +56,17 @@ set(UNITY_DIR tests/vendor/unity/src)
 add_library(unity STATIC ${UNITY_DIR}/unity.c)
 target_include_directories(unity PUBLIC ${UNITY_DIR})
 
-add_executable(run_tests
+# Not named run_tests, which conflicts with a target that CMake adds for Visual
+# Studio.
+add_executable(run_library_tests
     tests/util/buffer-test-utils.c
     tests/util/oversampling-test-utils.c
     tests/test-libsignaletic.c
 )
-target_include_directories(run_tests PRIVATE tests/util/include)
-target_link_libraries(run_tests PRIVATE signaletic unity)
-add_test(NAME all_tests COMMAND run_tests)
+target_include_directories(run_library_tests PRIVATE tests/util/include)
+set_target_properties(run_library_tests PROPERTIES OUTPUT_NAME run_tests)
+target_link_libraries(run_library_tests PRIVATE signaletic unity)
+add_test(NAME all_tests COMMAND run_library_tests)
 
 add_executable(run_json_tests tests/test-libsignaletic-json.c)
 target_link_libraries(run_json_tests PRIVATE signaletic unity)

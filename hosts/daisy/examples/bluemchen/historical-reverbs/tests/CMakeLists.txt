@@ -15,7 +15,7 @@ add_subdirectory(${LIBSIGNALETIC_DIR} libsignaletic)
 
 enable_testing()
 
-add_executable(run_tests test-historical-reverbs.c ${UNITY_DIR}/unity.c)
-target_include_directories(run_tests PRIVATE ../include ${UNITY_DIR})
-target_link_libraries(run_tests PRIVATE signaletic)
-add_test(NAME historical_reverbs COMMAND run_tests)
+add_executable(run_reverb_tests test-historical-reverbs.c ${UNITY_DIR}/unity.c)
+target_include_directories(run_reverb_tests PRIVATE ../include ${UNITY_DIR})
+target_link_libraries(run_reverb_tests PRIVATE signaletic)
+add_test(NAME historical_reverbs COMMAND run_reverb_tests)

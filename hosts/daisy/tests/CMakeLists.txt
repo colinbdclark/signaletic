@@ -25,9 +25,9 @@ target_include_directories(unity PUBLIC ${UNITY_DIR})
 
 enable_testing()
 
-add_executable(run_tests test-signaletic-host.c)
-target_link_libraries(run_tests PRIVATE signaletic-host unity)
-add_test(NAME signaletic_host COMMAND run_tests)
+add_executable(run_host_tests test-signaletic-host.c)
+target_link_libraries(run_host_tests PRIVATE signaletic-host unity)
+add_test(NAME signaletic_host COMMAND run_host_tests)
 
 add_executable(run_example_signals_tests
     test-example-signals.c
